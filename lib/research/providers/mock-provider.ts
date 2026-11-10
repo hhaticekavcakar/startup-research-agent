@@ -1,0 +1,29 @@
+import { MOCK_COMPETITORS, MOCK_MISSING_DATA } from "../mock-data";
+import { getMarketLabel } from "../options";
+import type { ResearchProvider } from "./types";
+
+/** Simulated processing time so the loading state is visible in the demo. */
+const MOCK_DELAY_MS = 1500;
+
+export const mockProvider: ResearchProvider = {
+  name: "mock",
+
+  async runCompetitorResearch(request) {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
+
+    return {
+      id: crypto.randomUUID(),
+      request,
+      status: "completed",
+      dataOrigin: "mock",
+      summary:
+        `Bu bir demo özetidir. "${getMarketLabel(request.targetMarket)}" pazarı için ` +
+        "girdiğiniz fikir gerçek bir araştırmaya tabi tutulmadı. Aşağıdaki rakipler " +
+        "arayüzü göstermek için oluşturulmuş kurgusal örneklerdir. Gerçek analiz, " +
+        "yapay zekâ araştırma ajanı entegre edildiğinde bu alanda görünecektir.",
+      competitors: MOCK_COMPETITORS,
+      missingData: MOCK_MISSING_DATA,
+      generatedAt: new Date().toISOString(),
+    };
+  },
+};
