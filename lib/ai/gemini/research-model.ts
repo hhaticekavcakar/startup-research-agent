@@ -1,0 +1,143 @@
+import "server-only";
+
+import {
+  FinishReason,
+  type GenerateContentConfig,
+  type GenerateContentResponse,
+  type Schema,
+} from "@google/genai";
+
+import { ResearchError } from "../../research/server/errors";
+import type { AiResearchModel, TokenUsage } from "../types";
+import { getGeminiClient, getGeminiModel, thinkingConfigFor } from "./client";
+import { mapGeminiError } from "./errors";
+import { extractGroundedSources, extractSearchQueries } from "./grounding";
+
+const GROUNDED_TIMEOUT_MS = 45_000;
+const STRUCTURED_TIMEOUT_MS = 30_000;
+/** Includes thinking tokens, which is why it is a bit above the doc's ~2048. */
+const MAX_OUTPUT_TOKENS = 4096;
+const RETRY_DELAY_MS = 1_000;
+
+/** Finish reasons that mean the answer was blocked or unusable. */
+const BLOCKED_FINISH_REASONS = new Set<string>([
+  FinishReason.SAFETY,
+  FinishReason.RECITATION,
+  FinishReason.BLOCKLIST,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.SPII,
+]);
+
+function toTokenUsage(response: GenerateContentResponse): TokenUsage | undefined {
+  const u = response.usageMetadata;
+  if (!u) return undefined;
+  const thoughts = u.thoughtsTokenCount ?? 0;
+  return {
+    inputTokens: u.promptTokenCount,
+    outputTokens:
+      u.candidatesTokenCount !== undefined ? u.candidatesTokenCount + thoughts : undefined,
+    totalTokens: u.totalTokenCount,
+  };
+}
+
+/** Returns the response text, or throws INVALID_AI_RESPONSE if blocked/empty. */
+function requireText(response: GenerateContentResponse, step: string): string {
+  const blockReason = response.promptFeedback?.blockReason;
+  const finishReason = response.candidates?.[0]?.finishReason;
+  const text = response.text?.trim() ?? "";
+
+  if (blockReason || (finishReason && BLOCKED_FINISH_REASONS.has(finishReason)) || !text) {
+    throw new ResearchError("INVALID_AI_RESPONSE", {
+      logNote: `${step}: empty or blocked response (blockReason=${blockReason ?? "-"}, finishReason=${finishReason ?? "-"}).`,
+    });
+  }
+  return text;
+}
+
+/**
+ * Calls Gemini once; on a retryable error (5xx / network) waits ~1s and tries
+ * exactly one more time. Quota and rate errors are never retried.
+ */
+async function generateWithRetry(
+  contents: string,
+  config: GenerateContentConfig,
+  timeoutMs: number,
+): Promise<GenerateContentResponse> {
+  const ai = getGeminiClient();
+  const model = getGeminiModel();
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ai.models.generateContent({
+        model,
+        contents,
+        config: { ...config, abortSignal: AbortSignal.timeout(timeoutMs) },
+      });
+    } catch (err) {
+      const mapped = mapGeminiError(err);
+      if (attempt >= 2 || !mapped.retryable) throw mapped;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+}
+
+/** Gemini implementation of the provider-independent AiResearchModel. */
+export function createGeminiResearchModel(): AiResearchModel {
+  // Fail fast with CONFIG_MISSING_API_KEY before doing any work.
+  getGeminiClient();
+  const model = getGeminiModel();
+
+  return {
+    provider: "gemini",
+    model,
+
+    async groundedResearch(prompt) {
+      const response = await generateWithRetry(
+        prompt,
+        {
+          tools: [{ googleSearch: {} }],
+          temperature: 0.2,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          thinkingConfig: thinkingConfigFor(model, "low"),
+        },
+        GROUNDED_TIMEOUT_MS,
+      );
+
+      const text = requireText(response, "grounded research");
+      const metadata = response.candidates?.[0]?.groundingMetadata;
+      return {
+        text,
+        sources: extractGroundedSources(metadata),
+        searchQueries: extractSearchQueries(metadata),
+        searchEntryPointHtml: metadata?.searchEntryPoint?.renderedContent || undefined,
+        usage: toTokenUsage(response),
+      };
+    },
+
+    async structuredJson(prompt, schema) {
+      const response = await generateWithRetry(
+        prompt,
+        {
+          responseMimeType: "application/json",
+          responseSchema: schema as Schema,
+          temperature: 0,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          thinkingConfig: thinkingConfigFor(model, "minimal"),
+        },
+        STRUCTURED_TIMEOUT_MS,
+      );
+
+      const text = requireText(response, "structured json");
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch (err) {
+        throw new ResearchError("INVALID_AI_RESPONSE", {
+          cause: err,
+          logNote: "structured json: response is not valid JSON.",
+        });
+      }
+      return { json, usage: toTokenUsage(response) };
+    },
+  };
+}
