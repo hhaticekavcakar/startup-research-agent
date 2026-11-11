@@ -1,19 +1,21 @@
 import "server-only";
 
+import { geminiProvider } from "./gemini-provider";
 import { mockProvider } from "./mock-provider";
 import type { ResearchProvider } from "./types";
 
 /**
- * Returns the active research provider.
+ * Returns the active research provider, chosen by RESEARCH_PROVIDER:
+ *   - "mock" (default): demo data, no API key needed.
+ *   - "gemini": real research with Gemini + Google Search grounding.
+ *     Needs GEMINI_API_KEY in `.env.local` (`.env*` files are git-ignored).
  *
- * To add a real provider (e.g. Gemini):
- *   1. Create `gemini-provider.ts` implementing `ResearchProvider`.
- *   2. Register it below.
- *   3. Set `RESEARCH_PROVIDER=gemini` and the API key in `.env.local`
- *      (`.env*` files are git-ignored — never commit keys).
+ * To add another provider (e.g. OpenAI / Claude), implement `ResearchProvider`
+ * (or a new `AiResearchModel` under `lib/ai/`) and register it below.
  */
 const providers: Record<string, ResearchProvider> = {
   mock: mockProvider,
+  gemini: geminiProvider,
 };
 
 export function getResearchProvider(): ResearchProvider {
