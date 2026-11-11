@@ -203,6 +203,9 @@ async function offlineGeminiErrors() {
 
 function summarize(r) {
   const c = r.json?.competitors ?? [];
+  if (r.status !== 200) {
+    return `status=${r.status} code=${r.json?.code ?? "-"} ${(r.ms / 1000).toFixed(1)}sn`;
+  }
   return `status=${r.status} result=${r.json?.status} ${(r.ms / 1000).toFixed(1)}sn ` +
     `rakipler=[${c.map((x) => `${x.name} (${x.sources.length} kaynak)`).join(", ")}] ` +
     `tokens=${r.json?.meta?.tokenUsage?.totalTokens ?? "-"}`;
@@ -220,7 +223,23 @@ async function live() {
   await withServer("gemini, canlı (.env.local anahtarı)", {
     RESEARCH_PROVIDER: "gemini",
     RESEARCH_RATE_LIMIT_PER_MINUTE: "10",
-  }, async () => {
+  }, async (server) => {
+    const failedBefore = failed;
+    try {
+      await liveScenarios();
+    } finally {
+      // On failure, show the server's one-line summaries (codes + notes, no secrets).
+      if (failed > failedBefore) {
+        const lines = server.getLogs().split("\n").filter((l) => l.includes("[research]"));
+        console.log(`\n  Sunucu logu (son ${Math.min(lines.length, 8)} satır):`);
+        for (const l of lines.slice(-8)) console.log(`    ${l.trim().slice(0, 300)}`);
+      }
+    }
+  });
+}
+
+async function liveScenarios() {
+  {
     const t12 = { idea: IDEA, targetMarket: "turkiye", analysisType: "quick" };
     let r = await post(t12);
     report("T12", "Gerçek istek → 200, ai-generated, 1–3 rakip, unverified, geçerli URL'ler",
@@ -251,7 +270,7 @@ async function live() {
     });
     const ok = validLiveResult(r) && (r.json.competitors.length > 0 || r.json.status === "partial") && r.json.missingData.length > 0;
     report("T17", "Uydurma/niş fikir → hata yok, az rakip, partial, missingData dolu", ok, summarize(r));
-  });
+  }
 }
 
 // ---------------------------------------------------------------------------
