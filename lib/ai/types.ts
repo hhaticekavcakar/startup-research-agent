@@ -41,13 +41,26 @@ export interface StructuredJsonResult {
   usage?: TokenUsage;
 }
 
+export interface GroundedResearchOptions {
+  /**
+   * Search queries for providers that search before calling the model
+   * (e.g. Tavily). Providers with a built-in search tool may ignore them.
+   */
+  searchQueries?: string[];
+  /** Country hint for the search, e.g. "turkey" or "united states". */
+  country?: string;
+}
+
 export interface AiResearchModel {
-  /** Provider name, e.g. "gemini". */
+  /** Provider name, e.g. "gemini" or "gemini+tavily". */
   readonly provider: string;
   /** Model name, e.g. "gemini-3.6-flash". */
   readonly model: string;
   /** Runs a web-search-grounded prompt and returns notes + real sources. */
-  groundedResearch(prompt: string): Promise<GroundedResearchResult>;
+  groundedResearch(
+    prompt: string,
+    options?: GroundedResearchOptions,
+  ): Promise<GroundedResearchResult>;
   /** Returns JSON that matches `schema` (provider-specific schema object). */
   structuredJson(prompt: string, schema: unknown): Promise<StructuredJsonResult>;
 }

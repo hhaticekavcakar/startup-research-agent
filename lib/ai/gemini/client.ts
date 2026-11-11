@@ -5,14 +5,25 @@ import { GoogleGenAI, ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { ResearchError } from "../../research/server/errors";
 
 /**
- * Default model (checked against ai.google.dev pricing, Nov 2026):
- *  - `gemini-2.5-flash` (suggested in the task document) is deprecated.
- *  - Gemini 3.x Flash models have NO Google Search grounding on the free tier.
- *  - `gemini-2.5-flash-lite` is not deprecated and its free tier includes
- *    grounding (up to 500 requests/day), so it fits a free Week 1 prototype.
- * With billing enabled, a newer model (e.g. gemini-3.6-flash) can be set via GEMINI_MODEL.
+ * Default model (checked against the live API, Nov 2026):
+ *  - `gemini-2.5-flash` / `gemini-2.5-flash-lite` are closed to new users (404).
+ *  - `gemini-3.6-flash` is the current stable Flash model and its text
+ *    generation is free on the free tier.
+ * Override with GEMINI_MODEL.
  */
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+
+/**
+ * How step 1 searches the web (GEMINI_SEARCH):
+ *  - "tavily" (default): Tavily search + Gemini without tools. Free tier OK.
+ *  - "google": Gemini's built-in Google Search grounding. For new accounts
+ *    this needs a paid tier (free-tier grounding quota is 0, HTTP 429).
+ */
+export type GeminiSearchMode = "tavily" | "google";
+
+export function getGeminiSearchMode(): GeminiSearchMode {
+  return process.env.GEMINI_SEARCH?.trim().toLowerCase() === "google" ? "google" : "tavily";
+}
 
 let client: GoogleGenAI | null = null;
 

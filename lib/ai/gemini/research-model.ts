@@ -8,6 +8,9 @@ import {
 } from "@google/genai";
 
 import { ResearchError } from "../../research/server/errors";
+import { formatSearchResultsBlock } from "../search/format";
+import type { WebSearchProvider, WebSearchResult } from "../search/types";
+import { buildSourceList } from "../sources";
 import type { AiResearchModel, TokenUsage } from "../types";
 import { getGeminiClient, getGeminiModel, thinkingConfigFor } from "./client";
 import { mapGeminiError } from "./errors";
@@ -81,17 +84,73 @@ async function generateWithRetry(
   }
 }
 
+const MAX_SEARCH_QUERIES = 2;
+
+export interface GeminiResearchModelOptions {
+  /**
+   * External web search (e.g. Tavily). When set, step 1 searches first and
+   * passes the results to Gemini WITHOUT the Google Search tool (works on the
+   * free tier). When omitted, Gemini's Google Search grounding is used
+   * (needs a paid tier for new accounts as of Nov 2026).
+   */
+  search?: WebSearchProvider;
+}
+
 /** Gemini implementation of the provider-independent AiResearchModel. */
-export function createGeminiResearchModel(): AiResearchModel {
+export function createGeminiResearchModel(
+  options: GeminiResearchModelOptions = {},
+): AiResearchModel {
   // Fail fast with CONFIG_MISSING_API_KEY before doing any work.
   getGeminiClient();
   const model = getGeminiModel();
+  const { search } = options;
 
   return {
-    provider: "gemini",
+    provider: search ? `gemini+${search.name}` : "gemini",
     model,
 
-    async groundedResearch(prompt) {
+    async groundedResearch(prompt, researchOptions = {}) {
+      if (search) {
+        // 1) Search the web (max 2 queries, 1 credit each on Tavily basic).
+        const queries = (researchOptions.searchQueries ?? [])
+          .map((q) => q.trim())
+          .filter(Boolean)
+          .slice(0, MAX_SEARCH_QUERIES);
+        const results: WebSearchResult[] = [];
+        for (const query of queries) {
+          results.push(...(await search.search(query, { country: researchOptions.country })));
+        }
+
+        // 2) Number the real results S1..Sn; only these URLs can reach the user.
+        const sources = buildSourceList(results);
+        const snippets = new Map<string, string>();
+        for (const r of results) {
+          try {
+            const url = new URL(r.url).toString();
+            if (!snippets.has(url)) snippets.set(url, r.content);
+          } catch {
+            // invalid URLs were already dropped by buildSourceList
+          }
+        }
+
+        // 3) Gemini reads the results (no search tool → free tier is enough).
+        const response = await generateWithRetry(
+          `${prompt}\n\n${formatSearchResultsBlock(sources, snippets)}`,
+          {
+            temperature: 0.2,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            thinkingConfig: thinkingConfigFor(model, "low"),
+          },
+          GROUNDED_TIMEOUT_MS,
+        );
+        return {
+          text: requireText(response, "search-augmented research"),
+          sources,
+          searchQueries: queries,
+          usage: toTokenUsage(response),
+        };
+      }
+
       const response = await generateWithRetry(
         prompt,
         {

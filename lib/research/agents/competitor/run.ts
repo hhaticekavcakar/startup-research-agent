@@ -3,10 +3,22 @@ import "server-only";
 import type { AiResearchModel, StructuredJsonResult, TokenUsage } from "../../../ai/types";
 import { getMarketLabel } from "../../options";
 import { isResearchError } from "../../server/errors";
-import type { CompetitorResearchResult, ResearchRequest } from "../../types";
+import type { CompetitorResearchResult, ResearchRequest, TargetMarket } from "../../types";
 import { normalizeCompetitorResult } from "./normalize";
-import { buildGroundedResearchPrompt, buildStructuringPrompt } from "./prompts";
+import {
+  buildGroundedResearchPrompt,
+  buildSearchQueries,
+  buildStructuringPrompt,
+} from "./prompts";
 import { COMPETITOR_RESPONSE_SCHEMA } from "./schema";
+
+/** Country hint for web search (Tavily format). Europe/global: no hint. */
+const SEARCH_COUNTRY: Record<TargetMarket, string | undefined> = {
+  turkiye: "turkey",
+  usa: "united states",
+  europe: undefined,
+  global: undefined,
+};
 
 function addUsage(a?: TokenUsage, b?: TokenUsage): TokenUsage | undefined {
   if (!a) return b;
@@ -35,9 +47,18 @@ export async function runCompetitorResearch(
   model: AiResearchModel,
 ): Promise<CompetitorResearchResult> {
   const startedAt = Date.now();
+  const marketLabel = getMarketLabel(request.targetMarket);
 
   const research = await model.groundedResearch(
-    buildGroundedResearchPrompt(request.idea, getMarketLabel(request.targetMarket)),
+    buildGroundedResearchPrompt(request.idea, marketLabel),
+    {
+      searchQueries: buildSearchQueries(
+        request.idea,
+        marketLabel,
+        request.targetMarket === "global",
+      ),
+      country: SEARCH_COUNTRY[request.targetMarket],
+    },
   );
 
   const structuringPrompt = buildStructuringPrompt(research.text, research.sources);

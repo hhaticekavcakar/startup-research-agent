@@ -13,11 +13,26 @@ function sanitizeIdea(idea: string): string {
   return idea.replace(/<\/?\s*fikir\s*>/gi, " ").trim();
 }
 
-/** Step 1: grounded research (Gemini + Google Search). */
+/**
+ * Web search queries for providers that search before calling the model
+ * (Tavily). Max 2 queries → max 2 search credits per research run.
+ */
+export function buildSearchQueries(idea: string, marketLabel: string, isGlobal: boolean): string[] {
+  const compact = sanitizeIdea(idea).replace(/\s+/g, " ");
+  let short = compact.slice(0, 180);
+  if (compact.length > 180 && short.includes(" ")) short = short.slice(0, short.lastIndexOf(" "));
+  const market = isGlobal ? "" : ` ${marketLabel}`;
+  return [
+    `${short} benzer uygulama rakip şirketler${market}`,
+    `${short} competitors alternatives pricing`,
+  ];
+}
+
+/** Step 1: grounded research (web search results or Google Search tool). */
 export function buildGroundedResearchPrompt(idea: string, marketLabel: string): string {
-  return `Sen bir girişim rakip analizi araştırmacısısın. Google Search aracını kullanarak
-aşağıdaki girişim fikrine en çok benzeyen, GERÇEKTEN VAR OLAN en fazla 3 ürün,
-uygulama veya şirketi bul.
+  return `Sen bir girişim rakip analizi araştırmacısısın. Web araması sonuçlarını (sana
+verilen arama sonuçlarını ya da Google Search aracını) kullanarak aşağıdaki girişim
+fikrine en çok benzeyen, GERÇEKTEN VAR OLAN en fazla 3 ürün, uygulama veya şirketi bul.
 
 Hedef pazar: ${marketLabel}   (Global değilse bu pazarda faaliyet gösterenlere öncelik ver)
 
@@ -30,6 +45,7 @@ Her rakip için yalnızca arama sonuçlarında bulduğun bilgileri yaz:
 Kurallar:
 - Bilmediğin veya arama sonuçlarında bulamadığın hiçbir bilgiyi tahmin etme, uydurma.
 - Var olduğundan emin olmadığın bir ürünü listeleme. 3'ten az gerçek rakip bulursan daha azını yaz.
+- Arama sonuçları numaralıysa ([S1], [S2]...) her rakip için hangi numaralara dayandığını yaz.
 - URL yazma; kaynaklar sistem tarafından otomatik eklenecek.
 - Yanıtı Türkçe yaz.
 

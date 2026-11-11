@@ -7,8 +7,9 @@
 //   node scripts/test-research.mjs          offline: T1–T9, T15 (no quota used;
 //                                           T9 calls Google with a wrong key)
 //   node scripts/test-research.mjs --live   also T12–T14, T16, T17
-//                                           (uses GEMINI_API_KEY from .env.local
-//                                           and DOES use Gemini quota)
+//                                           (uses GEMINI_API_KEY + TAVILY_API_KEY
+//                                           from .env.local; DOES use quota:
+//                                           ~4 researches × 2 Tavily credits)
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -174,7 +175,24 @@ async function offlineGeminiErrors() {
       `status=${r.status} code=${r.json?.code}`);
   });
 
-  await withServer("gemini, yanlış anahtar", { RESEARCH_PROVIDER: "gemini", GEMINI_API_KEY: "yanlis" }, async (server) => {
+  await withServer("gemini, Tavily anahtarı yok", {
+    RESEARCH_PROVIDER: "gemini",
+    GEMINI_API_KEY: "placeholder-not-used",
+    GEMINI_SEARCH: "tavily",
+    TAVILY_API_KEY: " ",
+  }, async () => {
+    const r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" });
+    report("T8b", "Tavily anahtarı yok → 503 CONFIG_MISSING_API_KEY (ağa çıkmadan)",
+      r.status === 503 && r.json?.code === "CONFIG_MISSING_API_KEY" && looksClean(r.text),
+      `status=${r.status} code=${r.json?.code}`);
+  });
+
+  // GEMINI_SEARCH=google so this test never spends Tavily credits.
+  await withServer("gemini, yanlış anahtar", {
+    RESEARCH_PROVIDER: "gemini",
+    GEMINI_API_KEY: "yanlis",
+    GEMINI_SEARCH: "google",
+  }, async (server) => {
     const r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" });
     const logged = /Check GEMINI_API_KEY/.test(server.getLogs());
     report("T9", "Geçersiz anahtar → 502 UPSTREAM_ERROR, logda açıklayıcı not",
