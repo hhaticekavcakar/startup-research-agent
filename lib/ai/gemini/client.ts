@@ -5,11 +5,14 @@ import { GoogleGenAI, ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { ResearchError } from "../../research/server/errors";
 
 /**
- * Default model. `gemini-2.5-flash` (suggested in the task document) is
- * deprecated as of Nov 2026, so we use the current stable Flash model, which
- * supports Grounding with Google Search. Override with GEMINI_MODEL.
+ * Default model (checked against ai.google.dev pricing, Nov 2026):
+ *  - `gemini-2.5-flash` (suggested in the task document) is deprecated.
+ *  - Gemini 3.x Flash models have NO Google Search grounding on the free tier.
+ *  - `gemini-2.5-flash-lite` is not deprecated and its free tier includes
+ *    grounding (up to 500 requests/day), so it fits a free Week 1 prototype.
+ * With billing enabled, a newer model (e.g. gemini-3.6-flash) can be set via GEMINI_MODEL.
  */
-export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
 
 let client: GoogleGenAI | null = null;
 
