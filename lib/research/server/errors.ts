@@ -12,6 +12,7 @@ export const ERROR_HTTP_STATUS: Record<ResearchErrorCode, number> = {
   UPSTREAM_TIMEOUT: 504,
   UPSTREAM_ERROR: 502,
   INVALID_AI_RESPONSE: 502,
+  LIVE_RESEARCH_DISABLED: 503,
   INTERNAL_ERROR: 500,
 };
 
@@ -28,6 +29,8 @@ export const ERROR_MESSAGES_TR: Record<ResearchErrorCode, string> = {
   UPSTREAM_ERROR: "Yapay zekâ servisine şu anda ulaşılamıyor. Lütfen tekrar deneyin.",
   INVALID_AI_RESPONSE:
     "Yapay zekâ geçerli bir sonuç üretemedi. Lütfen fikrinizi farklı ifade ederek tekrar deneyin.",
+  LIVE_RESEARCH_DISABLED:
+    "Gerçek araştırma bu sunucuda etkin değil. Demo verisini kullanabilir veya yöneticiye bildirebilirsiniz.",
   INTERNAL_ERROR: "Araştırma sırasında beklenmeyen bir hata oluştu.",
 };
 

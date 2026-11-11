@@ -19,8 +19,8 @@ export const mockProvider: ResearchProvider = {
       summary:
         `Bu bir demo özetidir. "${getMarketLabel(request.targetMarket)}" pazarı için ` +
         "girdiğiniz fikir gerçek bir araştırmaya tabi tutulmadı. Aşağıdaki rakipler " +
-        "arayüzü göstermek için oluşturulmuş kurgusal örneklerdir. Gerçek analiz, " +
-        "yapay zekâ araştırma ajanı entegre edildiğinde bu alanda görünecektir.",
+        "arayüzü göstermek için oluşturulmuş kurgusal örneklerdir. Gerçek analiz için " +
+        "\"Veri kaynağı\" bölümünden \"Gerçek araştırma\" seçeneğini kullanın.",
       competitors: MOCK_COMPETITORS,
       missingData: MOCK_MISSING_DATA,
       generatedAt: new Date().toISOString(),

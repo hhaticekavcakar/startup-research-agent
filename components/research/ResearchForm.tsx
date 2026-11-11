@@ -2,8 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 
-import { ANALYSIS_TYPES, TARGET_MARKETS } from "@/lib/research/options";
-import type { AnalysisType, ResearchRequest, TargetMarket } from "@/lib/research/types";
+import { ANALYSIS_TYPES, RESEARCH_MODES, TARGET_MARKETS } from "@/lib/research/options";
+import type {
+  AnalysisType,
+  ResearchMode,
+  ResearchRequest,
+  TargetMarket,
+} from "@/lib/research/types";
 import {
   IDEA_MAX_LENGTH,
   IDEA_MIN_LENGTH,
@@ -18,13 +23,17 @@ interface ResearchFormProps {
   isSubmitting: boolean;
   /** Validation errors returned by the server, if any. */
   serverFieldErrors?: FieldErrors;
-  onSubmit: (request: ResearchRequest, options: { simulateError: boolean }) => void;
+  onSubmit: (
+    request: ResearchRequest,
+    options: { mode: ResearchMode; simulateError: boolean },
+  ) => void;
 }
 
 export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
   const [idea, setIdea] = useState("");
   const [targetMarket, setTargetMarket] = useState<TargetMarket>("turkiye");
   const [analysisType, setAnalysisType] = useState<AnalysisType>("quick");
+  const [mode, setMode] = useState<ResearchMode>("live");
   const [simulateError, setSimulateError] = useState(false);
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
 
@@ -35,7 +44,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
     event.preventDefault();
     const { data, fieldErrors } = validateResearchRequest({ idea, targetMarket, analysisType });
     setClientErrors(fieldErrors);
-    if (data) onSubmit(data, { simulateError });
+    if (data) onSubmit(data, { mode, simulateError });
   }
 
   return (
@@ -174,6 +183,48 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         {errors.analysisType && (
           <p className="mt-2 text-xs font-medium text-red-600">{errors.analysisType}</p>
         )}
+      </fieldset>
+
+      {/* Research mode: real research vs. clearly labeled demo data */}
+      <fieldset>
+        <legend className="text-sm font-semibold text-slate-900">Veri kaynağı</legend>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {RESEARCH_MODES.map((option) => {
+            const selected = option.value === mode;
+            return (
+              <label
+                key={option.value}
+                className={`flex cursor-pointer flex-col rounded-lg border p-4 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-200 ${
+                  selected
+                    ? "border-indigo-600 bg-indigo-50"
+                    : "border-slate-300 bg-white hover:border-slate-400"
+                } ${isSubmitting ? "pointer-events-none opacity-60" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="mode"
+                  value={option.value}
+                  checked={selected}
+                  onChange={() => setMode(option.value)}
+                  disabled={isSubmitting}
+                  className="sr-only"
+                />
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900">{option.label}</span>
+                  <span
+                    aria-hidden
+                    className={`h-4 w-4 rounded-full border-2 ${
+                      selected
+                        ? "border-indigo-600 bg-indigo-600 ring-2 ring-inset ring-white"
+                        : "border-slate-300"
+                    }`}
+                  />
+                </span>
+                <span className="mt-1.5 text-xs leading-5 text-slate-600">{option.description}</span>
+              </label>
+            );
+          })}
+        </div>
       </fieldset>
 
       {/* Demo-only controls (development builds) */}

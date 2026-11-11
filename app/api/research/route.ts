@@ -6,6 +6,7 @@ import type {
   CompetitorResearchResult,
   ResearchApiError,
   ResearchErrorCode,
+  ResearchMode,
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 
@@ -75,16 +76,23 @@ export async function POST(request: Request) {
     );
   }
 
-  // 4. Per-IP rate limit (protects the AI quota).
-  const limit = checkRateLimit(clientKey(request.headers));
-  if (!limit.allowed) {
-    logRequest({ httpStatus: 429, code: "RATE_LIMITED", durationMs: Date.now() - startedAt });
-    return errorResponse("RATE_LIMITED", { retryAfterSeconds: limit.retryAfterSeconds });
+  // Mode chosen in the UI (?mode=live|demo). Missing → RESEARCH_PROVIDER as-is.
+  const modeParam = url.searchParams.get("mode");
+  const mode: ResearchMode | undefined =
+    modeParam === "live" || modeParam === "demo" ? modeParam : undefined;
+
+  // 4. Per-IP rate limit (protects the AI quota; demo data uses no quota).
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", durationMs: Date.now() - startedAt });
+      return errorResponse("RATE_LIMITED", { retryAfterSeconds: limit.retryAfterSeconds });
+    }
   }
 
-  let providerName = process.env.RESEARCH_PROVIDER ?? "mock";
+  let providerName = mode === "demo" ? "mock" : (process.env.RESEARCH_PROVIDER ?? "mock");
   try {
-    const provider = getResearchProvider();
+    const provider = getResearchProvider(mode);
     providerName = provider.name;
 
     // 5. Cache: the same request is not sent to the AI again within the TTL.

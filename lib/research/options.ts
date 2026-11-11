@@ -1,4 +1,4 @@
-import type { AnalysisType, TargetMarket } from "./types";
+import type { AnalysisType, ResearchMode, TargetMarket } from "./types";
 
 export const TARGET_MARKETS: { value: TargetMarket; label: string }[] = [
   { value: "turkiye", label: "Türkiye" },
@@ -28,6 +28,19 @@ export const ANALYSIS_TYPES: AnalysisTypeOption[] = [
     description:
       "Dört araştırma ajanı ile pazar, rakip, patent ve hibe araştırması, PDF rapor.",
     available: false,
+  },
+];
+
+export const RESEARCH_MODES: { value: ResearchMode; label: string; description: string }[] = [
+  {
+    value: "live",
+    label: "Gerçek araştırma",
+    description: "Yapay zekâ + web araması. 15–40 sn sürer, API anahtarları gerekir.",
+  },
+  {
+    value: "demo",
+    label: "Demo verisi",
+    description: "Kurgusal örnek sonuçlar. Anahtar gerekmez, gerçek araştırma değildir.",
   },
 ];
 

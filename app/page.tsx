@@ -35,8 +35,8 @@ export default function Home() {
 
       <footer className="border-t border-slate-200 bg-white">
         <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-slate-500 sm:px-6 lg:px-8">
-          Startup Research Agent — üniversite projesi prototipi. Gösterilen sonuçlar şu anda demo
-          verisidir.
+          Startup Research Agent — üniversite projesi prototipi. Yapay zekâ ile üretilen sonuçlar
+          karar vermeden önce kaynaklarından kontrol edilmelidir.
         </p>
       </footer>
     </div>

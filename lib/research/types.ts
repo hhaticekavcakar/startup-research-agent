@@ -84,7 +84,16 @@ export type ResearchErrorCode =
   | "UPSTREAM_TIMEOUT"
   | "UPSTREAM_ERROR"
   | "INVALID_AI_RESPONSE"
+  | "LIVE_RESEARCH_DISABLED"
   | "INTERNAL_ERROR";
+
+/**
+ * Research mode chosen in the UI and sent as `?mode=` to POST /api/research.
+ *  - "live": real research; fails clearly if the server is not configured.
+ *  - "demo": always the clearly labeled mock provider (no API key needed).
+ * Without `?mode=` the server uses RESEARCH_PROVIDER (backward compatible).
+ */
+export type ResearchMode = "live" | "demo";
 
 /** Technical details about a research run (optional). */
 export interface ResearchMeta {
