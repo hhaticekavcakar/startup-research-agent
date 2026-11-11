@@ -70,11 +70,43 @@ export interface CompetitorResearchResult {
   missingData: string[];
   /** ISO 8601 timestamp. */
   generatedAt: string;
+  /** Technical details about how the result was produced (optional, added by the backend). */
+  meta?: ResearchMeta;
+}
+
+/** Machine-readable error codes returned by the research API. */
+export type ResearchErrorCode =
+  | "INVALID_JSON"
+  | "INVALID_REQUEST"
+  | "RATE_LIMITED"
+  | "QUOTA_EXCEEDED"
+  | "CONFIG_MISSING_API_KEY"
+  | "UPSTREAM_TIMEOUT"
+  | "UPSTREAM_ERROR"
+  | "INVALID_AI_RESPONSE"
+  | "INTERNAL_ERROR";
+
+/** Technical details about a research run (optional). */
+export interface ResearchMeta {
+  /** Provider name, e.g. "gemini". */
+  provider: string;
+  /** Model name, e.g. "gemini-3.6-flash". */
+  model?: string;
+  /** Web searches the model ran during grounding. */
+  searchQueries?: string[];
+  /** Google search suggestions HTML (grounding terms may require showing it). */
+  searchEntryPointHtml?: string;
+  tokenUsage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number };
+  durationMs?: number;
+  /** True when the result was served from the in-memory cache. */
+  cached?: boolean;
 }
 
 /** Error shape returned by the research API. */
 export interface ResearchApiError {
   error: string;
+  /** Machine-readable error code (optional). */
+  code?: ResearchErrorCode;
   /** Field-level validation messages, keyed by request field. */
   fieldErrors?: Partial<Record<keyof ResearchRequest, string>>;
 }
