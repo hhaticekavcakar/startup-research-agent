@@ -5,13 +5,14 @@ import { GoogleGenAI, ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { ResearchError } from "../../research/server/errors";
 
 /**
- * Default model (checked against the live API, Nov 2026):
+ * Default model (checked against the live API and AI Studio limits, Nov 2026):
  *  - `gemini-2.5-flash` / `gemini-2.5-flash-lite` are closed to new users (404).
- *  - `gemini-3.6-flash` is the current stable Flash model and its text
- *    generation is free on the free tier.
+ *  - `gemini-3.6-flash` free tier: only 5 requests/min and 20 requests/day
+ *    (= ~10 researches/day, since each research makes 2 calls).
+ *  - `gemini-3.5-flash-lite` free tier: 15 requests/min, 500 requests/day.
  * Override with GEMINI_MODEL.
  */
-export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 /**
  * How step 1 searches the web (GEMINI_SEARCH):
