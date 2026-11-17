@@ -1,12 +1,18 @@
 import { ANALYSIS_TYPES, getMarketLabel } from "@/lib/research/options";
-import type { CompetitorResearchResult, ResearchStatus } from "@/lib/research/types";
+import type { Competitor, CompetitorResearchResult, ResearchStatus } from "@/lib/research/types";
 
-import { CompetitorCard } from "./CompetitorCard";
+import {
+  CompetitorCard,
+  PRICING_MODEL_LABELS,
+  SourceRef,
+  VerificationBadge,
+  sourceHost,
+} from "./CompetitorCard";
 
 const STATUS_STYLES: Record<ResearchStatus, { label: string; className: string }> = {
-  completed: { label: "Tamamlandı", className: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-  partial: { label: "Kısmi sonuç", className: "bg-amber-50 text-amber-800 ring-amber-200" },
-  failed: { label: "Başarısız", className: "bg-red-50 text-red-700 ring-red-200" },
+  completed: { label: "Tamamlandı", className: "bg-tag text-tag-ink" },
+  partial: { label: "Kısmi sonuç", className: "border border-dashed border-warn text-warn" },
+  failed: { label: "Başarısız", className: "bg-warn-soft text-warn" },
 };
 
 /** "gemini+tavily" → "Yapay zekâ (Gemini) + web araması (Tavily)". */
@@ -19,7 +25,41 @@ function formatProvider(provider?: string): string {
     : `Yapay zekâ (${name(ai)})`;
 }
 
-export function ResearchResults({ result }: { result: CompetitorResearchResult }) {
+interface IndexedSource {
+  number: number;
+  title: string;
+  url: string;
+  /** Names of the competitors that cite this source. */
+  citedBy: string[];
+}
+
+/** Numbers every unique source URL once, in order of first appearance. */
+function buildSourceIndex(competitors: Competitor[]): IndexedSource[] {
+  const byUrl = new Map<string, IndexedSource>();
+  for (const competitor of competitors) {
+    for (const source of competitor.sources) {
+      let entry = byUrl.get(source.url);
+      if (!entry) {
+        entry = { number: byUrl.size + 1, title: source.title, url: source.url, citedBy: [] };
+        byUrl.set(source.url, entry);
+      }
+      if (!entry.citedBy.includes(competitor.name)) entry.citedBy.push(competitor.name);
+    }
+  }
+  return [...byUrl.values()];
+}
+
+const HEADING = "font-display text-2xl font-bold tracking-tight text-ink";
+const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
+const NOT_FOUND = <span className="font-semibold text-warn">Bulunamadı</span>;
+
+interface ResearchResultsProps {
+  result: CompetitorResearchResult;
+  /** Takes the user back to the idea field. */
+  onNewResearch?: () => void;
+}
+
+export function ResearchResults({ result, onNewResearch }: ResearchResultsProps) {
   const status = STATUS_STYLES[result.status];
   const analysisLabel =
     ANALYSIS_TYPES.find((a) => a.value === result.request.analysisType)?.label ??
@@ -31,114 +71,291 @@ export function ResearchResults({ result }: { result: CompetitorResearchResult }
   const durationSeconds =
     durationMs !== undefined && !result.meta?.cached ? Math.round(durationMs / 1000) : undefined;
 
-  return (
-    <div className="space-y-6">
-      {result.dataOrigin === "ai-generated" && (
-        <div
-          role="note"
-          className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900"
-        >
-          <p className="font-semibold">Yapay zekâ destekli web araştırması</p>
-          <p className="mt-0.5 text-sky-800">
-            Bu sonuçlar yapay zekâ destekli web araştırmasıyla oluşturulmuştur. Önemli bilgileri
-            kaynaklarından kontrol edin.
-          </p>
-        </div>
-      )}
+  const sources = buildSourceIndex(result.competitors);
+  const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
+  const pricedCount = result.competitors.filter((c) => c.pricing !== null).length;
 
+  const meta: { label: string; value: string }[] = [
+    { label: "Pazar", value: getMarketLabel(result.request.targetMarket) },
+    { label: "Analiz", value: analysisLabel },
+    { label: "Oluşturulma", value: generatedAt },
+    { label: "Veri", value: dataOriginLabel },
+  ];
+  if (durationSeconds !== undefined) meta.push({ label: "Süre", value: `${durationSeconds} sn` });
+  if (result.meta?.cached) meta.push({ label: "Önbellek", value: "Önbellekten getirildi" });
+
+  const stats: { label: string; value: string }[] = [
+    { label: "Rakip", value: String(result.competitors.length) },
+    { label: "Kaynak", value: String(sources.length) },
+    { label: "Fiyatı bulunan", value: `${pricedCount}/${result.competitors.length}` },
+    { label: "Eksik bilgi", value: String(result.missingData.length) },
+  ];
+
+  return (
+    <div className="animate-rise space-y-8">
       {result.dataOrigin === "mock" && (
         <div
           role="note"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="rounded-card border-[1.5px] border-dashed border-warn bg-warn-soft px-4 py-3 text-sm text-ink"
         >
-          <p className="font-semibold">Demo verisi — gerçek araştırma değildir</p>
-          <p className="mt-0.5 text-amber-800">
+          <p className="font-semibold text-warn">Demo verisi — gerçek araştırma değildir</p>
+          <p className="mt-0.5 text-ink-soft">
             Bu sonuçlar arayüzü göstermek için hazırlanmış kurgusal örneklerdir. Rakip adları,
             özellikler, fiyatlar ve kaynak bağlantıları doğrulanmış bilgi içermez.
           </p>
         </div>
       )}
 
-      {/* Summary */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-slate-900">Araştırma özeti</h3>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${status.className}`}
-          >
-            Durum: {status.label}
-          </span>
+      {result.dataOrigin === "ai-generated" && (
+        <div
+          role="note"
+          className="rounded-card border border-line-strong bg-surface px-4 py-3 text-sm text-ink-soft"
+        >
+          <p className="font-semibold text-ink">Yapay zekâ destekli web araştırması</p>
+          <p className="mt-0.5">
+            Bu sonuçlar yapay zekâ destekli web araştırmasıyla oluşturulmuştur. Önemli bilgileri
+            kaynaklarından kontrol et.
+          </p>
         </div>
-        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500">
-          <div className="flex gap-1">
-            <dt>Pazar:</dt>
-            <dd className="font-medium text-slate-700">{getMarketLabel(result.request.targetMarket)}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>Analiz:</dt>
-            <dd className="font-medium text-slate-700">{analysisLabel}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>Oluşturulma:</dt>
-            <dd className="font-medium text-slate-700">{generatedAt}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>Veri:</dt>
-            <dd className="font-medium text-slate-700">{dataOriginLabel}</dd>
-          </div>
-          {durationSeconds !== undefined && (
-            <div className="flex gap-1">
-              <dt>Süre:</dt>
-              <dd className="font-medium text-slate-700">{durationSeconds} sn</dd>
-            </div>
-          )}
-          {result.meta?.cached && (
-            <div className="flex gap-1">
-              <dd className="font-medium text-slate-700">Önbellekten getirildi</dd>
-            </div>
-          )}
-        </dl>
-        <blockquote className="mt-4 border-l-2 border-slate-200 pl-3 text-sm italic text-slate-500">
-          “{result.request.idea}”
-        </blockquote>
-        <p className="mt-4 text-sm leading-6 text-slate-700">{result.summary}</p>
-      </section>
-
-      {/* Competitors */}
-      <section>
-        <h3 className="text-base font-semibold text-slate-900">
-          Rakipler <span className="font-normal text-slate-400">({result.competitors.length})</span>
-        </h3>
-        {result.dataOrigin === "ai-generated" && result.competitors.length > 0 && (
-          <p className="mt-1 text-xs text-slate-500">
-            “Doğrulanmadı”: Bilgiler web kaynaklarında bulundu ancak bağımsız olarak doğrulanmadı.
-            Kaynak bağlantıları yalnızca web araması sonuçlarından alınır.
-          </p>
-        )}
-        {result.competitors.length > 0 ? (
-          <div className="mt-3 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-            {result.competitors.map((competitor) => (
-              <CompetitorCard key={competitor.id} competitor={competitor} />
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-            Bu fikir için rakip bulunamadı.
-          </p>
-        )}
-      </section>
-
-      {/* Missing data */}
-      {result.missingData.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Eksik / bulunamayan bilgiler</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
-            {result.missingData.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
       )}
+
+      {/* Summary */}
+      <section
+        aria-labelledby="summary-heading"
+        className="overflow-hidden rounded-card border-[1.5px] border-line-strong bg-surface shadow-hard"
+      >
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 id="summary-heading" className={HEADING}>
+              Araştırma özeti
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.className}`}>
+                Durum: {status.label}
+              </span>
+              {onNewResearch && (
+                <button
+                  type="button"
+                  onClick={onNewResearch}
+                  className="rounded-ctl border border-line-strong bg-surface px-3 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-brand hover:text-brand"
+                >
+                  Yeni araştırma
+                </button>
+              )}
+            </div>
+          </div>
+
+          <figure className="mt-5 border-l-2 border-brand pl-4">
+            <figcaption className={LABEL}>Araştırılan fikir</figcaption>
+            <blockquote className="mt-1 text-sm leading-6 text-ink-soft">
+              {result.request.idea}
+            </blockquote>
+          </figure>
+
+          <p className="mt-5 max-w-4xl font-display text-lg leading-8 text-ink sm:text-xl sm:leading-9">
+            {result.summary}
+          </p>
+
+          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-4 text-xs">
+            {meta.map((item) => (
+              <div key={item.label} className="flex gap-1.5">
+                <dt className="text-ink-faint">{item.label}:</dt>
+                <dd className="font-medium text-ink-soft">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <dl className="grid grid-cols-2 divide-line border-t border-line bg-surface-2 sm:grid-cols-4 sm:divide-x">
+          {stats.map((stat) => (
+            <div key={stat.label} className="px-5 py-4 sm:px-6">
+              <dt className={LABEL}>{stat.label}</dt>
+              <dd className="mt-1 font-display text-3xl font-black tabular-nums text-ink">
+                {stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+        <div className="min-w-0 space-y-10">
+          {/* Competitors */}
+          <section aria-labelledby="competitors-heading">
+            <h3 id="competitors-heading" className={HEADING}>
+              Rakipler{" "}
+              <span className="font-mono text-base font-normal text-ink-faint">
+                {result.competitors.length}
+              </span>
+            </h3>
+            {result.dataOrigin === "ai-generated" && result.competitors.length > 0 && (
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-faint">
+                “Doğrulanmadı”: Bilgiler web kaynaklarında bulundu ancak bağımsız olarak
+                doğrulanmadı. Kaynak bağlantıları yalnızca web araması sonuçlarından alınır.
+              </p>
+            )}
+
+            {result.competitors.length === 0 ? (
+              <p className="mt-4 rounded-card border border-dashed border-line-strong p-8 text-center text-sm text-ink-soft">
+                Bu fikir için rakip bulunamadı.
+              </p>
+            ) : (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                {result.competitors.map((competitor, index) => (
+                  <CompetitorCard
+                    key={competitor.id}
+                    competitor={competitor}
+                    position={index + 1}
+                    refNumbers={refNumbers}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Side-by-side comparison */}
+          {result.competitors.length > 1 && (
+            <section aria-labelledby="compare-heading">
+              <h3 id="compare-heading" className={HEADING}>
+                Yan yana karşılaştırma
+              </h3>
+              <div className="mt-4 overflow-x-auto rounded-card border border-line-strong bg-surface shadow-hard-sm">
+                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="bg-head text-head-ink">
+                      <th scope="col" className="px-4 py-3 font-semibold">Rakip</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Fiyatlandırma</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Ana özellikler</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Kaynak</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Durum</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line align-top">
+                    {result.competitors.map((competitor) => (
+                      <tr key={competitor.id}>
+                        <th
+                          scope="row"
+                          className="px-4 py-4 font-display text-lg font-bold text-ink"
+                        >
+                          {competitor.name}
+                        </th>
+                        <td className="max-w-56 px-4 py-4 text-ink-soft">
+                          {competitor.pricing ? (
+                            <>
+                              <span className="font-semibold text-ink">
+                                {PRICING_MODEL_LABELS[competitor.pricing.model]}
+                              </span>
+                              <span className="mt-0.5 block text-xs leading-5">
+                                {competitor.pricing.details}
+                              </span>
+                            </>
+                          ) : (
+                            NOT_FOUND
+                          )}
+                        </td>
+                        <td className="px-4 py-4 text-ink-soft">
+                          {competitor.mainFeatures.length > 0 ? (
+                            <ul className="space-y-1">
+                              {competitor.mainFeatures.map((feature) => (
+                                <li key={feature}>{feature}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            NOT_FOUND
+                          )}
+                        </td>
+                        <td className="px-4 py-4">
+                          {competitor.sources.length > 0 ? (
+                            <span className="flex flex-wrap gap-1.5">
+                              {competitor.sources.map((source) => (
+                                <SourceRef
+                                  key={source.url}
+                                  number={refNumbers.get(source.url) ?? 0}
+                                />
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="italic text-ink-faint">Yok</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-4">
+                          <VerificationBadge status={competitor.verification} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-6">
+          {/* Missing data */}
+          {result.missingData.length > 0 && (
+            <section
+              aria-labelledby="missing-heading"
+              className="rounded-card border-[1.5px] border-dashed border-line-strong bg-surface/70 p-5"
+            >
+              <h3 id="missing-heading" className="font-display text-xl font-bold text-ink">
+                Bulunamayan bilgiler
+              </h3>
+              <p className="mt-1 text-xs leading-5 text-ink-faint">
+                Bu başlıklar için bilgi bulunamadı veya araştırılmadı.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {result.missingData.map((item) => (
+                  <li key={item} className="flex gap-2.5 text-sm leading-6 text-ink-soft">
+                    <span aria-hidden className="mt-[0.8em] h-px w-3 shrink-0 bg-warn" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Source list */}
+          {sources.length > 0 && (
+            <section
+              aria-labelledby="sources-heading"
+              className="rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm"
+            >
+              <h3 id="sources-heading" className="font-display text-xl font-bold text-ink">
+                Kaynakça{" "}
+                <span className="font-mono text-sm font-normal text-ink-faint">{sources.length}</span>
+              </h3>
+              <ol className="mt-3 border-t border-line">
+                {sources.map((source) => (
+                  <li
+                    key={source.url}
+                    id={`kaynak-${source.number}`}
+                    className="flex scroll-mt-6 gap-3 border-b border-line py-3 text-sm target:bg-tag"
+                  >
+                    <span className="font-mono text-xs leading-6 font-medium text-brand">
+                      [{source.number}]
+                    </span>
+                    <div className="min-w-0">
+                      <a
+                        href={source.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-words text-ink underline decoration-ink-faint underline-offset-4 hover:decoration-brand"
+                      >
+                        {source.title}
+                      </a>
+                      <p className="mt-0.5 break-words text-xs text-ink-faint">
+                        <span className="font-mono">{sourceHost(source.url)} ↗</span>
+                        <span className="mx-1.5">·</span>
+                        {source.citedBy.join(", ")}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

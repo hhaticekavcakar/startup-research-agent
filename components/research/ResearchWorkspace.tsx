@@ -12,7 +12,7 @@ import type { FieldErrors } from "@/lib/research/validation";
 
 import { ResearchForm } from "./ResearchForm";
 import { ResearchResults } from "./ResearchResults";
-import { EmptyState, ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
+import { ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
 
 type ViewState =
   | { kind: "idle" }
@@ -56,11 +56,11 @@ function ResearchErrorView({
           <>
             <p>
               Gerçek araştırma için sunucuda API anahtarları tanımlı olmalıdır. Bunun yerine demo
-              verisi <strong>otomatik olarak gösterilmedi</strong>; isterseniz kurgusal demo
-              sonuçlarını açabilirsiniz.
+              verisi <strong>otomatik olarak gösterilmedi</strong>; istersen kurgusal demo
+              sonuçlarını açabilirsin.
             </p>
             {process.env.NODE_ENV !== "production" && (
-              <p className="mt-2 rounded-md bg-white/70 px-3 py-2 font-mono text-xs text-slate-700">
+              <p className="mt-3 rounded-ctl border border-warn/40 bg-surface/70 px-3 py-2 font-mono text-xs leading-5 text-ink-soft">
                 Geliştirici notu: <code>.env.local</code> içinde{" "}
                 <code>RESEARCH_PROVIDER=gemini</code>, <code>GEMINI_API_KEY</code> ve{" "}
                 <code>TAVILY_API_KEY</code> tanımlayıp sunucuyu yeniden başlatın.
@@ -68,14 +68,14 @@ function ResearchErrorView({
             )}
           </>
         }
-        actions={[{ label: "Demo verisiyle göster", variant: "secondary", onClick: onUseDemo }, retry]}
+        actions={[retry, { label: "Demo verisiyle göster", variant: "secondary", onClick: onUseDemo }]}
       />
     );
   }
 
   let hint: ReactNode;
   if ((code === "RATE_LIMITED" || code === "QUOTA_EXCEEDED") && retryAfterSeconds) {
-    hint = <p>Yaklaşık {retryAfterSeconds} saniye sonra tekrar deneyebilirsiniz.</p>;
+    hint = <p>Yaklaşık {retryAfterSeconds} saniye sonra tekrar deneyebilirsin.</p>;
   }
   return <ErrorState message={message} hint={hint} actions={[retry]} />;
 }
@@ -93,18 +93,35 @@ function useElapsedSeconds(startedAt: number | null): number {
 
 /**
  * Owns the research flow state (idle → loading → success | error) and
- * connects the form to the results panel. Data access goes through
+ * connects the form to the results area below it. Data access goes through
  * `startResearch`, so the backend can change without touching this file.
  * A failed real research is never replaced by demo data automatically.
  */
-export function ResearchWorkspace() {
+interface ResearchWorkspaceProps {
+  /** Short text shown above the form. */
+  intro?: ReactNode;
+  /** Shown beside the form on wide screens (e.g. the example report). */
+  aside?: ReactNode;
+}
+
+export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {}) {
   const [view, setView] = useState<ViewState>({ kind: "idle" });
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrors>();
   const abortRef = useRef<AbortController | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
   const elapsedSeconds = useElapsedSeconds(view.kind === "loading" ? view.startedAt : null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // The results area sits below the form; bring it into view when a run starts.
+  const isIdle = view.kind === "idle";
+  const runStartedAt = view.kind === "loading" ? view.startedAt : null;
+  useEffect(() => {
+    if (runStartedAt !== null) {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [runStartedAt]);
 
   async function runResearch(request: ResearchRequest, mode: ResearchMode, simulateError = false) {
     abortRef.current?.abort();
@@ -113,8 +130,6 @@ export function ResearchWorkspace() {
 
     setServerFieldErrors(undefined);
     setView({ kind: "loading", mode, startedAt: Date.now() });
-    // On small screens the results panel is below the form.
-    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
     try {
       const result = await startResearch(request, {
@@ -144,34 +159,49 @@ export function ResearchWorkspace() {
     setView({ kind: "idle" });
   }
 
-  const isLoading = view.kind === "loading";
+  /** Back to the idea field; the current result stays until a new run starts. */
+  function focusIdeaField() {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    formRef.current?.querySelector<HTMLTextAreaElement>("#idea")?.focus({ preventScroll: true });
+  }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
-      <section
-        aria-labelledby="form-heading"
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:sticky lg:top-8"
+    <div>
+      <div
+        id="arastir"
+        className={`scroll-mt-6 grid items-start gap-10 ${
+          aside ? "lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-14" : ""
+        }`}
       >
-        <h2 id="form-heading" className="text-lg font-semibold text-slate-900">
-          Araştırma ayarları
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">Fikrinizi girin ve analiz türünü seçin.</p>
-        <div className="mt-6">
+        <div ref={formRef} className="scroll-mt-6 space-y-6">
+          {intro}
           <ResearchForm
-            isSubmitting={isLoading}
+            isSubmitting={view.kind === "loading"}
             serverFieldErrors={serverFieldErrors}
             onSubmit={(request, { mode, simulateError }) =>
               runResearch(request, mode, simulateError)
             }
           />
         </div>
-      </section>
+        {aside && <div className="min-w-0 lg:pt-2">{aside}</div>}
+      </div>
 
-      <section ref={resultsRef} aria-labelledby="results-heading" className="scroll-mt-6">
-        <h2 id="results-heading" className="mb-4 text-lg font-semibold text-slate-900">
-          Rakip araştırması sonuçları
-        </h2>
-        {view.kind === "idle" && <EmptyState />}
+      <section
+        ref={resultsRef}
+        aria-labelledby={isIdle ? undefined : "results-heading"}
+        className={`scroll-mt-6 ${isIdle ? "" : "mt-14 sm:mt-16"}`}
+      >
+        {!isIdle && (
+          <div className="mb-6 border-t-2 border-line-strong pt-4">
+            <p className="font-mono text-xs tracking-wider text-ink-faint">SONUÇ</p>
+            <h2
+              id="results-heading"
+              className="mt-1 font-display text-4xl font-black tracking-tight text-ink sm:text-5xl"
+            >
+              Rakip araştırması
+            </h2>
+          </div>
+        )}
         {view.kind === "loading" && (
           <LoadingState
             mode={view.mode}
@@ -188,7 +218,9 @@ export function ResearchWorkspace() {
             onUseDemo={() => runResearch(view.request, "demo")}
           />
         )}
-        {view.kind === "success" && <ResearchResults result={view.result} />}
+        {view.kind === "success" && (
+          <ResearchResults result={view.result} onNewResearch={focusIdeaField} />
+        )}
       </section>
     </div>
   );

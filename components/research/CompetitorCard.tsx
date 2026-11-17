@@ -1,6 +1,6 @@
 import type { Competitor, PricingModel, VerificationStatus } from "@/lib/research/types";
 
-const PRICING_MODEL_LABELS: Record<PricingModel, string> = {
+export const PRICING_MODEL_LABELS: Record<PricingModel, string> = {
   free: "Ücretsiz",
   freemium: "Freemium",
   subscription: "Abonelik",
@@ -9,78 +9,150 @@ const PRICING_MODEL_LABELS: Record<PricingModel, string> = {
   unknown: "Bilinmiyor",
 };
 
-const VERIFICATION_STYLES: Record<VerificationStatus, { label: string; className: string }> = {
-  verified: { label: "Doğrulandı", className: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-  unverified: { label: "Doğrulanmadı", className: "bg-slate-100 text-slate-600 ring-slate-200" },
-  conflicting: { label: "Çelişkili kaynak", className: "bg-amber-50 text-amber-800 ring-amber-200" },
+const VERIFICATION_STYLES: Record<
+  VerificationStatus,
+  { label: string; className: string; dotClassName: string }
+> = {
+  verified: {
+    label: "Doğrulandı",
+    className: "bg-chip text-chip-ink",
+    dotClassName: "bg-chip-ink",
+  },
+  unverified: {
+    label: "Doğrulanmadı",
+    className: "border border-line text-ink-soft",
+    dotClassName: "border border-ink-faint",
+  },
+  conflicting: {
+    label: "Çelişkili kaynak",
+    className: "bg-tag text-tag-ink",
+    dotClassName: "bg-warn",
+  },
 };
 
-export function CompetitorCard({ competitor }: { competitor: Competitor }) {
-  const verification = VERIFICATION_STYLES[competitor.verification];
-
+export function VerificationBadge({ status }: { status: VerificationStatus }) {
+  const style = VERIFICATION_STYLES[status];
   return (
-    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${style.className}`}
+    >
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${style.dotClassName}`} />
+      {style.label}
+    </span>
+  );
+}
+
+/** "https://www.example.com/a" → "example.com". Falls back to the raw text. */
+export function sourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** Reference marker such as [3], linking to the entry in the source list. */
+export function SourceRef({ number }: { number: number }) {
+  return (
+    <a
+      href={`#kaynak-${number}`}
+      className="rounded font-mono text-xs font-medium text-brand underline-offset-2 hover:underline"
+      aria-label={`Kaynak ${number}`}
+    >
+      [{number}]
+    </a>
+  );
+}
+
+const SECTION_LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
+
+interface CompetitorCardProps {
+  competitor: Competitor;
+  /** 1-based position in the result list. */
+  position: number;
+  /** Source URL → reference number shared with the source list. */
+  refNumbers: ReadonlyMap<string, number>;
+}
+
+export function CompetitorCard({ competitor, position, refNumbers }: CompetitorCardProps) {
+  return (
+    <article className="flex h-full flex-col rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm">
       <header className="flex items-start justify-between gap-3">
-        <h4 className="text-base font-semibold text-slate-900">{competitor.name}</h4>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${verification.className}`}
-        >
-          {verification.label}
-        </span>
+        <div className="min-w-0">
+          <span className="font-mono text-xs text-ink-faint">
+            {String(position).padStart(2, "0")}
+          </span>
+          <h4 className="mt-0.5 break-words font-display text-2xl font-bold leading-tight tracking-tight text-ink">
+            {competitor.name}
+          </h4>
+        </div>
+        <VerificationBadge status={competitor.verification} />
       </header>
 
-      <p className="mt-2 text-sm leading-6 text-slate-600">{competitor.description}</p>
+      <p className="mt-3 text-sm leading-6 text-ink-soft">{competitor.description}</p>
 
-      <section className="mt-4">
-        <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Ana özellikler
-        </h5>
-        <ul className="mt-2 flex flex-wrap gap-1.5">
-          {competitor.mainFeatures.map((feature) => (
-            <li
-              key={feature}
-              className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700"
-            >
-              {feature}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mb-4 mt-4">
-        <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Fiyatlandırma
-        </h5>
-        {competitor.pricing ? (
-          <p className="mt-1.5 text-sm text-slate-700">
-            <span className="font-medium">{PRICING_MODEL_LABELS[competitor.pricing.model]}</span>
-            {" · "}
-            {competitor.pricing.details}
-          </p>
-        ) : (
-          <p className="mt-1.5 text-sm italic text-slate-400">Fiyat bilgisi bulunamadı</p>
-        )}
-      </section>
-
-      <section className="mt-auto border-t border-slate-100 pt-3">
-        <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kaynaklar</h5>
-        {competitor.sources.length > 0 ? (
-          <ul className="mt-1.5 space-y-1">
-            {competitor.sources.map((source) => (
-              <li key={source.url}>
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="break-all text-sm text-indigo-600 underline-offset-2 hover:underline"
-                >
-                  {source.title} ↗
-                </a>
+      <section className="mt-5">
+        <h5 className={SECTION_LABEL}>Ana özellikler</h5>
+        {competitor.mainFeatures.length > 0 ? (
+          <ul className="mt-2 space-y-1.5">
+            {competitor.mainFeatures.map((feature) => (
+              <li key={feature} className="flex gap-2.5 text-sm leading-6 text-ink-soft">
+                <span aria-hidden className="mt-[0.8em] h-px w-3 shrink-0 bg-ink-faint" />
+                {feature}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1.5 text-sm italic text-slate-400">Kaynak yok</p>
+          <p className="mt-2 text-sm italic text-ink-faint">Özellik bilgisi bulunamadı</p>
+        )}
+      </section>
+
+      <section className="mb-5 mt-5">
+        <h5 className={SECTION_LABEL}>Fiyatlandırma</h5>
+        {competitor.pricing ? (
+          <p className="mt-2 text-sm leading-6 text-ink-soft">
+            <span className="mr-2 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
+              {PRICING_MODEL_LABELS[competitor.pricing.model]}
+            </span>
+            {competitor.pricing.details}
+          </p>
+        ) : (
+          <p className="mt-2">
+            <span className="rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
+              Fiyat bilgisi bulunamadı
+            </span>
+          </p>
+        )}
+      </section>
+
+      <section className="mt-auto border-t border-line pt-4">
+        <h5 className={SECTION_LABEL}>Kaynaklar</h5>
+        {competitor.sources.length > 0 ? (
+          <ul className="mt-2 space-y-2">
+            {competitor.sources.map((source) => {
+              const number = refNumbers.get(source.url);
+              return (
+                <li key={source.url} className="flex items-baseline gap-2 text-sm">
+                  {number !== undefined && <SourceRef number={number} />}
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group min-w-0 rounded"
+                  >
+                    <span className="break-words text-ink underline decoration-ink-faint underline-offset-4 group-hover:decoration-brand">
+                      {source.title}
+                    </span>
+                    <span className="ml-2 whitespace-nowrap font-mono text-xs text-ink-faint">
+                      {sourceHost(source.url)} ↗
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm italic text-ink-faint">Kaynak yok</p>
         )}
       </section>
     </article>
