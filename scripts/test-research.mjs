@@ -64,7 +64,9 @@ async function startServer(label, env) {
   console.log(`\n--- Sunucu: ${label} ---`);
   const child = spawn(process.execPath, [NEXT_BIN, "dev", "-p", String(PORT)], {
     cwd: ROOT,
-    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", ...env },
+    // Site password is off unless a scenario turns it on (empty values also
+    // override any SITE_* lines in .env.local, because Next keeps existing env).
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", SITE_USERNAME: "", SITE_PASSWORD: "", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let logs = "";
@@ -83,7 +85,8 @@ async function startServer(label, env) {
         body: "{",
         signal: AbortSignal.timeout(60_000),
       });
-      if (res.status === 400) return { child, getLogs: () => logs };
+      // 400 = route compiled; 401 = site password is on (also ready).
+      if (res.status === 400 || res.status === 401) return { child, getLogs: () => logs };
     } catch {
       // not ready yet
     }
@@ -201,6 +204,30 @@ async function offlineGeminiErrors() {
   });
 }
 
+async function sitePassword() {
+  const auth = (s) => ({ Authorization: `Basic ${Buffer.from(s, "utf8").toString("base64")}` });
+  await withServer("site şifresi açık (SITE_USERNAME/SITE_PASSWORD)", {
+    RESEARCH_PROVIDER: "mock",
+    SITE_USERNAME: "ekip",
+    SITE_PASSWORD: "Test-Şifre:1",
+  }, async () => {
+    let res = await fetch(`${BASE}/`, { signal: AbortSignal.timeout(60_000) });
+    report("T20", "Şifresiz ana sayfa → 401 + WWW-Authenticate",
+      res.status === 401 && /Basic/i.test(res.headers.get("www-authenticate") ?? ""), `status=${res.status}`);
+
+    let r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" });
+    report("T21", "Şifresiz API isteği → 401 (kota korunur)", r.status === 401, `status=${r.status}`);
+
+    r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" }, { headers: auth("ekip:yanlis") });
+    report("T22", "Yanlış şifre → 401", r.status === 401, `status=${r.status}`);
+
+    res = await fetch(`${BASE}/`, { headers: auth("ekip:Test-Şifre:1"), signal: AbortSignal.timeout(60_000) });
+    r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" }, { headers: auth("ekip:Test-Şifre:1") });
+    report("T23", "Doğru şifre → sayfa 200, API çalışıyor (mock)",
+      res.status === 200 && r.status === 200 && r.json?.dataOrigin === "mock", `page=${res.status} api=${r.status}`);
+  });
+}
+
 function summarize(r) {
   const c = r.json?.competitors ?? [];
   if (r.status !== 200) {
@@ -283,6 +310,7 @@ if (!existsSync(NEXT_BIN)) {
 try {
   await offlineMock();
   await offlineGeminiErrors();
+  await sitePassword();
   if (LIVE) await live();
   else console.log("\n(Canlı Gemini testleri atlandı. Çalıştırmak için: node scripts/test-research.mjs --live)");
 } catch (err) {

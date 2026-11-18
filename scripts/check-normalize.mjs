@@ -224,5 +224,24 @@ check("search queries: max 2, short, market added unless global", () => {
   assert(!buildSearchQueries("Bir fikir metni burada yazıyor", "Global", true)[0].includes("Global"), "no label for global");
 });
 
+const { isAuthorized, readSiteCredentials } = await import("../lib/server/basic-auth.ts");
+
+check("site password: disabled unless both env vars are set", () => {
+  assert(readSiteCredentials({}) === null, "no env → disabled");
+  assert(readSiteCredentials({ SITE_USERNAME: "ekip" }) === null, "only username → disabled");
+  assert(readSiteCredentials({ SITE_USERNAME: " ", SITE_PASSWORD: "x" }) === null, "blank username → disabled");
+  assert(readSiteCredentials({ SITE_USERNAME: "ekip", SITE_PASSWORD: "x" })?.username === "ekip", "both → enabled");
+});
+
+check("site password: only exact Basic credentials pass (UTF-8 safe)", () => {
+  const creds = { username: "ekip", password: "Şifre:çok-gizli" };
+  const basic = (s) => `Basic ${Buffer.from(s, "utf8").toString("base64")}`;
+  assert(isAuthorized(basic("ekip:Şifre:çok-gizli"), creds), "correct credentials (with ':' and Turkish chars)");
+  assert(!isAuthorized(basic("ekip:Şifre:çok-gizl"), creds), "wrong password");
+  assert(!isAuthorized(basic("Ekip:Şifre:çok-gizli"), creds), "username is case-sensitive");
+  assert(!isAuthorized(basic("ekipŞifre"), creds), "missing ':'");
+  assert(!isAuthorized(null, creds) && !isAuthorized("Bearer abc", creds) && !isAuthorized("Basic ***", creds), "bad headers");
+});
+
 console.log(failed === 0 ? "\nTüm kontroller geçti." : `\n${failed} kontrol başarısız.`);
 process.exit(failed === 0 ? 0 : 1);
