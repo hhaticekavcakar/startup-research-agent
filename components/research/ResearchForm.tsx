@@ -7,6 +7,7 @@ import type {
   AnalysisType,
   ResearchMode,
   ResearchRequest,
+  SimulatedAgentError,
   TargetMarket,
 } from "@/lib/research/types";
 import {
@@ -136,7 +137,11 @@ interface ResearchFormProps {
   serverFieldErrors?: FieldErrors;
   onSubmit: (
     request: ResearchRequest,
-    options: { mode: ResearchMode; simulateError: boolean },
+    options: {
+      mode: ResearchMode;
+      simulateError: boolean;
+      simulateAgentError?: SimulatedAgentError;
+    },
   ) => void;
 }
 
@@ -146,6 +151,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
   const [analysisType, setAnalysisType] = useState<AnalysisType>("quick");
   const [mode, setMode] = useState<ResearchMode>("live");
   const [simulateError, setSimulateError] = useState(false);
+  const [simulateAgentError, setSimulateAgentError] = useState<SimulatedAgentError | "">("");
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   // Before hydration a click would make the browser submit the form natively
   // and put the idea text into the URL. Keep the button off until handlers exist.
@@ -163,7 +169,13 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
     event.preventDefault();
     const { data, fieldErrors } = validateResearchRequest({ idea, targetMarket, analysisType });
     setClientErrors(fieldErrors);
-    if (data) onSubmit(data, { mode, simulateError });
+    if (data) {
+      onSubmit(data, {
+        mode,
+        simulateError,
+        simulateAgentError: simulateAgentError || undefined,
+      });
+    }
   }
 
   return (
@@ -272,16 +284,31 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         <div className="text-xs text-ink-faint">
           {/* Demo-only control (development builds) */}
           {process.env.NODE_ENV !== "production" ? (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={simulateError}
-                onChange={(e) => setSimulateError(e.target.checked)}
-                disabled={isSubmitting}
-                className="h-3.5 w-3.5 rounded accent-[var(--c-brand)]"
-              />
-              Geliştirici: hata durumunu simüle et
-            </label>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={simulateError}
+                  onChange={(e) => setSimulateError(e.target.checked)}
+                  disabled={isSubmitting}
+                  className="h-3.5 w-3.5 rounded accent-[var(--c-brand)]"
+                />
+                Geliştirici: hata durumunu simüle et
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="shrink-0">Geliştirici: yalnızca bir ajanı başarısız say</span>
+                <select
+                  value={simulateAgentError}
+                  onChange={(e) => setSimulateAgentError(e.target.value as SimulatedAgentError | "")}
+                  disabled={isSubmitting}
+                  className="min-w-0 rounded-ctl border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                >
+                  <option value="">Hiçbiri</option>
+                  <option value="market">Pazar ajanı</option>
+                  <option value="competitor">Rakip ajanı</option>
+                </select>
+              </label>
+            </div>
           ) : (
             <span>Sonuçlar bu sayfada, formun altında görünür.</span>
           )}

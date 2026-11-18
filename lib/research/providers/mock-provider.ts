@@ -1,4 +1,4 @@
-import { MOCK_COMPETITORS, MOCK_MISSING_DATA } from "../mock-data";
+import { MOCK_COMPETITORS, MOCK_MARKET, MOCK_MISSING_DATA } from "../mock-data";
 import { getMarketLabel } from "../options";
 import type { ResearchProvider } from "./types";
 
@@ -25,5 +25,10 @@ export const mockProvider: ResearchProvider = {
       missingData: MOCK_MISSING_DATA,
       generatedAt: new Date().toISOString(),
     };
+  },
+
+  async runMarketResearch() {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
+    return MOCK_MARKET;
   },
 };

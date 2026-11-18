@@ -15,6 +15,11 @@ export interface GroundedSource {
   title: string;
   url: string;
   domain: string;
+  /**
+   * Short page excerpt from the search result (Tavily only). Never shown to
+   * users; agents use it to cross-check figures against what the model saw.
+   */
+  snippet?: string;
 }
 
 export interface TokenUsage {

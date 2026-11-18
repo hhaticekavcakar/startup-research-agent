@@ -153,6 +153,32 @@ async function offlineMock() {
     report("T7", "?simulateError=1 → 503 (mevcut davranış korunmuş)",
       r.status === 503 && typeof r.json?.error === "string", `status=${r.status}`);
 
+    // Market Research Agent (mock). `?mode=demo` skips the rate limiter, so
+    // these requests do not change the T15 count below.
+    const demo = { idea: IDEA, targetMarket: "turkiye", analysisType: "quick" };
+    r = await post(demo, { query: "?mode=demo" });
+    const m = r.json?.market;
+    const lists = ["segments", "needs", "trends", "opportunities", "barriers", "marketSize", "missingData"];
+    report("T18", "Demo → market: tüm alanlar var, kaynaklı, rakipler eskisi gibi",
+      r.status === 200 && r.json?.competitors?.length === 3 && !r.json?.agentErrors &&
+        !!m && lists.every((k) => Array.isArray(m[k])) && typeof m.summary === "string" &&
+        m.marketSize.length >= 1 && m.marketSize.every((s) => s.sources.length > 0 && /^https?:\/\//.test(s.sources[0].url)),
+      `status=${r.status} market=${m ? "var" : "yok"}`);
+
+    r = await post(demo, { query: "?mode=demo&simulateAgentError=market" });
+    report("T19", "Pazar ajanı başarısız → 200, rakipler kaybolmaz, agentErrors.market",
+      r.status === 200 && r.json?.competitors?.length === 3 && r.json?.status === "completed" &&
+        r.json?.market === undefined && r.json?.agentErrors?.market?.code === "UPSTREAM_ERROR" &&
+        typeof r.json?.agentErrors?.market?.message === "string" && looksClean(r.text),
+      `status=${r.status} agentErrors=${JSON.stringify(r.json?.agentErrors)}`);
+
+    r = await post(demo, { query: "?mode=demo&simulateAgentError=competitor" });
+    report("T20", "Rakip ajanı başarısız → 200, pazar sonuçları kaybolmaz, status failed",
+      r.status === 200 && r.json?.competitors?.length === 0 && r.json?.status === "failed" &&
+        !!r.json?.market?.segments?.length && r.json?.agentErrors?.competitor?.code === "UPSTREAM_ERROR" &&
+        !r.json?.agentErrors?.market,
+      `status=${r.status} result=${r.json?.status} market=${r.json?.market ? "var" : "yok"}`);
+
     const statuses = [];
     let last;
     for (let i = 1; i <= 3; i++) {
@@ -219,6 +245,16 @@ function validLiveResult(r) {
     c.every((x) => x.verification === "unverified" && x.sources.every((s) => /^https?:\/\//.test(s.url)));
 }
 
+/** Market result of a live run: allowed shape, real URLs, figures always sourced. */
+function validLiveMarket(r) {
+  const m = r.json?.market;
+  if (!m) return false;
+  const entries = [...m.segments, ...m.needs, ...m.trends, ...m.opportunities, ...m.barriers, ...m.marketSize];
+  return entries.every((e) => e.sources.every((s) => /^https?:\/\//.test(s.url))) &&
+    m.marketSize.every((s) => s.sources.length > 0 && /\d/.test(s.value)) &&
+    Array.isArray(m.missingData);
+}
+
 async function live() {
   await withServer("gemini, canlı (.env.local anahtarı)", {
     RESEARCH_PROVIDER: "gemini",
@@ -245,7 +281,16 @@ async function liveScenarios() {
     report("T12", "Gerçek istek → 200, ai-generated, 1–3 rakip, unverified, geçerli URL'ler",
       validLiveResult(r) && r.json.competitors.length >= 1, summarize(r) + (r.status !== 200 ? ` error=${r.json?.code}` : ""));
 
-    if (r.status === 200) {
+    // Market agent in the same live run (needs the competitor agent's request: same quota).
+    report("T12m", "Gerçek istek → market: şema doğru, URL'ler gerçek, rakam varsa kaynaklı",
+      r.status === 200 && (validLiveMarket(r) || !!r.json?.agentErrors?.market),
+      r.status === 200
+        ? `market=${r.json?.market ? r.json.market.status : "yok"} ` +
+          `segment=${r.json?.market?.segments?.length ?? "-"} pazarBüyüklüğü=${r.json?.market?.marketSize?.length ?? "-"} ` +
+          `agentErrors=${JSON.stringify(r.json?.agentErrors ?? null)}`
+        : `status=${r.status}`);
+
+    if (r.status === 200 && !r.json?.agentErrors) {
       r = await post(t12);
       report("T14", "Aynı istek tekrar → cache (meta.cached true, hızlı)",
         r.status === 200 && r.json?.meta?.cached === true && r.ms < 3000, `${(r.ms / 1000).toFixed(2)}sn cached=${r.json?.meta?.cached}`);

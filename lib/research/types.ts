@@ -72,7 +72,78 @@ export interface CompetitorResearchResult {
   generatedAt: string;
   /** Technical details about how the result was produced (optional, added by the backend). */
   meta?: ResearchMeta;
+  /** Market Research Agent output. Absent when that agent is off or failed (see `agentErrors`). */
+  market?: MarketResearchResult;
+  /**
+   * Set when one agent failed but the other one succeeded, so its results are
+   * still delivered. When the competitor agent failed, `status` is "failed" and
+   * `competitors` is empty.
+   */
+  agentErrors?: AgentErrors;
 }
+
+/** A claim from the market research with the sources it rests on. */
+export interface MarketFinding {
+  text: string;
+  /** Empty when no search result supported the claim (shown as "kaynak bulunamadı"). */
+  sources: SourceLink[];
+}
+
+export interface MarketSegment {
+  name: string;
+  description: string;
+  sources: SourceLink[];
+}
+
+/**
+ * One market-size figure exactly as a source states it. Figures with a
+ * different scope or period are separate entries and are never combined.
+ */
+export interface MarketSizeEstimate {
+  /** The figure as written in the source, e.g. "2,1 milyar USD". Never computed by us. */
+  value: string;
+  /** What it covers (region, product category, segment). */
+  scope: string;
+  /** Year or period it refers to. */
+  period: string;
+  /** Growth rate for the same scope, only when the source gives one. */
+  growth: string | null;
+  /** Always at least one: a figure without a source is dropped. */
+  sources: SourceLink[];
+}
+
+export interface MarketResearchResult {
+  status: Exclude<ResearchStatus, "failed">;
+  summary: string;
+  /** Target customer segments. */
+  segments: MarketSegment[];
+  /** Customer needs and unmet problems. */
+  needs: MarketFinding[];
+  trends: MarketFinding[];
+  opportunities: MarketFinding[];
+  /** Barriers to entry: competition, regulation, customer acquisition, ... */
+  barriers: MarketFinding[];
+  /** Only figures that have a source; empty when none was found. */
+  marketSize: MarketSizeEstimate[];
+  /** Information the market research could not find. */
+  missingData: string[];
+  meta?: ResearchMeta;
+}
+
+export interface AgentFailure {
+  code: ResearchErrorCode;
+  /** User-facing Turkish message (same text the API uses for whole-request errors). */
+  message: string;
+  retryAfterSeconds?: number;
+}
+
+export interface AgentErrors {
+  competitor?: AgentFailure;
+  market?: AgentFailure;
+}
+
+/** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
+export type SimulatedAgentError = "competitor" | "market";
 
 /** Machine-readable error codes returned by the research API. */
 export type ResearchErrorCode =

@@ -1,9 +1,10 @@
 import "server-only";
 
-import type { AiResearchModel, StructuredJsonResult, TokenUsage } from "../../../ai/types";
+import type { AiResearchModel, StructuredJsonResult } from "../../../ai/types";
 import { getMarketLabel } from "../../options";
 import { isResearchError } from "../../server/errors";
-import type { CompetitorResearchResult, ResearchRequest, TargetMarket } from "../../types";
+import type { CompetitorResearchResult, ResearchRequest } from "../../types";
+import { SEARCH_COUNTRY, addUsage } from "../shared";
 import { normalizeCompetitorResult } from "./normalize";
 import {
   buildGroundedResearchPrompt,
@@ -11,26 +12,6 @@ import {
   buildStructuringPrompt,
 } from "./prompts";
 import { COMPETITOR_RESPONSE_SCHEMA } from "./schema";
-
-/** Country hint for web search (Tavily format). Europe/global: no hint. */
-const SEARCH_COUNTRY: Record<TargetMarket, string | undefined> = {
-  turkiye: "turkey",
-  usa: "united states",
-  europe: undefined,
-  global: undefined,
-};
-
-function addUsage(a?: TokenUsage, b?: TokenUsage): TokenUsage | undefined {
-  if (!a) return b;
-  if (!b) return a;
-  const sum = (x?: number, y?: number) =>
-    x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0);
-  return {
-    inputTokens: sum(a.inputTokens, b.inputTokens),
-    outputTokens: sum(a.outputTokens, b.outputTokens),
-    totalTokens: sum(a.totalTokens, b.totalTokens),
-  };
-}
 
 /**
  * Competitor Research Agent (Week 1).

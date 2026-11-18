@@ -1,4 +1,5 @@
-import { getResearchProvider } from "@/lib/research/providers";
+import { isMarketAgentEnabled, runResearch } from "@/lib/research/orchestrator";
+import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
 import { checkRateLimit, clientKey } from "@/lib/research/server/rate-limit";
@@ -7,6 +8,7 @@ import type {
   ResearchApiError,
   ResearchErrorCode,
   ResearchMode,
+  SimulatedAgentError,
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 
@@ -35,12 +37,43 @@ function logRequest(fields: Record<string, string | number | undefined>): void {
 
 function resultLogFields(result: CompetitorResearchResult) {
   const sourceUrls = new Set(result.competitors.flatMap((c) => c.sources.map((s) => s.url)));
+  const market = result.market;
+  const marketTokens = market?.meta?.tokenUsage?.totalTokens;
+  const competitorTokens = result.meta?.tokenUsage?.totalTokens;
   return {
     model: result.meta?.model,
     resultStatus: result.status,
     competitors: result.competitors.length,
     sources: sourceUrls.size,
-    tokens: result.meta?.tokenUsage?.totalTokens,
+    // Total of both agents when both ran.
+    tokens:
+      competitorTokens === undefined && marketTokens === undefined
+        ? undefined
+        : (competitorTokens ?? 0) + (marketTokens ?? 0),
+    market: market ? market.status : undefined,
+    marketSize: market ? market.marketSize.length : undefined,
+    agentErrors: result.agentErrors
+      ? Object.entries(result.agentErrors)
+          .map(([agent, failure]) => `${agent}:${failure.code}`)
+          .join(",")
+      : undefined,
+  };
+}
+
+/** Development only: makes one agent fail on purpose so the partial-result UI can be shown. */
+function withSimulatedFailure(
+  provider: ResearchProvider,
+  agent: SimulatedAgentError,
+): ResearchProvider {
+  const fail = async (): Promise<never> => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    throw new ResearchError("UPSTREAM_ERROR", {
+      logNote: `Simulated ${agent} agent failure (development only).`,
+    });
+  };
+  return {
+    ...provider,
+    ...(agent === "market" ? { runMarketResearch: fail } : { runCompetitorResearch: fail }),
   };
 }
 
@@ -76,6 +109,13 @@ export async function POST(request: Request) {
     );
   }
 
+  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor).
+  const agentParam = url.searchParams.get("simulateAgentError");
+  const simulatedAgent: SimulatedAgentError | undefined =
+    process.env.NODE_ENV !== "production" && (agentParam === "market" || agentParam === "competitor")
+      ? agentParam
+      : undefined;
+
   // Mode chosen in the UI (?mode=live|demo). Missing → RESEARCH_PROVIDER as-is.
   const modeParam = url.searchParams.get("mode");
   const mode: ResearchMode | undefined =
@@ -96,8 +136,9 @@ export async function POST(request: Request) {
     providerName = provider.name;
 
     // 5. Cache: the same request is not sent to the AI again within the TTL.
+    //    Simulated failures always run, so a cached result cannot hide them.
     const cacheKey = buildCacheKey(provider.name, data);
-    const cached = getCachedResult(cacheKey);
+    const cached = simulatedAgent ? null : getCachedResult(cacheKey);
     if (cached) {
       const result: CompetitorResearchResult = {
         ...cached,
@@ -113,11 +154,17 @@ export async function POST(request: Request) {
       return Response.json(result);
     }
 
-    // 6. Run the research.
-    const result = await provider.runCompetitorResearch(data);
+    // 6. Run the research: competitor and market agents in parallel. If one
+    //    fails, the other's results are still returned (see orchestrator).
+    const result = await runResearch(
+      simulatedAgent ? withSimulatedFailure(provider, simulatedAgent) : provider,
+      data,
+      { includeMarket: isMarketAgentEnabled() },
+    );
 
-    // 7. Cache real results only (mock stays exactly as before).
-    if (result.dataOrigin !== "mock") setCachedResult(cacheKey, result);
+    // 7. Cache real, complete results only: a result with a failed agent must
+    //    not be served again for the TTL, or a retry could not fix it.
+    if (result.dataOrigin !== "mock" && !result.agentErrors) setCachedResult(cacheKey, result);
     logRequest({
       provider: provider.name,
       httpStatus: 200,

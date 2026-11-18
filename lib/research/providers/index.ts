@@ -7,7 +7,8 @@ import { mockProvider } from "./mock-provider";
 import type { ResearchProvider } from "./types";
 
 /**
- * Returns the active research provider, chosen by RESEARCH_PROVIDER:
+ * Returns the active research provider (it runs both the competitor and the
+ * market agent), chosen by RESEARCH_PROVIDER:
  *   - "mock" (default): demo data, no API key needed.
  *   - "gemini": real research with Gemini + web search (Tavily by default).
  *     Needs GEMINI_API_KEY (and TAVILY_API_KEY) in `.env.local`

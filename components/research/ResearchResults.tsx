@@ -1,6 +1,13 @@
 import { ANALYSIS_TYPES, getMarketLabel } from "@/lib/research/options";
-import type { Competitor, CompetitorResearchResult, ResearchStatus } from "@/lib/research/types";
+import type {
+  Competitor,
+  CompetitorResearchResult,
+  MarketResearchResult,
+  ResearchStatus,
+  SourceLink,
+} from "@/lib/research/types";
 
+import { AgentFailureNotice } from "./AgentFailureNotice";
 import {
   CompetitorCard,
   PRICING_MODEL_LABELS,
@@ -8,6 +15,7 @@ import {
   VerificationBadge,
   sourceHost,
 } from "./CompetitorCard";
+import { MarketSection } from "./MarketSection";
 
 const STATUS_STYLES: Record<ResearchStatus, { label: string; className: string }> = {
   completed: { label: "Tamamlandı", className: "bg-tag text-tag-ink" },
@@ -33,17 +41,41 @@ interface IndexedSource {
   citedBy: string[];
 }
 
-/** Numbers every unique source URL once, in order of first appearance. */
-function buildSourceIndex(competitors: Competitor[]): IndexedSource[] {
+const MARKET_CITED_BY = "Pazar araştırması";
+
+/**
+ * Numbers every unique source URL once, in order of first appearance.
+ * Competitor sources come first, so their numbers do not depend on the market
+ * results; market sources continue the numbering.
+ */
+function buildSourceIndex(
+  competitors: Competitor[],
+  market?: MarketResearchResult,
+): IndexedSource[] {
   const byUrl = new Map<string, IndexedSource>();
+  const add = (source: SourceLink, citedBy: string) => {
+    let entry = byUrl.get(source.url);
+    if (!entry) {
+      entry = { number: byUrl.size + 1, title: source.title, url: source.url, citedBy: [] };
+      byUrl.set(source.url, entry);
+    }
+    if (!entry.citedBy.includes(citedBy)) entry.citedBy.push(citedBy);
+  };
+
   for (const competitor of competitors) {
-    for (const source of competitor.sources) {
-      let entry = byUrl.get(source.url);
-      if (!entry) {
-        entry = { number: byUrl.size + 1, title: source.title, url: source.url, citedBy: [] };
-        byUrl.set(source.url, entry);
-      }
-      if (!entry.citedBy.includes(competitor.name)) entry.citedBy.push(competitor.name);
+    for (const source of competitor.sources) add(source, competitor.name);
+  }
+  if (market) {
+    const marketEntries = [
+      ...market.segments,
+      ...market.needs,
+      ...market.trends,
+      ...market.opportunities,
+      ...market.barriers,
+      ...market.marketSize,
+    ];
+    for (const entry of marketEntries) {
+      for (const source of entry.sources) add(source, MARKET_CITED_BY);
     }
   }
   return [...byUrl.values()];
@@ -71,7 +103,12 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
   const durationSeconds =
     durationMs !== undefined && !result.meta?.cached ? Math.round(durationMs / 1000) : undefined;
 
-  const sources = buildSourceIndex(result.competitors);
+  const market = result.market;
+  const competitorFailure = result.agentErrors?.competitor;
+  const marketFailure = result.agentErrors?.market;
+  const marketMissing = market?.missingData ?? [];
+
+  const sources = buildSourceIndex(result.competitors, market);
   const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
   const pricedCount = result.competitors.filter((c) => c.pricing !== null).length;
 
@@ -88,11 +125,20 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
     { label: "Rakip", value: String(result.competitors.length) },
     { label: "Kaynak", value: String(sources.length) },
     { label: "Fiyatı bulunan", value: `${pricedCount}/${result.competitors.length}` },
-    { label: "Eksik bilgi", value: String(result.missingData.length) },
+    { label: "Eksik bilgi", value: String(result.missingData.length + marketMissing.length) },
+  ];
+
+  /** In-page links; the market link only exists when that agent returned something. */
+  const sections: { href: string; label: string }[] = [
+    { href: "#competitors-heading", label: "Rakipler" },
+    ...(market || marketFailure ? [{ href: "#market-heading", label: "Pazar araştırması" }] : []),
+    ...(sources.length > 0 ? [{ href: "#sources-heading", label: "Kaynakça" }] : []),
   ];
 
   return (
-    <div className="animate-rise space-y-8">
+    // `@container`: the layout follows the width of this area, not of the window,
+    // because the workspace sidebar takes space from it.
+    <div className="@container animate-rise space-y-8">
       {result.dataOrigin === "mock" && (
         <div
           role="note"
@@ -101,7 +147,8 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
           <p className="font-semibold text-warn">Demo verisi — gerçek araştırma değildir</p>
           <p className="mt-0.5 text-ink-soft">
             Bu sonuçlar arayüzü göstermek için hazırlanmış kurgusal örneklerdir. Rakip adları,
-            özellikler, fiyatlar ve kaynak bağlantıları doğrulanmış bilgi içermez.
+            özellikler, fiyatlar, pazar bulguları, rakamlar ve kaynak bağlantıları doğrulanmış bilgi
+            içermez.
           </p>
         </div>
       )}
@@ -178,8 +225,23 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
         </dl>
       </section>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
-        <div className="min-w-0 space-y-10">
+      {sections.length > 1 && (
+        <nav aria-label="Sonuç bölümleri" className="flex flex-wrap items-center gap-2 text-sm">
+          <span className={LABEL}>Bölümler</span>
+          {sections.map((section) => (
+            <a
+              key={section.href}
+              href={section.href}
+              className="rounded-full border border-line-strong bg-surface px-3 py-1 font-medium text-ink-soft transition-colors hover:border-brand hover:text-brand"
+            >
+              {section.label} <span aria-hidden>↓</span>
+            </a>
+          ))}
+        </nav>
+      )}
+
+      <div className="grid gap-8 @4xl:grid-cols-[minmax(0,1fr)_19rem] @4xl:items-start">
+        <div className="@container min-w-0 space-y-10">
           {/* Competitors */}
           <section aria-labelledby="competitors-heading">
             <h3 id="competitors-heading" className={HEADING}>
@@ -195,12 +257,20 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
               </p>
             )}
 
-            {result.competitors.length === 0 ? (
+            {competitorFailure ? (
+              <div className="mt-4">
+                <AgentFailureNotice
+                  title="Rakip araştırması tamamlanamadı"
+                  failure={competitorFailure}
+                  detail={market ? "Pazar araştırması sonuçları bundan etkilenmedi." : undefined}
+                />
+              </div>
+            ) : result.competitors.length === 0 ? (
               <p className="mt-4 rounded-card border border-dashed border-line-strong p-8 text-center text-sm text-ink-soft">
                 Bu fikir için rakip bulunamadı.
               </p>
             ) : (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+              <div className="mt-4 grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-3">
                 {result.competitors.map((competitor, index) => (
                   <CompetitorCard
                     key={competitor.id}
@@ -288,11 +358,14 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
               </div>
             </section>
           )}
+
+          {/* Market research */}
+          <MarketSection market={market} failure={marketFailure} refNumbers={refNumbers} />
         </div>
 
         <div className="min-w-0 space-y-6">
           {/* Missing data */}
-          {result.missingData.length > 0 && (
+          {(result.missingData.length > 0 || marketMissing.length > 0) && (
             <section
               aria-labelledby="missing-heading"
               className="rounded-card border-[1.5px] border-dashed border-line-strong bg-surface/70 p-5"
@@ -303,14 +376,24 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
               <p className="mt-1 text-xs leading-5 text-ink-faint">
                 Bu başlıklar için bilgi bulunamadı veya araştırılmadı.
               </p>
-              <ul className="mt-3 space-y-2">
-                {result.missingData.map((item) => (
-                  <li key={item} className="flex gap-2.5 text-sm leading-6 text-ink-soft">
-                    <span aria-hidden className="mt-[0.8em] h-px w-3 shrink-0 bg-warn" />
-                    {item}
-                  </li>
+              {[
+                { label: market ? "Rakipler" : undefined, items: result.missingData },
+                { label: "Pazar araştırması", items: marketMissing },
+              ]
+                .filter((group) => group.items.length > 0)
+                .map((group) => (
+                  <div key={group.label ?? "competitors"} className="mt-3">
+                    {group.label && <p className={LABEL}>{group.label}</p>}
+                    <ul className="mt-2 space-y-2">
+                      {group.items.map((item) => (
+                        <li key={item} className="flex gap-2.5 text-sm leading-6 text-ink-soft">
+                          <span aria-hidden className="mt-[0.8em] h-px w-3 shrink-0 bg-warn" />
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
             </section>
           )}
 

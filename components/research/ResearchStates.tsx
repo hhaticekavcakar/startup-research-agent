@@ -10,9 +10,9 @@ const SCALE_SECONDS = 60;
 
 /** What the server does during a real run (explanation, not live progress). */
 const LIVE_STEPS = [
-  "Web'de fikrine benzer ürünler aranıyor",
-  "Bulunan kaynaklar okunuyor",
-  "Rakipler özellik, fiyat ve kaynaklarıyla düzenleniyor",
+  "Web'de fikrine benzer ürünler ve hedef pazar aranıyor",
+  "Bulunan kaynaklar okunuyor (rakip ve pazar araştırması birlikte çalışır)",
+  "Rakipler ve pazar bulguları kaynaklarıyla düzenleniyor",
 ];
 
 const percent = (seconds: number) => `${(Math.min(seconds, SCALE_SECONDS) / SCALE_SECONDS) * 100}%`;

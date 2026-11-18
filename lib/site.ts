@@ -18,7 +18,11 @@ export const ROUTES = {
 /** What the product covers today and what is only planned. */
 export const COVERAGE: { name: string; note: string; available: boolean }[] = [
   { name: "Rakip araştırması", note: "Rakipler, özellikler, fiyatlar, kaynaklar", available: true },
-  { name: "Pazar araştırması", note: "Hedef kitle, eğilimler, giriş engelleri", available: false },
+  {
+    name: "Pazar araştırması",
+    note: "Müşteri segmentleri, ihtiyaçlar, eğilimler, giriş engelleri, kaynaklı pazar büyüklüğü",
+    available: true,
+  },
   { name: "Patent ön araştırması", note: "İlgili patentler ve başvurular", available: false },
   { name: "Hibe ve destek programları", note: "Uygun fonlar ve başvuru tarihleri", available: false },
   { name: "Derin analiz ve PDF rapor", note: "Tüm bulguların tek raporda birleşmesi", available: false },

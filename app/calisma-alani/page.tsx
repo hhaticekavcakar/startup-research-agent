@@ -73,9 +73,9 @@ export default function WorkspacePage() {
           <section className="rounded-card bg-tag px-5 py-4 text-tag-ink">
             <p className="font-mono text-[11px] font-medium tracking-wider">YOL HARİTASINDA</p>
             <p className="mt-1 font-display text-xl font-bold leading-snug">
-              Pazar, patent ve hibe araştırması
+              Patent ve hibe araştırması
             </p>
-            <p className="mt-1 text-sm leading-6">Bugün yalnızca rakip araştırması çalışıyor.</p>
+            <p className="mt-1 text-sm leading-6">Bugün rakip ve pazar araştırması çalışıyor.</p>
           </section>
         </div>
       </WorkspaceShell>

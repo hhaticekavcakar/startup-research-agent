@@ -4,6 +4,7 @@ import type {
   ResearchErrorCode,
   ResearchMode,
   ResearchRequest,
+  SimulatedAgentError,
 } from "./types";
 
 /** Real research usually takes 15–40 s; the server's own timeouts are below this. */
@@ -46,6 +47,8 @@ export async function startResearch(
   options: {
     mode: ResearchMode;
     simulateError?: boolean;
+    /** Development only: fail one agent on purpose to see the partial-result view. */
+    simulateAgentError?: SimulatedAgentError;
     /** Aborts the request (e.g. user pressed "İptal"). */
     signal?: AbortSignal;
     timeoutMs?: number;
@@ -53,6 +56,7 @@ export async function startResearch(
 ): Promise<CompetitorResearchResult> {
   const params = new URLSearchParams({ mode: options.mode });
   if (options.simulateError) params.set("simulateError", "1");
+  if (options.simulateAgentError) params.set("simulateAgentError", options.simulateAgentError);
 
   const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? RESEARCH_CLIENT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;

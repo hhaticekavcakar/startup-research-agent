@@ -11,11 +11,11 @@ const STEPS = [
   },
   {
     title: "Web'de kaynak aranır",
-    body: "Fikrine benzer ürünler için web araması yapılır. Araştırma yalnızca bulunan sayfalara dayanır.",
+    body: "Fikrine benzer ürünler ve hedef pazar için web araması yapılır. Araştırma yalnızca bulunan sayfalara dayanır.",
   },
   {
-    title: "Rakipler düzenlenir",
-    body: "Yapay zekâ bu kaynakları okur; rakipleri özellikleri, fiyat bilgisi ve kaynak bağlantılarıyla listeler.",
+    title: "Rakipler ve pazar düzenlenir",
+    body: "Yapay zekâ bu kaynakları okur; rakipleri ve pazar bulgularını kaynak bağlantılarıyla listeler.",
   },
 ];
 
@@ -138,7 +138,7 @@ export default function Home() {
                 Bugün neleri araştırıyor?
               </h2>
               <p className="mt-3 text-sm leading-6 text-ink-soft">
-                Platform adım adım geliştiriliyor. Şu an yalnızca rakip araştırması çalışıyor; diğer
+                Platform adım adım geliştiriliyor. Şu an rakip ve pazar araştırması çalışıyor; diğer
                 başlıklar yol haritasında.
               </p>
               <ul className="mt-5 divide-y divide-line border-y border-line-strong/40">

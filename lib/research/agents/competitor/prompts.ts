@@ -1,17 +1,10 @@
 import "server-only";
 
 import type { GroundedSource } from "../../../ai/types";
+import { sanitizeIdea } from "../shared";
 
 /** Step 2 receives at most this many characters of step 1 notes. */
 export const MAX_NOTES_CHARS = 8_000;
-
-/**
- * User text goes inside <fikir> tags and is treated as data. We strip the tag
- * names from the text so the user cannot "close" the tag and add instructions.
- */
-function sanitizeIdea(idea: string): string {
-  return idea.replace(/<\/?\s*fikir\s*>/gi, " ").trim();
-}
 
 /**
  * Web search queries for providers that search before calling the model

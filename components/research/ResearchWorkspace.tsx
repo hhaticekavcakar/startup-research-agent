@@ -7,6 +7,7 @@ import type {
   CompetitorResearchResult,
   ResearchMode,
   ResearchRequest,
+  SimulatedAgentError,
 } from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
 
@@ -123,7 +124,12 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
     }
   }, [runStartedAt]);
 
-  async function runResearch(request: ResearchRequest, mode: ResearchMode, simulateError = false) {
+  async function runResearch(
+    request: ResearchRequest,
+    mode: ResearchMode,
+    simulateError = false,
+    simulateAgentError?: SimulatedAgentError,
+  ) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -135,6 +141,7 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
       const result = await startResearch(request, {
         mode,
         simulateError,
+        simulateAgentError,
         signal: controller.signal,
       });
       setView({ kind: "success", result });
@@ -178,8 +185,8 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
           <ResearchForm
             isSubmitting={view.kind === "loading"}
             serverFieldErrors={serverFieldErrors}
-            onSubmit={(request, { mode, simulateError }) =>
-              runResearch(request, mode, simulateError)
+            onSubmit={(request, { mode, simulateError, simulateAgentError }) =>
+              runResearch(request, mode, simulateError, simulateAgentError)
             }
           />
         </div>

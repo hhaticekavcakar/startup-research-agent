@@ -145,7 +145,8 @@ export function createGeminiResearchModel(
         );
         return {
           text: requireText(response, "search-augmented research"),
-          sources,
+          // Same sources; the excerpt lets agents cross-check figures.
+          sources: sources.map((s) => ({ ...s, snippet: snippets.get(s.url) })),
           searchQueries: queries,
           usage: toTokenUsage(response),
         };
