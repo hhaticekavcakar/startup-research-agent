@@ -141,6 +141,17 @@ await check("market size cited only to a source without excerpt → kept (cannot
   assert(r.marketSize.length === 1 && r.marketSize[0].sources[0].url === sources[2].url, "kept with its source");
 });
 
+await check("market size without currency/unit is kept but flagged, currency is never guessed", () => {
+  const raw = baseRaw();
+  raw.marketSize = [{ value: "3 milyar", scope: "Türkiye", period: "2024", growth: null, sourceIds: ["S3"] }];
+  const r = normalizeMarketResult({ request, sources, raw });
+  assert(r.marketSize.length === 1 && r.marketSize[0].value === "3 milyar (birim belirtilmemiş)", "flagged in the value");
+  assert(r.missingData.some((m) => m.includes("para birimi")), "gap is explained");
+  assert(!/dolar|\$|€|₺|TL/.test(r.marketSize[0].value), "no currency invented");
+  const ok = normalizeMarketResult({ request, sources, raw: baseRaw() });
+  assert(!ok.marketSize[0].value.includes("belirtilmemiş"), "value with currency is untouched");
+});
+
 await check("figures with different scope or year stay separate, nothing is combined", () => {
   const raw = baseRaw();
   raw.marketSize = [

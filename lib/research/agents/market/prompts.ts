@@ -103,6 +103,10 @@ Kurallar:
   (ör. ["S1","S3"]). Listede olmayan numara yazma. Destekleyen kaynak yoksa boş dizi [] yaz.
 - marketSize: yalnızca notlarda kapsamı ve dönemiyle birlikte açıkça yazan rakamları ekle.
   value alanına rakamı notlarda yazdığı gibi yaz (çevirme, yuvarlama, hesaplama yapma).
+  value MUTLAKA para birimini veya birimini içermeli (ör. "410 milyon dolar", "1,6 milyar $",
+  "12 milyon kullanıcı"); birimi notlarda yoksa bu rakamı ekleme. Birimsiz rakam yazma.
+  Büyüme oranı (growth) notlarda aynı kapsam için varsa mutlaka doldur (ör. "yıllık %14" veya
+  "2034'e kadar 1,6 milyar dolar"); yoksa null yaz.
   scope kapsamı, period yılı veya dönemi belirtir; growth yalnızca notlarda aynı kapsam için
   açıkça verilmişse doldurulur, yoksa null olur.
 - Farklı kapsam veya yıla ait rakamları tek kayıtta birleştirme; her biri ayrı kayıt olsun.
