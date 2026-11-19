@@ -20,7 +20,13 @@ const GROUNDED_TIMEOUT_MS = 45_000;
 const STRUCTURED_TIMEOUT_MS = 30_000;
 /** Includes thinking tokens, which is why it is a bit above the doc's ~2048. */
 const MAX_OUTPUT_TOKENS = 4096;
-const RETRY_DELAY_MS = 1_000;
+/**
+ * Waits before each retry of a retryable Gemini error (5xx such as 503
+ * "high demand", or a network error). Free-tier 503 spikes often last a few
+ * seconds, so one 1s retry was not enough in production. Only the Gemini call
+ * is repeated: the web search is not, so retries cost no search credits.
+ */
+export const RETRY_DELAYS_MS = [2_000, 5_000];
 
 /** Finish reasons that mean the answer was blocked or unusable. */
 const BLOCKED_FINISH_REASONS = new Set<string>([
@@ -58,8 +64,9 @@ function requireText(response: GenerateContentResponse, step: string): string {
 }
 
 /**
- * Calls Gemini once; on a retryable error (5xx / network) waits ~1s and tries
- * exactly one more time. Quota and rate errors are never retried.
+ * Calls Gemini; on a retryable error (5xx / network) waits and tries again,
+ * up to RETRY_DELAYS_MS.length more times (2s, then 5s). Quota (429), bad key
+ * and timeout errors are never retried.
  */
 async function generateWithRetry(
   contents: string,
@@ -69,7 +76,7 @@ async function generateWithRetry(
   const ai = getGeminiClient();
   const model = getGeminiModel();
 
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     try {
       return await ai.models.generateContent({
         model,
@@ -78,8 +85,12 @@ async function generateWithRetry(
       });
     } catch (err) {
       const mapped = mapGeminiError(err);
-      if (attempt >= 2 || !mapped.retryable) throw mapped;
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      const delay = RETRY_DELAYS_MS[attempt];
+      if (!mapped.retryable || delay === undefined) throw mapped;
+      console.warn(
+        `[research] Gemini ${mapped.logNote ?? mapped.code}; retry ${attempt + 1}/${RETRY_DELAYS_MS.length} in ${delay}ms`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
 }
