@@ -224,5 +224,71 @@ check("search queries: max 2, short, market added unless global", () => {
   assert(!buildSearchQueries("Bir fikir metni burada yazıyor", "Global", true)[0].includes("Global"), "no label for global");
 });
 
+// --- Gemini retry policy (fake SDK client, no network) ----------------------
+async function checkAsync(name, fn) {
+  try {
+    await fn();
+    console.log(`PASS  ${name}`);
+  } catch (err) {
+    failed++;
+    console.log(`FAIL  ${name}\n      ${err.message}`);
+  }
+}
+
+process.env.GEMINI_API_KEY = "offline-test-key";
+const { ApiError } = await import("@google/genai");
+const { getGeminiClient } = await import("../lib/ai/gemini/client.ts");
+const { createGeminiResearchModel, RETRY_DELAYS_MS } = await import("../lib/ai/gemini/research-model.ts");
+
+const realDelays = [...RETRY_DELAYS_MS];
+RETRY_DELAYS_MS.splice(0, RETRY_DELAYS_MS.length, ...realDelays.map(() => 5)); // keep the test fast
+const fakeModels = getGeminiClient().models;
+const okResponse = { text: '{"ok":true}', candidates: [{ finishReason: "STOP" }] };
+function fakeGemini(failures) {
+  let calls = 0;
+  fakeModels.generateContent = async () => {
+    calls++;
+    const failure = failures[calls - 1];
+    if (failure) throw new ApiError({ message: failure.message, status: failure.status });
+    return okResponse;
+  };
+  return () => calls;
+}
+const overloaded = { status: 503, message: '{"error":{"code":503,"status":"UNAVAILABLE"}}' };
+const originalWarn = console.warn;
+console.warn = () => {}; // retry notes are expected here
+
+await checkAsync("retry: 503 twice then success → result after 3 calls", async () => {
+  const calls = fakeGemini([overloaded, overloaded]);
+  const { json } = await createGeminiResearchModel().structuredJson("x", {});
+  assert(json.ok === true && calls() === 3, `calls=${calls()}`);
+});
+
+await checkAsync("retry: 503 every time → UPSTREAM_ERROR after 1 + 2 retries", async () => {
+  const calls = fakeGemini([overloaded, overloaded, overloaded, overloaded]);
+  try {
+    await createGeminiResearchModel().structuredJson("x", {});
+    throw new Error("should have failed");
+  } catch (err) {
+    assert(err.code === "UPSTREAM_ERROR" && calls() === 3, `code=${err.code} calls=${calls()}`);
+  }
+});
+
+await checkAsync("retry: quota (429) and bad key (400) are never retried", async () => {
+  for (const [status, code] of [[429, "QUOTA_EXCEEDED"], [400, "UPSTREAM_ERROR"]]) {
+    const calls = fakeGemini([{ status, message: "x" }]);
+    try {
+      await createGeminiResearchModel().structuredJson("x", {});
+      throw new Error("should have failed");
+    } catch (err) {
+      assert(err.code === code && calls() === 1, `status=${status} code=${err.code} calls=${calls()}`);
+    }
+  }
+});
+
+console.warn = originalWarn;
+RETRY_DELAYS_MS.splice(0, RETRY_DELAYS_MS.length, ...realDelays);
+assert(RETRY_DELAYS_MS.join() === "2000,5000", "real delays restored");
+
 console.log(failed === 0 ? "\nTüm kontroller geçti." : `\n${failed} kontrol başarısız.`);
 process.exit(failed === 0 ? 0 : 1);
