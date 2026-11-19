@@ -20,28 +20,34 @@ function shortIdea(idea: string): string {
  * English query (Turkish market reports are often published in English too);
  * other markets use English, the language of most market reports there.
  */
-export function buildMarketSearchQueries(idea: string, targetMarket: TargetMarket): string[] {
+export function buildMarketSearchQueries(
+  idea: string,
+  targetMarket: TargetMarket,
+  englishTerms?: string | null,
+): string[] {
   const short = shortIdea(idea);
+  // English queries use the translated terms when available.
+  const en = englishTerms || short;
   switch (targetMarket) {
     case "turkiye":
       return [
         `${short} pazar büyüklüğü büyüme trendler hedef müşteri Türkiye`,
-        `${short} market size growth trends customers Turkey`,
+        `${en} market size growth trends customers Turkey`,
       ];
     case "usa":
       return [
-        `${short} market size growth trends target customers United States`,
-        `${short} industry unmet needs regulations barriers to entry United States`,
+        `${en} market size growth trends target customers United States`,
+        `${en} industry unmet needs regulations barriers to entry United States`,
       ];
     case "europe":
       return [
-        `${short} market size growth trends target customers Europe`,
-        `${short} industry unmet needs regulations barriers to entry Europe`,
+        `${en} market size growth trends target customers Europe`,
+        `${en} industry unmet needs regulations barriers to entry Europe`,
       ];
     case "global":
       return [
-        `${short} global market size growth trends target customers`,
-        `${short} industry unmet needs regulations barriers to entry`,
+        `${en} global market size growth trends target customers`,
+        `${en} industry unmet needs regulations barriers to entry`,
       ];
   }
 }

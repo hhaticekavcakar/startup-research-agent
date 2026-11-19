@@ -10,14 +10,21 @@ export const MAX_NOTES_CHARS = 8_000;
  * Web search queries for providers that search before calling the model
  * (Tavily). Max 2 queries → max 2 search credits per research run.
  */
-export function buildSearchQueries(idea: string, marketLabel: string, isGlobal: boolean): string[] {
+export function buildSearchQueries(
+  idea: string,
+  marketLabel: string,
+  isGlobal: boolean,
+  englishTerms?: string | null,
+): string[] {
   const compact = sanitizeIdea(idea).replace(/\s+/g, " ");
   let short = compact.slice(0, 180);
   if (compact.length > 180 && short.includes(" ")) short = short.slice(0, short.lastIndexOf(" "));
   const market = isGlobal ? "" : ` ${marketLabel}`;
+  // The English query uses the translated terms when available (many products
+  // are only described in English); otherwise the original idea text.
   return [
     `${short} benzer uygulama rakip şirketler${market}`,
-    `${short} competitors alternatives pricing`,
+    `${englishTerms || short} competitors alternatives pricing`,
   ];
 }
 

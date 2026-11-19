@@ -5,6 +5,9 @@ import { createGeminiResearchModel } from "../../ai/gemini/research-model";
 import { createTavilySearch } from "../../ai/search/tavily";
 import { runCompetitorResearch } from "../agents/competitor/run";
 import { runMarketResearch } from "../agents/market/run";
+import { translateSearchTerms } from "../agents/search-terms";
+import type { AiResearchModel } from "../../ai/types";
+import type { ResearchRequest } from "../types";
 import type { ResearchProvider } from "./types";
 
 /**
@@ -19,14 +22,32 @@ function createModel() {
   return createGeminiResearchModel({ search });
 }
 
+/**
+ * English search terms are translated once per request and shared by both
+ * agents (the orchestrator passes the same request object to each), so a
+ * research costs one extra model call, not two.
+ */
+const termsByRequest = new WeakMap<ResearchRequest, Promise<string | null>>();
+
+function englishTermsFor(request: ResearchRequest, model: AiResearchModel): Promise<string | null> {
+  let terms = termsByRequest.get(request);
+  if (!terms) {
+    terms = translateSearchTerms(model, request.idea);
+    termsByRequest.set(request, terms);
+  }
+  return terms;
+}
+
 export const geminiProvider: ResearchProvider = {
   name: "gemini",
 
   async runCompetitorResearch(request) {
-    return runCompetitorResearch(request, createModel());
+    const model = createModel();
+    return runCompetitorResearch(request, model, await englishTermsFor(request, model));
   },
 
   async runMarketResearch(request) {
-    return runMarketResearch(request, createModel());
+    const model = createModel();
+    return runMarketResearch(request, model, await englishTermsFor(request, model));
   },
 };

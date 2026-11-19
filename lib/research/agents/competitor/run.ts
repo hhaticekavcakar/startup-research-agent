@@ -26,6 +26,7 @@ import { COMPETITOR_RESPONSE_SCHEMA } from "./schema";
 export async function runCompetitorResearch(
   request: ResearchRequest,
   model: AiResearchModel,
+  englishTerms?: string | null,
 ): Promise<CompetitorResearchResult> {
   const startedAt = Date.now();
   const marketLabel = getMarketLabel(request.targetMarket);
@@ -37,6 +38,7 @@ export async function runCompetitorResearch(
         request.idea,
         marketLabel,
         request.targetMarket === "global",
+        englishTerms,
       ),
       country: SEARCH_COUNTRY[request.targetMarket],
     },
