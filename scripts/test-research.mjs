@@ -212,18 +212,18 @@ async function sitePassword() {
     SITE_PASSWORD: "Test-Şifre:1",
   }, async () => {
     let res = await fetch(`${BASE}/`, { signal: AbortSignal.timeout(60_000) });
-    report("T20", "Şifresiz ana sayfa → 401 + WWW-Authenticate",
+    report("T24", "Şifresiz ana sayfa → 401 + WWW-Authenticate",
       res.status === 401 && /Basic/i.test(res.headers.get("www-authenticate") ?? ""), `status=${res.status}`);
 
     let r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" });
-    report("T21", "Şifresiz API isteği → 401 (kota korunur)", r.status === 401, `status=${r.status}`);
+    report("T25", "Şifresiz API isteği → 401 (kota korunur)", r.status === 401, `status=${r.status}`);
 
     r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" }, { headers: auth("ekip:yanlis") });
-    report("T22", "Yanlış şifre → 401", r.status === 401, `status=${r.status}`);
+    report("T26", "Yanlış şifre → 401", r.status === 401, `status=${r.status}`);
 
     res = await fetch(`${BASE}/`, { headers: auth("ekip:Test-Şifre:1"), signal: AbortSignal.timeout(60_000) });
     r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" }, { headers: auth("ekip:Test-Şifre:1") });
-    report("T23", "Doğru şifre → sayfa 200, API çalışıyor (mock)",
+    report("T27", "Doğru şifre → sayfa 200, API çalışıyor (mock)",
       res.status === 200 && r.status === 200 && r.json?.dataOrigin === "mock", `page=${res.status} api=${r.status}`);
   });
 }

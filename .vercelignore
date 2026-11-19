@@ -1,0 +1,6 @@
+# Never upload local secrets; Vercel reads keys from its own Environment Variables.
+.env*
+!.env.example
+.vercel
+.next
+node_modules
