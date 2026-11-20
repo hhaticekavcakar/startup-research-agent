@@ -1,3 +1,4 @@
+import { isLanguage, type Language } from "@/lib/i18n";
 import { isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
 import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
@@ -15,15 +16,27 @@ import type {
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 
+/** Language for messages: the body's `language`, else the `lang` query parameter, else Turkish. */
+function requestLanguage(request: Request, body: unknown): Language {
+  const fromBody = (body as { language?: unknown } | null)?.language;
+  if (isLanguage(fromBody)) return fromBody;
+  const fromQuery = new URL(request.url).searchParams.get("lang");
+  return isLanguage(fromQuery) ? fromQuery : "tr";
+}
+
 function errorResponse(
   code: ResearchErrorCode,
-  options: { fieldErrors?: ResearchApiError["fieldErrors"]; retryAfterSeconds?: number } = {},
+  options: {
+    fieldErrors?: ResearchApiError["fieldErrors"];
+    retryAfterSeconds?: number;
+    language?: Language;
+  } = {},
 ): Response {
   const err = new ResearchError(code);
   const headers = options.retryAfterSeconds
     ? { "Retry-After": String(options.retryAfterSeconds) }
     : undefined;
-  return Response.json(errorBody(code, { fieldErrors: options.fieldErrors }), {
+  return Response.json(errorBody(code, { fieldErrors: options.fieldErrors }, options.language), {
     status: err.httpStatus,
     headers,
   });
@@ -100,7 +113,10 @@ async function handleRetry(
     const limit = checkRateLimit(clientKey(request.headers));
     if (!limit.allowed) {
       logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: agent });
-      return errorResponse("RATE_LIMITED", { retryAfterSeconds: limit.retryAfterSeconds });
+      return errorResponse("RATE_LIMITED", {
+        retryAfterSeconds: limit.retryAfterSeconds,
+        language: requestLanguage(request, body),
+      });
     }
   }
 
@@ -108,7 +124,7 @@ async function handleRetry(
   const verified = verifyRetryToken(token, agent);
   if (!verified) {
     logRequest({ httpStatus: 410, code: "RETRY_EXPIRED", retry: agent });
-    return errorResponse("RETRY_EXPIRED");
+    return errorResponse("RETRY_EXPIRED", { language: requestLanguage(request, body) });
   }
 
   try {
@@ -131,7 +147,7 @@ async function handleRetry(
     const failure = toFailure(agent, err, verified.request);
     logRequest({ httpStatus: 502, code: failure.code, retry: agent, durationMs: Date.now() - startedAt });
     const status = isResearchError(err) ? err.httpStatus : 500;
-    return Response.json(errorBody(failure.code, { retryToken: failure.retryToken }), {
+    return Response.json(errorBody(failure.code, { retryToken: failure.retryToken }, verified.request.language), {
       status,
       headers: failure.retryAfterSeconds
         ? { "Retry-After": String(failure.retryAfterSeconds) }
@@ -172,7 +188,7 @@ export async function POST(request: Request) {
   // 2. Validate (shared with the browser; rejects Deep Analysis in Week 1).
   const { data, fieldErrors } = validateResearchRequest(body);
   if (!data) {
-    return errorResponse("INVALID_REQUEST", { fieldErrors });
+    return errorResponse("INVALID_REQUEST", { fieldErrors, language: requestLanguage(request, body) });
   }
 
   // 3. Demo-only switch so the error state can be shown in presentations.
@@ -202,7 +218,10 @@ export async function POST(request: Request) {
     const limit = checkRateLimit(clientKey(request.headers));
     if (!limit.allowed) {
       logRequest({ httpStatus: 429, code: "RATE_LIMITED", durationMs: Date.now() - startedAt });
-      return errorResponse("RATE_LIMITED", { retryAfterSeconds: limit.retryAfterSeconds });
+      return errorResponse("RATE_LIMITED", {
+        retryAfterSeconds: limit.retryAfterSeconds,
+        language: data.language,
+      });
     }
   }
 
@@ -264,6 +283,9 @@ export async function POST(request: Request) {
     if (!known || code === "INTERNAL_ERROR") console.error("Research provider failed:", err);
     else if (known.cause) console.warn(`[research] ${code} cause:`, known.cause);
 
-    return errorResponse(code, { retryAfterSeconds: known?.retryAfterSeconds });
+    return errorResponse(code, {
+      retryAfterSeconds: known?.retryAfterSeconds,
+      language: data.language,
+    });
   }
 }

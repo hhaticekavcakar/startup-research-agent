@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { ResearchProvider } from "./providers/types";
-import { ERROR_MESSAGES_TR, isResearchError } from "./server/errors";
+import { pick } from "../i18n";
+import { errorMessage, isResearchError } from "./server/errors";
 import { issueRetryToken } from "./server/retry-token";
 import type {
   AgentErrors,
@@ -34,13 +35,13 @@ export function toFailure(agent: AgentName, err: unknown, request: ResearchReque
     const retryToken = issueRetryToken(agent, request, err.retrySources);
     return {
       code: err.code,
-      message: err.userMessage,
+      message: errorMessage(err.code, request.language),
       retryAfterSeconds: err.retryAfterSeconds,
       ...(retryToken ? { retryToken } : {}),
     };
   }
   console.error(`Research agent "${agent}" failed:`, err);
-  return { code: "INTERNAL_ERROR", message: ERROR_MESSAGES_TR.INTERNAL_ERROR };
+  return { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) };
 }
 
 /** Result shape when only the market agent succeeded: no competitors, status "failed". */
@@ -54,7 +55,11 @@ function competitorFailedResult(
     request,
     status: "failed",
     dataOrigin: provider.name === "mock" ? "mock" : "ai-generated",
-    summary: "Rakip araştırması tamamlanamadı.",
+    summary: pick(
+      request.language ?? "tr",
+      "Rakip araştırması tamamlanamadı.",
+      "Competitor research could not be completed.",
+    ),
     competitors: [],
     // The failure itself is reported in `agentErrors.competitor`.
     missingData: [],

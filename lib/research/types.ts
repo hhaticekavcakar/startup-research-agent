@@ -6,6 +6,8 @@
  * exactly this shape so the frontend does not need to change.
  */
 
+import type { Language } from "../i18n";
+
 export type TargetMarket = "turkiye" | "europe" | "usa" | "global";
 
 export type AnalysisType = "quick" | "deep";
@@ -13,6 +15,11 @@ export type AnalysisType = "quick" | "deep";
 export interface ResearchRequest {
   /** Free-text description of the startup idea. */
   idea: string;
+  /**
+   * Language of the research: the agents search and write in it, and fixed
+   * messages follow it. Missing means Turkish.
+   */
+  language?: Language;
   targetMarket: TargetMarket;
   analysisType: AnalysisType;
 }

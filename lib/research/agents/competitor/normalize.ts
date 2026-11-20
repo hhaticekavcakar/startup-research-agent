@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { GroundedSource } from "../../../ai/types";
+import { pick, type Language } from "../../../i18n";
 import { ResearchError } from "../../server/errors";
 import type {
   Competitor,
@@ -14,6 +15,9 @@ import {
   AI_DISCLAIMER,
   NO_SOURCES_MESSAGE,
   addMissing,
+  aiDisclaimer,
+  langOf,
+  noSourcesMessage,
   cleanText,
   isRecord,
   resolveSources,
@@ -75,18 +79,19 @@ function slugify(name: string): string {
   return slug || "rakip";
 }
 
-function normalizePricing(value: unknown): PricingInfo | null {
+function normalizePricing(value: unknown, lang: Language): PricingInfo | null {
   if (!isRecord(value)) return null;
   const model = PRICING_MODELS.includes(value.model as PricingModel)
     ? (value.model as PricingModel)
     : "unknown";
   const details = cleanText(value.details, MAX_PRICING_DETAILS_CHARS);
   if (!details && model === "unknown") return null;
-  return { model, details: details || "Ayrıntı belirtilmemiş" };
+  return { model, details: details || pick(lang, "Ayrıntı belirtilmemiş", "No details given") };
 }
 
 export function normalizeCompetitorResult(input: NormalizeInput): CompetitorResearchResult {
   const { raw, request } = input;
+  const lang = langOf(request);
 
   // Rule 1: required top-level fields must exist with the right types.
   if (
@@ -125,7 +130,7 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
       .filter((f) => f !== "")
       .slice(0, MAX_FEATURES);
 
-    const pricing = normalizePricing(item.pricing);
+    const pricing = normalizePricing(item.pricing, lang);
     const sources = resolveSources(item.sourceIds, sourcesById);
     const snippetByUrl = new Map(
       input.sources.filter((s) => s.snippet).map((s) => [s.url, s.snippet as string]),
@@ -140,7 +145,9 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
     competitors.push({
       id: `${slugify(name)}-${competitors.length + 1}`,
       name,
-      description: cleanText(item.description, MAX_DESCRIPTION_CHARS) || "Açıklama bulunamadı.",
+      description:
+        cleanText(item.description, MAX_DESCRIPTION_CHARS) ||
+        pick(lang, "Açıklama bulunamadı.", "No description found."),
       mainFeatures,
       pricing,
       sources,
@@ -149,24 +156,57 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
       ...(sourceMismatch ? { sourceMismatch: true } : {}),
     });
     if (sourceMismatch) {
-      addMissing(missingData, `${name} için atıf yapılan kaynaklarda ürün adı geçmiyor; kaynağı kontrol edin`);
+      addMissing(
+        missingData,
+        pick(
+          lang,
+          `${name} için atıf yapılan kaynaklarda ürün adı geçmiyor; kaynağı kontrol edin`,
+          `The cited sources for ${name} never mention the product name; check the source`,
+        ),
+      );
     }
 
     const mentionsPrice = missingData.some((m) => {
       const lower = m.toLocaleLowerCase("tr-TR");
-      return lower.includes(nameKey) && lower.includes("fiyat");
+      return lower.includes(nameKey) && (lower.includes("fiyat") || lower.includes("pric"));
     });
-    if (!pricing && !mentionsPrice) addMissing(missingData, `${name} için fiyat bilgisi bulunamadı`);
+    if (!pricing && !mentionsPrice) {
+      addMissing(
+        missingData,
+        pick(lang, `${name} için fiyat bilgisi bulunamadı`, `No pricing information found for ${name}`),
+      );
+    }
     if (sources.length === 0) {
-      addMissing(missingData, `${name} için doğrulanabilir web kaynağı bulunamadı`);
+      addMissing(
+        missingData,
+        pick(
+          lang,
+          `${name} için doğrulanabilir web kaynağı bulunamadı`,
+          `No verifiable web source found for ${name}`,
+        ),
+      );
     }
   }
 
-  if (input.sources.length === 0) addMissing(missingData, NO_SOURCES_MESSAGE);
+  if (input.sources.length === 0) addMissing(missingData, noSourcesMessage(lang));
   if (competitors.length === 0) {
-    addMissing(missingData, "Bu fikre benzeyen doğrulanabilir bir rakip bulunamadı");
+    addMissing(
+      missingData,
+      pick(
+        lang,
+        "Bu fikre benzeyen doğrulanabilir bir rakip bulunamadı",
+        "No verifiable competitor similar to this idea was found",
+      ),
+    );
   } else if (competitors.length < MAX_COMPETITORS) {
-    addMissing(missingData, `Yalnızca ${competitors.length} rakip bulunabildi`);
+    addMissing(
+      missingData,
+      pick(
+        lang,
+        `Yalnızca ${competitors.length} rakip bulunabildi`,
+        `Only ${competitors.length} competitor(s) could be found`,
+      ),
+    );
   }
 
   // Rule 9: status.
@@ -179,9 +219,13 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
   const modelSummary =
     cleanText(raw.summary, MAX_SUMMARY_CHARS) ||
     (competitors.length === 0
-      ? "Bu fikir için web aramasında doğrulanabilir bir rakip bulunamadı."
-      : "Rakip araştırması tamamlandı.");
-  const summary = `${modelSummary.replace(/[.\s]+$/, "")}. ${AI_DISCLAIMER}`;
+      ? pick(
+          lang,
+          "Bu fikir için web aramasında doğrulanabilir bir rakip bulunamadı.",
+          "No verifiable competitor was found for this idea in the web search.",
+        )
+      : pick(lang, "Rakip araştırması tamamlandı.", "Competitor research completed."));
+  const summary = `${modelSummary.replace(/[.\s]+$/, "")}. ${aiDisclaimer(lang)}`;
 
   // Rule 10: fixed fields set by the backend.
   return {

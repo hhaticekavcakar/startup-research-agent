@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { GroundedSource, TokenUsage } from "../../ai/types";
+import { pick, type Language } from "../../i18n";
 import type { SourceLink, TargetMarket } from "../types";
 
 /**
@@ -13,6 +14,27 @@ export const AI_DISCLAIMER =
   "Bu sonuçlar yapay zekâ ve web araması ile üretilmiştir; karar vermeden önce kaynakları kontrol edin.";
 
 export const NO_SOURCES_MESSAGE = "Web araması doğrulanabilir kaynak döndürmedi";
+
+/** Language of a request (missing means Turkish). */
+export const langOf = (request: { language?: Language }): Language => request.language ?? "tr";
+
+export const aiDisclaimer = (lang: Language) =>
+  pick(
+    lang,
+    AI_DISCLAIMER,
+    "These results were produced with AI and web search; check the sources before making decisions.",
+  );
+
+export const noSourcesMessage = (lang: Language) =>
+  pick(lang, NO_SOURCES_MESSAGE, "The web search returned no verifiable sources");
+
+/** The "write in this language" rule of the model prompts. */
+export const outputLanguageRule = (lang: Language) =>
+  pick(
+    lang,
+    "Yanıtı Türkçe yaz. Türkçe karakterleri (ç, ğ, ı, ö, ş, ü) mutlaka doğru kullan.",
+    "Write the answer in English.",
+  );
 
 /** Country hint for web search (Tavily format). Europe/global: no hint. */
 export const SEARCH_COUNTRY: Record<TargetMarket, string | undefined> = {

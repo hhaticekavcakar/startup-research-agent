@@ -26,10 +26,10 @@ function ttlMs(): number {
   return seconds * 1000;
 }
 
-/** Cache key: provider + analysis type + market + normalized idea text. */
+/** Cache key: provider + analysis type + market + language + normalized idea text. */
 export function buildCacheKey(provider: string, request: ResearchRequest): string {
   const idea = request.idea.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
-  return [provider, request.analysisType, request.targetMarket, idea].join("|");
+  return [provider, request.analysisType, request.targetMarket, request.language ?? "tr", idea].join("|");
 }
 
 export function getCachedResult(key: string, now = Date.now()): CompetitorResearchResult | null {

@@ -4,7 +4,7 @@ import type { AiResearchModel, GroundedSource, StructuredJsonResult } from "../.
 import { getMarketLabel } from "../../options";
 import { isResearchError, withRetrySources } from "../../server/errors";
 import type { CompetitorResearchResult, ResearchRequest } from "../../types";
-import { SEARCH_COUNTRY, addUsage } from "../shared";
+import { SEARCH_COUNTRY, addUsage, langOf } from "../shared";
 import { normalizeCompetitorResult } from "./normalize";
 import {
   buildGroundedResearchPrompt,
@@ -30,22 +30,24 @@ export async function runCompetitorResearch(
   presetSources?: GroundedSource[],
 ): Promise<CompetitorResearchResult> {
   const startedAt = Date.now();
-  const marketLabel = getMarketLabel(request.targetMarket);
+  const lang = langOf(request);
+  const marketLabel = getMarketLabel(request.targetMarket, lang);
 
   const research = await model.groundedResearch(
-    buildGroundedResearchPrompt(request.idea, marketLabel),
+    buildGroundedResearchPrompt(request.idea, marketLabel, lang),
     {
       searchQueries: buildSearchQueries(
         request.idea,
         marketLabel,
         request.targetMarket === "global",
+        lang,
       ),
       country: SEARCH_COUNTRY[request.targetMarket],
       presetSources,
     },
   );
 
-  const structuringPrompt = buildStructuringPrompt(research.text, research.sources);
+  const structuringPrompt = buildStructuringPrompt(research.text, research.sources, lang);
   let usage = research.usage;
   let structured: StructuredJsonResult | undefined;
   let result: CompetitorResearchResult | undefined;

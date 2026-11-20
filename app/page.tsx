@@ -1,3 +1,4 @@
+import { L } from "@/components/i18n/Language";
 import { ExampleReport } from "@/components/research/ExampleReport";
 import { ResearchWorkspace } from "@/components/research/ResearchWorkspace";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -6,31 +7,61 @@ import { COVERAGE } from "@/lib/site";
 
 const STEPS = [
   {
-    title: "Fikrini anlat",
-    body: "Ürünü, kimin için olduğunu ve hangi pazarda düşündüğünü birkaç cümleyle yaz.",
+    title: <L tr="Fikrini anlat" en="Describe your idea" />,
+    body: (
+      <L
+        tr="Ürünü, kimin için olduğunu ve hangi pazarda düşündüğünü birkaç cümleyle yaz."
+        en="Write a few sentences about the product, who it is for and which market you have in mind."
+      />
+    ),
   },
   {
-    title: "Web'de kaynak aranır",
-    body: "Fikrine benzer ürünler ve hedef pazar için web araması yapılır. Araştırma yalnızca bulunan sayfalara dayanır.",
+    title: <L tr="Web'de kaynak aranır" en="Sources are searched on the web" />,
+    body: (
+      <L
+        tr="Fikrine benzer ürünler ve hedef pazar için web araması yapılır. Araştırma yalnızca bulunan sayfalara dayanır."
+        en="The web is searched for products similar to your idea and for your target market. The research relies only on the pages found."
+      />
+    ),
   },
   {
-    title: "Rakipler ve pazar düzenlenir",
-    body: "Yapay zekâ bu kaynakları okur; rakipleri ve pazar bulgularını kaynak bağlantılarıyla listeler.",
+    title: <L tr="Rakipler ve pazar düzenlenir" en="Competitors and market are organized" />,
+    body: (
+      <L
+        tr="Yapay zekâ bu kaynakları okur; rakipleri ve pazar bulgularını kaynak bağlantılarıyla listeler."
+        en="AI reads these sources and lists competitors and market findings with source links."
+      />
+    ),
   },
 ];
 
 const PRINCIPLES = [
   {
-    title: "Kaynak bağlantıları uydurulmaz",
-    body: "Bağlantılar yalnızca web araması sonuçlarından alınır; yapay zekâ kendi bağlantısını ekleyemez.",
+    title: <L tr="Kaynak bağlantıları uydurulmaz" en="Source links are never made up" />,
+    body: (
+      <L
+        tr="Bağlantılar yalnızca web araması sonuçlarından alınır; yapay zekâ kendi bağlantısını ekleyemez."
+        en="Links come only from web search results; the AI cannot add a link of its own."
+      />
+    ),
   },
   {
-    title: "Belirsizlik gizlenmez",
-    body: "Bağımsız olarak doğrulanmamış bulgular “Doğrulanmadı” etiketiyle gösterilir, bulunamayan bilgiler ayrıca listelenir.",
+    title: <L tr="Belirsizlik gizlenmez" en="Uncertainty is not hidden" />,
+    body: (
+      <L
+        tr="Bağımsız olarak doğrulanmamış bulgular “Doğrulanmadı” etiketiyle gösterilir, bulunamayan bilgiler ayrıca listelenir."
+        en="Findings that are not independently verified are labeled “Not verified”, and missing information is listed separately."
+      />
+    ),
   },
   {
-    title: "Demo ile gerçek karışmaz",
-    body: "Gerçek araştırma başarısız olursa yerine sessizce örnek veri konmaz; demo sonuçları her zaman açıkça etiketlenir.",
+    title: <L tr="Demo ile gerçek karışmaz" en="Demo and real are never mixed" />,
+    body: (
+      <L
+        tr="Gerçek araştırma başarısız olursa yerine sessizce örnek veri konmaz; demo sonuçları her zaman açıkça etiketlenir."
+        en="If a real research run fails, sample data is never silently shown instead; demo results are always clearly labeled."
+      />
+    ),
   },
 ];
 
@@ -65,14 +96,16 @@ export default function Home() {
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
           <p className="flex items-center gap-3.5 font-mono text-xs tracking-wider text-ink-soft">
             <span aria-hidden className="h-0.5 w-10 bg-brand" />
-            NO. 01 — RAKİP ARAŞTIRMASI DOSYASI
+            <L tr="NO. 01 — RAKİP ARAŞTIRMASI DOSYASI" en="NO. 01 — COMPETITOR RESEARCH FILE" />
           </p>
           <h1 className="mt-4 font-display text-[clamp(2.75rem,9.5vw,6.75rem)] font-black leading-[0.98] tracking-[-0.04em] text-ink">
-            Fikrini anlat.
+            <L tr="Fikrini anlat." en="Describe your idea." />
             <br />
-            <em className="text-brand">Rakiplerini</em>{" "}
+            <em className="text-brand">
+              <L tr="Rakiplerini" en="Know your" />
+            </em>{" "}
             <span className="relative inline-block">
-              tanı.
+              <L tr="tanı." en="rivals." />
               <SquiggleUnderline />
             </span>
           </h1>
@@ -81,8 +114,22 @@ export default function Home() {
             <ResearchWorkspace
               intro={
                 <p className="max-w-md text-pretty text-lg leading-8 text-ink-soft">
-                  Aklındaki fikri yaz. Benzer ürünleri, fiyatlarını ve farklarını{" "}
-                  <strong className="font-semibold text-ink">kaynaklarıyla birlikte</strong> bulalım.
+                  <L
+                    tr={
+                      <>
+                        Aklındaki fikri yaz. Benzer ürünleri, fiyatlarını ve farklarını{" "}
+                        <strong className="font-semibold text-ink">kaynaklarıyla birlikte</strong>{" "}
+                        bulalım.
+                      </>
+                    }
+                    en={
+                      <>
+                        Write down your idea. We will find similar products, their prices and the
+                        differences{" "}
+                        <strong className="font-semibold text-ink">with their sources</strong>.
+                      </>
+                    }
+                  />
                 </p>
               }
               aside={<ExampleReport />}
@@ -98,11 +145,11 @@ export default function Home() {
         >
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
             <h2 id="how-heading" className="font-display text-3xl font-bold tracking-tight text-ink">
-              Nasıl çalışır
+              <L tr="Nasıl çalışır" en="How it works" />
             </h2>
             <ol className="mt-8 grid gap-8 md:grid-cols-3">
               {STEPS.map((step, index) => (
-                <li key={step.title} className="flex gap-4 border-t border-line-strong pt-5">
+                <li key={index} className="flex gap-4 border-t border-line-strong pt-5">
                   <span className="font-display text-4xl font-black italic leading-none text-brand">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -121,11 +168,11 @@ export default function Home() {
           <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-2 lg:gap-16">
             <div>
               <h2 className="font-display text-3xl font-bold tracking-tight text-ink">
-                Sonuçlara ne kadar güvenebilirsin?
+                <L tr="Sonuçlara ne kadar güvenebilirsin?" en="How far can you trust the results?" />
               </h2>
               <dl className="mt-6 space-y-6">
-                {PRINCIPLES.map((item) => (
-                  <div key={item.title} className="border-l-2 border-brand pl-4">
+                {PRINCIPLES.map((item, index) => (
+                  <div key={index} className="border-l-2 border-brand pl-4">
                     <dt className="text-[15px] font-semibold text-ink">{item.title}</dt>
                     <dd className="mt-1 text-sm leading-6 text-ink-soft">{item.body}</dd>
                   </div>
@@ -135,20 +182,24 @@ export default function Home() {
 
             <div>
               <h2 className="font-display text-3xl font-bold tracking-tight text-ink">
-                Bugün neleri araştırıyor?
+                <L tr="Bugün neleri araştırıyor?" en="What does it research today?" />
               </h2>
               <p className="mt-3 text-sm leading-6 text-ink-soft">
-                Platform adım adım geliştiriliyor. Şu an rakip ve pazar araştırması çalışıyor; diğer
-                başlıklar yol haritasında.
+                <L
+                  tr="Platform adım adım geliştiriliyor. Şu an rakip ve pazar araştırması çalışıyor; diğer başlıklar yol haritasında."
+                  en="The platform is being built step by step. Competitor and market research work today; the other topics are on the roadmap."
+                />
               </p>
               <ul className="mt-5 divide-y divide-line border-y border-line-strong/40">
                 {COVERAGE.map((item) => (
-                  <li key={item.name} className="flex items-center justify-between gap-4 py-3">
+                  <li key={item.name.en} className="flex items-center justify-between gap-4 py-3">
                     <div className="min-w-0">
                       <p className={`text-sm font-medium ${item.available ? "text-ink" : "text-ink-soft"}`}>
-                        {item.name}
+                        <L tr={item.name.tr} en={item.name.en} />
                       </p>
-                      <p className="text-xs text-ink-faint">{item.note}</p>
+                      <p className="text-xs text-ink-faint">
+                        <L tr={item.note.tr} en={item.note.en} />
+                      </p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -157,7 +208,11 @@ export default function Home() {
                           : "border border-dashed border-line-strong text-ink-faint"
                       }`}
                     >
-                      {item.available ? "Kullanılabilir" : "Planlanıyor"}
+                      {item.available ? (
+                        <L tr="Kullanılabilir" en="Available" />
+                      ) : (
+                        <L tr="Planlanıyor" en="Planned" />
+                      )}
                     </span>
                   </li>
                 ))}

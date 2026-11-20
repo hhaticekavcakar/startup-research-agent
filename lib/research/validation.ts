@@ -1,3 +1,4 @@
+import { isLanguage, pick } from "../i18n";
 import { ANALYSIS_TYPES, TARGET_MARKETS } from "./options";
 import type { ResearchApiError, ResearchRequest } from "./types";
 
@@ -20,25 +21,40 @@ export function validateResearchRequest(input: unknown): {
     unknown
   >;
 
+  // Unknown or missing language → Turkish (the default).
+  const language = isLanguage(raw.language) ? raw.language : "tr";
+
   const idea = typeof raw.idea === "string" ? raw.idea.trim() : "";
   if (!idea) {
-    fieldErrors.idea = "Lütfen girişim fikrinizi yazın.";
+    fieldErrors.idea = pick(language, "Lütfen girişim fikrinizi yazın.", "Please describe your startup idea.");
   } else if (idea.length < IDEA_MIN_LENGTH) {
-    fieldErrors.idea = `Fikir en az ${IDEA_MIN_LENGTH} karakter olmalı.`;
+    fieldErrors.idea = pick(
+      language,
+      `Fikir en az ${IDEA_MIN_LENGTH} karakter olmalı.`,
+      `The idea must be at least ${IDEA_MIN_LENGTH} characters.`,
+    );
   } else if (idea.length > IDEA_MAX_LENGTH) {
-    fieldErrors.idea = `Fikir en fazla ${IDEA_MAX_LENGTH} karakter olabilir.`;
+    fieldErrors.idea = pick(
+      language,
+      `Fikir en fazla ${IDEA_MAX_LENGTH} karakter olabilir.`,
+      `The idea can be at most ${IDEA_MAX_LENGTH} characters.`,
+    );
   }
 
   const market = TARGET_MARKETS.find((m) => m.value === raw.targetMarket);
   if (!market) {
-    fieldErrors.targetMarket = "Lütfen bir hedef pazar seçin.";
+    fieldErrors.targetMarket = pick(language, "Lütfen bir hedef pazar seçin.", "Please choose a target market.");
   }
 
   const analysis = ANALYSIS_TYPES.find((a) => a.value === raw.analysisType);
   if (!analysis) {
-    fieldErrors.analysisType = "Lütfen bir analiz türü seçin.";
+    fieldErrors.analysisType = pick(language, "Lütfen bir analiz türü seçin.", "Please choose an analysis type.");
   } else if (!analysis.available) {
-    fieldErrors.analysisType = `${analysis.label} henüz kullanılamıyor.`;
+    fieldErrors.analysisType = pick(
+      language,
+      `${analysis.label} henüz kullanılamıyor.`,
+      `${analysis.label} is not available yet.`,
+    );
   }
 
   if (Object.keys(fieldErrors).length > 0 || !market || !analysis) {
@@ -46,7 +62,7 @@ export function validateResearchRequest(input: unknown): {
   }
 
   return {
-    data: { idea, targetMarket: market.value, analysisType: analysis.value },
+    data: { idea, targetMarket: market.value, analysisType: analysis.value, language },
     fieldErrors,
   };
 }

@@ -16,14 +16,43 @@ export const ROUTES = {
 } as const;
 
 /** What the product covers today and what is only planned. */
-export const COVERAGE: { name: string; note: string; available: boolean }[] = [
-  { name: "Rakip araştırması", note: "Rakipler, özellikler, fiyatlar, kaynaklar", available: true },
+export const COVERAGE: {
+  name: { tr: string; en: string };
+  note: { tr: string; en: string };
+  available: boolean;
+}[] = [
   {
-    name: "Pazar araştırması",
-    note: "Müşteri segmentleri, ihtiyaçlar, eğilimler, giriş engelleri, kaynaklı pazar büyüklüğü",
+    name: { tr: "Rakip araştırması", en: "Competitor research" },
+    note: {
+      tr: "Rakipler, özellikler, fiyatlar, kaynaklar",
+      en: "Competitors, features, pricing, sources",
+    },
     available: true,
   },
-  { name: "Patent ön araştırması", note: "İlgili patentler ve başvurular", available: false },
-  { name: "Hibe ve destek programları", note: "Uygun fonlar ve başvuru tarihleri", available: false },
-  { name: "Derin analiz ve PDF rapor", note: "Tüm bulguların tek raporda birleşmesi", available: false },
+  {
+    name: { tr: "Pazar araştırması", en: "Market research" },
+    note: {
+      tr: "Müşteri segmentleri, ihtiyaçlar, eğilimler, giriş engelleri, kaynaklı pazar büyüklüğü",
+      en: "Customer segments, needs, trends, barriers to entry, sourced market size",
+    },
+    available: true,
+  },
+  {
+    name: { tr: "Patent ön araştırması", en: "Patent pre-search" },
+    note: { tr: "İlgili patentler ve başvurular", en: "Related patents and applications" },
+    available: false,
+  },
+  {
+    name: { tr: "Hibe ve destek programları", en: "Grants and support programs" },
+    note: { tr: "Uygun fonlar ve başvuru tarihleri", en: "Suitable funds and deadlines" },
+    available: false,
+  },
+  {
+    name: { tr: "Derin analiz ve PDF rapor", en: "Deep analysis and PDF report" },
+    note: {
+      tr: "Tüm bulguların tek raporda birleşmesi",
+      en: "All findings combined in one report",
+    },
+    available: false,
+  },
 ];

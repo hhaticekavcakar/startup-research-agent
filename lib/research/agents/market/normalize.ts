@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { GroundedSource } from "../../../ai/types";
+import { pick, type Language } from "../../../i18n";
 import { ResearchError } from "../../server/errors";
 import type {
   MarketFinding,
@@ -11,7 +12,14 @@ import type {
   ResearchRequest,
   SourceLink,
 } from "../../types";
-import { NO_SOURCES_MESSAGE, addMissing, cleanText, isRecord, resolveSources } from "../shared";
+import {
+  addMissing,
+  cleanText,
+  isRecord,
+  langOf,
+  noSourcesMessage,
+  resolveSources,
+} from "../shared";
 
 /**
  * Turns the model's step 2 JSON into a MarketResearchResult.
@@ -92,7 +100,11 @@ function normalizeFindings(value: unknown, sourcesById: Map<string, GroundedSour
   return findings;
 }
 
-function normalizeSegments(value: unknown, sourcesById: Map<string, GroundedSource>) {
+function normalizeSegments(
+  value: unknown,
+  sourcesById: Map<string, GroundedSource>,
+  lang: Language,
+) {
   const segments: MarketSegment[] = [];
   const seen = new Set<string>();
   if (!Array.isArray(value)) return segments;
@@ -105,7 +117,9 @@ function normalizeSegments(value: unknown, sourcesById: Map<string, GroundedSour
     seen.add(key);
     segments.push({
       name,
-      description: cleanText(item.description, MAX_DESCRIPTION_CHARS) || "Açıklama bulunamadı.",
+      description:
+        cleanText(item.description, MAX_DESCRIPTION_CHARS) ||
+        pick(lang, "Açıklama bulunamadı.", "No description found."),
       sources: resolveSources(item.sourceIds, sourcesById),
     });
   }
@@ -114,6 +128,7 @@ function normalizeSegments(value: unknown, sourcesById: Map<string, GroundedSour
 
 export function normalizeMarketResult(input: NormalizeMarketInput): MarketResearchResult {
   const { raw } = input;
+  const lang = langOf(input.request);
 
   // Required top-level fields must exist with the right types.
   if (
@@ -146,7 +161,7 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
     if (text) addMissing(missingData, text);
   }
 
-  const segments = normalizeSegments(raw.segments, sourcesById);
+  const segments = normalizeSegments(raw.segments, sourcesById, lang);
   const needs = normalizeFindings(raw.needs, sourcesById);
   const trends = normalizeFindings(raw.trends, sourcesById);
   const opportunities = normalizeFindings(raw.opportunities, sourcesById);
@@ -166,9 +181,13 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
       // Keep the sourced figure but make the gap visible; never guess the currency.
       addMissing(
         missingData,
-        `Pazar büyüklüğü rakamında para birimi/birim belirtilmemiş (${value}); kaynağı kontrol edin`,
+        pick(
+          lang,
+          `Pazar büyüklüğü rakamında para birimi/birim belirtilmemiş (${value}); kaynağı kontrol edin`,
+          `The market size figure has no currency or unit (${value}); check the source`,
+        ),
       );
-      value = `${value} (birim belirtilmemiş)`;
+      value = `${value} ${pick(lang, "(birim belirtilmemiş)", "(unit not stated)")}`;
     }
 
     const sources = resolveSources(item.sourceIds, sourcesById);
@@ -185,11 +204,20 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
     let growth = cleanText(item.growth, MAX_FIELD_CHARS) || null;
     if (growth && (numberTokens(growth).length === 0 || (evidence.length > 0 && !figureSupported(growth, evidence)))) {
       growth = null;
-      addMissing(missingData, "Büyüme oranı kaynak metniyle eşleşmediği için gösterilmedi");
+      addMissing(
+        missingData,
+        pick(
+          lang,
+          "Büyüme oranı kaynak metniyle eşleşmediği için gösterilmedi",
+          "The growth rate was not shown because it does not match the source text",
+        ),
+      );
     }
 
-    const scope = cleanText(item.scope, MAX_FIELD_CHARS) || "Kapsam belirtilmemiş";
-    const period = cleanText(item.period, MAX_FIELD_CHARS) || "Dönem belirtilmemiş";
+    const scope =
+      cleanText(item.scope, MAX_FIELD_CHARS) || pick(lang, "Kapsam belirtilmemiş", "Scope not stated");
+    const period =
+      cleanText(item.period, MAX_FIELD_CHARS) || pick(lang, "Dönem belirtilmemiş", "Period not stated");
     const key = `${value}|${scope}|${period}`.toLocaleLowerCase("tr-TR");
     if (seenSizes.has(key)) continue;
     seenSizes.add(key);
@@ -197,29 +225,47 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
   }
 
   if (droppedUnsourced > 0) {
-    addMissing(missingData, "Kaynağı olmayan pazar büyüklüğü rakamı gösterilmedi");
+    addMissing(
+      missingData,
+      pick(lang, "Kaynağı olmayan pazar büyüklüğü rakamı gösterilmedi", "A market size figure without a source was not shown"),
+    );
   }
   if (droppedMismatch > 0) {
-    addMissing(missingData, "Kaynak metniyle eşleşmeyen pazar büyüklüğü rakamı gösterilmedi");
+    addMissing(
+      missingData,
+      pick(
+        lang,
+        "Kaynak metniyle eşleşmeyen pazar büyüklüğü rakamı gösterilmedi",
+        "A market size figure that does not match its source text was not shown",
+      ),
+    );
   }
   if (marketSize.length === 0) {
-    addMissing(missingData, "Kaynaklı pazar büyüklüğü bulunamadı; rakam tahmin edilmedi");
+    addMissing(
+      missingData,
+      pick(lang, "Kaynaklı pazar büyüklüğü bulunamadı; rakam tahmin edilmedi", "No sourced market size found; no figure was estimated"),
+    );
   }
 
   const sections: [string, number][] = [
-    ["Hedef müşteri segmentleri bulunamadı", segments.length],
-    ["Kaynaklı müşteri ihtiyacı bulunamadı", needs.length],
-    ["Kaynaklı pazar trendi bulunamadı", trends.length],
-    ["Kaynaklı pazar fırsatı bulunamadı", opportunities.length],
-    ["Kaynaklı giriş engeli bulunamadı", barriers.length],
+    [pick(lang, "Hedef müşteri segmentleri bulunamadı", "No target customer segments found"), segments.length],
+    [pick(lang, "Kaynaklı müşteri ihtiyacı bulunamadı", "No sourced customer need found"), needs.length],
+    [pick(lang, "Kaynaklı pazar trendi bulunamadı", "No sourced market trend found"), trends.length],
+    [pick(lang, "Kaynaklı pazar fırsatı bulunamadı", "No sourced market opportunity found"), opportunities.length],
+    [pick(lang, "Kaynaklı giriş engeli bulunamadı", "No sourced barrier to entry found"), barriers.length],
   ];
   for (const [message, count] of sections) if (count === 0) addMissing(missingData, message);
 
   const unsourced = [...segments, ...needs, ...trends, ...opportunities, ...barriers].filter(
     (entry) => entry.sources.length === 0,
   ).length;
-  if (unsourced > 0) addMissing(missingData, `${unsourced} bulgu için web kaynağı bulunamadı`);
-  if (input.sources.length === 0) addMissing(missingData, NO_SOURCES_MESSAGE);
+  if (unsourced > 0) {
+    addMissing(
+      missingData,
+      pick(lang, `${unsourced} bulgu için web kaynağı bulunamadı`, `No web source found for ${unsourced} finding(s)`),
+    );
+  }
+  if (input.sources.length === 0) addMissing(missingData, noSourcesMessage(lang));
 
   const everySectionFilled = sections.every(([, count]) => count > 0);
   const status =
@@ -229,8 +275,12 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
   const summary =
     cleanText(raw.summary, MAX_SUMMARY_CHARS) ||
     (anyContent
-      ? "Pazar araştırması tamamlandı."
-      : "Bu fikir için web aramasında kaynaklı pazar bilgisi bulunamadı.");
+      ? pick(lang, "Pazar araştırması tamamlandı.", "Market research completed.")
+      : pick(
+          lang,
+          "Bu fikir için web aramasında kaynaklı pazar bilgisi bulunamadı.",
+          "No sourced market information was found for this idea in the web search.",
+        ));
 
   return {
     status,
