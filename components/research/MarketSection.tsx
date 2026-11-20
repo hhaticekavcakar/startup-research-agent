@@ -53,7 +53,7 @@ function Refs({
   );
 }
 
-function FindingList({
+export function FindingList({
   title,
   items,
   emptyText,
@@ -239,6 +239,18 @@ export function MarketSection({ market, failure, refNumbers, onRetryAgent }: Mar
               refNumbers={refNumbers}
             />
           </div>
+
+          {market.risks !== undefined && (
+            <FindingList
+              title={t("Riskler: bu fikir neden başarısız olabilir?", "Risks: why could this idea fail?")}
+              items={market.risks}
+              emptyText={t(
+                "Kaynaklarda bu fikre özgü bir risk belirtilmemiş. Bu, risk olmadığı anlamına gelmez.",
+                "The sources state no risk specific to this idea. That does not mean there is none.",
+              )}
+              refNumbers={refNumbers}
+            />
+          )}
 
           <div>
             <h4 className={SUBHEADING}>{t("Pazar büyüklüğü", "Market size")}</h4>

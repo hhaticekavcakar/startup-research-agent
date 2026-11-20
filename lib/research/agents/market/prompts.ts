@@ -80,6 +80,8 @@ ${
 3. Pazar trendleri: sektördeki eğilimler ve bu fikir için önemli gelişmeler.
 4. Pazar fırsatları.
 5. Giriş engelleri: rekabet, düzenlemeler, müşteri edinimi, maliyet vb.
+   Ayrıca bu fikrin NEDEN BAŞARISIZ OLABİLECEĞİNİ not et (talep belirsizliği, düzenleme, maliyet,
+   güçlü rakipler): yalnızca kaynaklarda geçen riskler; fikri övme, kaynakta yoksa risk uydurma.
 6. Pazar büyüklüğü: yalnızca bir arama sonucunda AÇIKÇA yazan rakamı aktar. Rakamla birlikte
    kapsamını (hangi bölge, ürün veya segment), yılını veya dönemini, varsa büyüme oranını ve
    hangi kaynak numarasından geldiğini yaz.
@@ -138,6 +140,8 @@ Kurallar:
   "2034'e kadar 1,6 milyar dolar"); yoksa null yaz.
   scope kapsamı, period yılı veya dönemi belirtir; growth yalnızca notlarda aynı kapsam için
   açıkça verilmişse doldurulur, yoksa null olur.
+- risks: fikrin neden başarısız olabileceğini söyleyen, notlarda geçen riskler (en fazla 4);
+  notlarda risk yoksa boş dizi [] yaz. Riskleri sen üretme.
 - marketSize yalnızca fikrin kendi kategorisi için geçerli rakamları içersin; fikrin kategorisinden
   çok daha geniş bir pazarın (ör. "tüm yapay zekâ pazarı") rakamını ekleme.
 - Fikrin sektörüyle ilgisi olmayan notları (genel politika, düzenleme vb.) bulgulara dönüştürme.

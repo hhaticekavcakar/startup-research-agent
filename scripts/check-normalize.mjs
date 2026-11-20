@@ -251,5 +251,28 @@ check("source that never names the product → sourceMismatch + missingData note
   assert(a.sources.length === 1, "the source is kept, only flagged");
 });
 
+check("gaps: only what the sources state; unknown ids dropped; missing field → []", () => {
+  const r = normalizeCompetitorResult({
+    request,
+    sources,
+    raw: {
+      summary: "Özet",
+      competitors: [],
+      gaps: [
+        { text: "Çevrimdışı çalışmıyor.", sourceIds: ["S1", "S99"] },
+        { text: "Kendi çıkarımım.", sourceIds: [] },
+        { text: "", sourceIds: ["S1"] },
+        "junk",
+      ],
+      missingData: [],
+    },
+  });
+  assert(r.gaps.length === 2, `expected 2, got ${r.gaps.length}`);
+  assert(r.gaps[0].sources.length === 1 && allowedUrls.has(r.gaps[0].sources[0].url), "real source only");
+  assert(r.gaps[1].sources.length === 0, "unsourced gap stays flagged, no invented source");
+  const none = normalizeCompetitorResult({ request, sources, raw: { summary: "Özet", competitors: [], missingData: [] } });
+  assert(Array.isArray(none.gaps) && none.gaps.length === 0, "missing gaps → empty list");
+});
+
 console.log(failed === 0 ? "\nTüm kontroller geçti." : `\n${failed} kontrol başarısız.`);
 process.exit(failed === 0 ? 0 : 1);

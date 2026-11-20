@@ -78,6 +78,12 @@ export interface CompetitorResearchResult {
   dataOrigin: DataOrigin;
   summary: string;
   competitors: Competitor[];
+  /**
+   * Weaknesses of the competitors that the cited sources state themselves
+   * (reviews, comparisons, product pages): the gaps an idea could fill. Never
+   * the model's own inference. Optional.
+   */
+  gaps?: MarketFinding[];
   /** Information the research could not find (shown to the user). */
   missingData: string[];
   /** ISO 8601 timestamp. */
@@ -135,6 +141,11 @@ export interface MarketResearchResult {
   opportunities: MarketFinding[];
   /** Barriers to entry: competition, regulation, customer acquisition, ... */
   barriers: MarketFinding[];
+  /**
+   * Why the idea could fail, as far as the sources say so (demand, regulation,
+   * cost, competition). A counterweight to AI optimism. Optional.
+   */
+  risks?: MarketFinding[];
   /** Only figures that have a source; empty when none was found. */
   marketSize: MarketSizeEstimate[];
   /** Information the market research could not find. */

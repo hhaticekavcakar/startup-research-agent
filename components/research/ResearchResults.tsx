@@ -1,9 +1,11 @@
 import { useLang } from "@/components/i18n/Language";
 import { localeFor, type Language } from "@/lib/i18n";
 import { ANALYSIS_TYPES, getMarketLabel } from "@/lib/research/options";
+import { CAUTION_KINDS, classifySource, sourceKindLabel } from "@/lib/research/source-kind";
 import type {
   Competitor,
   CompetitorResearchResult,
+  MarketFinding,
   MarketResearchResult,
   ResearchStatus,
   RetryAgent,
@@ -11,6 +13,7 @@ import type {
 } from "@/lib/research/types";
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
+import { CitationExport } from "./CitationExport";
 import {
   CompetitorCard,
   PRICING_MODEL_LABELS,
@@ -18,7 +21,7 @@ import {
   VerificationBadge,
   sourceHost,
 } from "./CompetitorCard";
-import { MarketSection } from "./MarketSection";
+import { FindingList, MarketSection } from "./MarketSection";
 
 const STATUS_STYLES: Record<ResearchStatus, { label: string; labelEn: string; className: string }> = {
   completed: { label: "Tamamlandı", labelEn: "Completed", className: "bg-tag text-tag-ink" },
@@ -60,6 +63,8 @@ function buildSourceIndex(
   competitors: Competitor[],
   market: MarketResearchResult | undefined,
   marketCitedBy: string,
+  gaps: MarketFinding[] = [],
+  gapsCitedBy = "",
 ): IndexedSource[] {
   const byUrl = new Map<string, IndexedSource>();
   const add = (source: SourceLink, citedBy: string) => {
@@ -74,6 +79,9 @@ function buildSourceIndex(
   for (const competitor of competitors) {
     for (const source of competitor.sources) add(source, competitor.name);
   }
+  for (const gap of gaps) {
+    for (const source of gap.sources) add(source, gapsCitedBy);
+  }
   if (market) {
     const marketEntries = [
       ...market.segments,
@@ -81,6 +89,7 @@ function buildSourceIndex(
       ...market.trends,
       ...market.opportunities,
       ...market.barriers,
+      ...(market.risks ?? []),
       ...market.marketSize,
     ];
     for (const entry of marketEntries) {
@@ -95,6 +104,22 @@ const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint u
 function NotFound() {
   const { t } = useLang();
   return <span className="font-semibold text-warn">{t("Bulunamadı", "Not found")}</span>;
+}
+
+/** Guessed page type of a source; caution kinds (marketing, opinion) get a warning style. */
+function SourceKindBadge({ source }: { source: IndexedSource }) {
+  const { lang } = useLang();
+  const kind = classifySource(source);
+  const caution = CAUTION_KINDS.has(kind);
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+        caution ? "border border-dashed border-warn text-warn" : "bg-tag text-tag-ink"
+      }`}
+    >
+      {sourceKindLabel(kind, lang)}
+    </span>
+  );
 }
 
 interface ResearchResultsProps {
@@ -129,6 +154,8 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
     result.competitors,
     market,
     t("Pazar araştırması", "Market research"),
+    result.gaps,
+    t("Rakiplerin eksikleri", "Competitor gaps"),
   );
   const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
   const pricedCount = result.competitors.filter((c) => c.pricing !== null).length;
@@ -337,6 +364,19 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
             )}
           </section>
 
+          {/* Weaknesses the sources state themselves: where an idea could differ */}
+          {!competitorFailure && result.competitors.length > 0 && result.gaps !== undefined && (
+            <FindingList
+              title={t("Rakiplerin eksik bıraktığı yönler", "What the competitors leave open")}
+              items={result.gaps}
+              emptyText={t(
+                "Kaynaklarda rakiplerin eksiği açıkça belirtilmemiş. Bunu kendin araştırman gerekir.",
+                "The sources do not state any competitor weakness. You would have to research this yourself.",
+              )}
+              refNumbers={refNumbers}
+            />
+          )}
+
           {/* Side-by-side comparison */}
           {result.competitors.length > 1 && (
             <section aria-labelledby="compare-heading">
@@ -475,6 +515,13 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                 {t("Kaynakça", "Sources")}{" "}
                 <span className="font-mono text-sm font-normal text-ink-faint">{sources.length}</span>
               </h3>
+              <p className="mt-1 text-xs leading-5 text-ink-faint">
+                {t(
+                  "Etiket, sayfanın türünü adresinden ve başlığından tahmin eder; bir hüküm değildir. Şirket blogları, liste yazıları ve topluluk yazıları pazarlama veya görüş içerebilir.",
+                  "The label is a guess of the page type from its address and title, not a verdict. Company blogs, list articles and community posts may contain marketing or opinion.",
+                )}
+              </p>
+              <CitationExport sources={sources} />
               <ol className="mt-3 border-t border-line">
                 {sources.map((source) => (
                   <li
@@ -498,6 +545,9 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                         <span className="font-mono">{sourceHost(source.url)} ↗</span>
                         <span className="mx-1.5">·</span>
                         {source.citedBy.join(", ")}
+                      </p>
+                      <p className="mt-1">
+                        <SourceKindBadge source={source} />
                       </p>
                     </div>
                   </li>

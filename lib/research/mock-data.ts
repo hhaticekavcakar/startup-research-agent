@@ -6,7 +6,7 @@
  * a domain reserved for documentation. Replace this module with a real
  * provider (see lib/research/providers) once the AI backend is ready.
  */
-import type { Competitor, MarketResearchResult } from "./types";
+import type { Competitor, MarketFinding, MarketResearchResult } from "./types";
 
 export const MOCK_COMPETITORS: Competitor[] = [
   {
@@ -56,6 +56,15 @@ export const MOCK_COMPETITORS: Competitor[] = [
   },
 ];
 
+/** Fictional competitor weaknesses (demo). */
+export const MOCK_GAPS: MarketFinding[] = [
+  {
+    text: "Kurgusal örnek: Demo Rakip A internet olmadan çalışmıyor.",
+    sources: [{ title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" }],
+  },
+  { text: "Kurgusal örnek: Hiçbir rakip yerel dil desteği sunmuyor.", sources: [] },
+];
+
 export const MOCK_MISSING_DATA: string[] = [
   "Rakiplerin pazar payı verileri (demo modunda araştırılmadı)",
   "Demo Rakip C için fiyatlandırma bilgisi bulunamadı",
@@ -102,6 +111,10 @@ export const MOCK_MARKET: MarketResearchResult = {
   barriers: [
     { text: "Kurgusal örnek: Köylerde zayıf internet bağlantısı.", sources: [DEMO_SURVEY] },
     { text: "Kurgusal örnek: Müşteri edinme maliyetinin yüksek olması.", sources: [] },
+  ],
+  risks: [
+    { text: "Kurgusal örnek: Çiftçilerin ödeme yapma istekliliği belirsiz.", sources: [DEMO_SURVEY] },
+    { text: "Kurgusal örnek: Güçlü bir rakibin ücretsiz sürüm sunması.", sources: [] },
   ],
   marketSize: [
     {

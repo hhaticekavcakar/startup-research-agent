@@ -1,6 +1,11 @@
 import { pick } from "../../i18n";
-import { MOCK_COMPETITORS, MOCK_MARKET, MOCK_MISSING_DATA } from "../mock-data";
-import { MOCK_COMPETITORS_EN, MOCK_MARKET_EN, MOCK_MISSING_DATA_EN } from "../mock-data-en";
+import { MOCK_COMPETITORS, MOCK_GAPS, MOCK_MARKET, MOCK_MISSING_DATA } from "../mock-data";
+import {
+  MOCK_COMPETITORS_EN,
+  MOCK_GAPS_EN,
+  MOCK_MARKET_EN,
+  MOCK_MISSING_DATA_EN,
+} from "../mock-data-en";
 import { getMarketLabel } from "../options";
 import type { ResearchProvider } from "./types";
 
@@ -30,6 +35,7 @@ export const mockProvider: ResearchProvider = {
           "For a real analysis, choose \"Real research\" under \"Data source\".",
       ),
       competitors: pick(lang, MOCK_COMPETITORS, MOCK_COMPETITORS_EN),
+      gaps: pick(lang, MOCK_GAPS, MOCK_GAPS_EN),
       missingData: pick(lang, MOCK_MISSING_DATA, MOCK_MISSING_DATA_EN),
       generatedAt: new Date().toISOString(),
     };

@@ -4,7 +4,6 @@ import type { GroundedSource } from "../../../ai/types";
 import { pick, type Language } from "../../../i18n";
 import { ResearchError } from "../../server/errors";
 import type {
-  MarketFinding,
   MarketResearchResult,
   MarketSegment,
   MarketSizeEstimate,
@@ -18,6 +17,7 @@ import {
   isRecord,
   langOf,
   noSourcesMessage,
+  normalizeFindingList,
   resolveSources,
 } from "../shared";
 
@@ -85,19 +85,7 @@ export function isUnitless(value: string): boolean {
 }
 
 function normalizeFindings(value: unknown, sourcesById: Map<string, GroundedSource>) {
-  const findings: MarketFinding[] = [];
-  const seen = new Set<string>();
-  if (!Array.isArray(value)) return findings;
-  for (const item of value) {
-    if (findings.length >= MAX_FINDINGS) break;
-    if (!isRecord(item)) continue;
-    const text = cleanText(item.text, MAX_FINDING_CHARS);
-    const key = text.toLocaleLowerCase("tr-TR");
-    if (!text || seen.has(key)) continue;
-    seen.add(key);
-    findings.push({ text, sources: resolveSources(item.sourceIds, sourcesById) });
-  }
-  return findings;
+  return normalizeFindingList(value, sourcesById, MAX_FINDINGS, MAX_FINDING_CHARS);
 }
 
 function normalizeSegments(
@@ -166,6 +154,8 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
   const trends = normalizeFindings(raw.trends, sourcesById);
   const opportunities = normalizeFindings(raw.opportunities, sourcesById);
   const barriers = normalizeFindings(raw.barriers, sourcesById);
+  // Optional: older or partial model output may not have it.
+  const risks = normalizeFindingList(raw.risks, sourcesById, 4, MAX_FINDING_CHARS);
 
   // Market size: sourced figures only, each kept separately (scope + period).
   const marketSize: MarketSizeEstimate[] = [];
@@ -290,6 +280,7 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
     trends,
     opportunities,
     barriers,
+    risks,
     marketSize,
     missingData: missingData.slice(0, MAX_MISSING_ITEMS),
     ...(input.meta ? { meta: input.meta } : {}),

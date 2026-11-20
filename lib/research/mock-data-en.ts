@@ -3,7 +3,7 @@
  * English version of lib/research/mock-data.ts. Everything here is fictional;
  * all source links point to example.com, a domain reserved for documentation.
  */
-import type { Competitor, MarketResearchResult } from "./types";
+import type { Competitor, MarketFinding, MarketResearchResult } from "./types";
 
 export const MOCK_COMPETITORS_EN: Competitor[] = [
   {
@@ -38,6 +38,14 @@ export const MOCK_COMPETITORS_EN: Competitor[] = [
     sources: [{ title: "Example source — app store page", url: "https://example.com/demo-rakip-c" }],
     verification: "unverified",
   },
+];
+
+export const MOCK_GAPS_EN: MarketFinding[] = [
+  {
+    text: "Fictional example: Demo Competitor A does not work without internet.",
+    sources: [{ title: "Example source — product page", url: "https://example.com/demo-rakip-a" }],
+  },
+  { text: "Fictional example: No competitor offers local language support.", sources: [] },
 ];
 
 export const MOCK_MISSING_DATA_EN: string[] = [
@@ -80,6 +88,10 @@ export const MOCK_MARKET_EN: MarketResearchResult = {
   barriers: [
     { text: "Fictional example: Weak internet connectivity in villages.", sources: [DEMO_SURVEY] },
     { text: "Fictional example: High customer acquisition cost.", sources: [] },
+  ],
+  risks: [
+    { text: "Fictional example: Farmers' willingness to pay is uncertain.", sources: [DEMO_SURVEY] },
+    { text: "Fictional example: A strong competitor offering a free version.", sources: [] },
   ],
   marketSize: [
     {

@@ -18,6 +18,7 @@ import {
   aiDisclaimer,
   langOf,
   noSourcesMessage,
+  normalizeFindingList,
   cleanText,
   isRecord,
   resolveSources,
@@ -106,6 +107,8 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
   }
 
   const sourcesById = new Map(input.sources.map((s) => [s.id.toUpperCase(), s]));
+  // Optional: weaknesses the sources themselves state (never the model's inference).
+  const gaps = normalizeFindingList(raw.gaps, sourcesById, 4, 300);
   const missingData: string[] = [];
   for (const item of raw.missingData) {
     const text = cleanText(item, MAX_MISSING_CHARS);
@@ -235,6 +238,7 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
     dataOrigin: "ai-generated",
     summary,
     competitors,
+    gaps,
     missingData: missingData.slice(0, MAX_MISSING_ITEMS + MAX_COMPETITORS * 2),
     generatedAt: (input.now ?? new Date()).toISOString(),
     ...(input.meta ? { meta: input.meta } : {}),

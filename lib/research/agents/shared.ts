@@ -2,7 +2,7 @@ import "server-only";
 
 import type { GroundedSource, TokenUsage } from "../../ai/types";
 import { pick, type Language } from "../../i18n";
-import type { SourceLink, TargetMarket } from "../types";
+import type { MarketFinding, SourceLink, TargetMarket } from "../types";
 
 /**
  * Helpers shared by the research agents (competitor, market).
@@ -111,6 +111,32 @@ export function sourcesMentionName(
   if (candidates.length === 0) return true; // nothing to compare
   const haystacks = sources.map((s) => compact(`${s.title} ${s.url} ${s.snippet ?? ""}`));
   return haystacks.some((h) => candidates.some((c) => h.includes(c)));
+}
+
+/**
+ * Cleans a model-written list of claims with source ids: keeps text, drops
+ * duplicates and junk, maps ids to real sources. Claims without a source stay
+ * (shown as "no source found"); they are never given an invented one.
+ */
+export function normalizeFindingList(
+  value: unknown,
+  sourcesById: Map<string, GroundedSource>,
+  maxItems = 5,
+  maxChars = 300,
+): MarketFinding[] {
+  const findings: MarketFinding[] = [];
+  const seen = new Set<string>();
+  if (!Array.isArray(value)) return findings;
+  for (const item of value) {
+    if (findings.length >= maxItems) break;
+    if (!isRecord(item)) continue;
+    const text = cleanText(item.text, maxChars);
+    const key = text.toLocaleLowerCase("tr-TR");
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    findings.push({ text, sources: resolveSources(item.sourceIds, sourcesById) });
+  }
+  return findings;
 }
 
 /** Adds `item` unless an entry with the same text (case-insensitive) exists. */
