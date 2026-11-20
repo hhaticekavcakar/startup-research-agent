@@ -4,6 +4,7 @@ import type {
   CompetitorResearchResult,
   MarketResearchResult,
   ResearchStatus,
+  RetryAgent,
   SourceLink,
 } from "@/lib/research/types";
 
@@ -89,9 +90,11 @@ interface ResearchResultsProps {
   result: CompetitorResearchResult;
   /** Takes the user back to the idea field. */
   onNewResearch?: () => void;
+  /** Re-runs one failed agent from its saved search results (no new search). */
+  onRetryAgent?: (agent: RetryAgent) => Promise<void>;
 }
 
-export function ResearchResults({ result, onNewResearch }: ResearchResultsProps) {
+export function ResearchResults({ result, onNewResearch, onRetryAgent }: ResearchResultsProps) {
   const status = STATUS_STYLES[result.status];
   const analysisLabel =
     ANALYSIS_TYPES.find((a) => a.value === result.request.analysisType)?.label ??
@@ -263,6 +266,11 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
                   title="Rakip araştırması tamamlanamadı"
                   failure={competitorFailure}
                   detail={market ? "Pazar araştırması sonuçları bundan etkilenmedi." : undefined}
+                  onRetry={
+                    competitorFailure.retryToken && onRetryAgent
+                      ? () => onRetryAgent("competitor")
+                      : undefined
+                  }
                 />
               </div>
             ) : result.competitors.length === 0 ? (
@@ -360,7 +368,12 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
           )}
 
           {/* Market research */}
-          <MarketSection market={market} failure={marketFailure} refNumbers={refNumbers} />
+          <MarketSection
+            market={market}
+            failure={marketFailure}
+            refNumbers={refNumbers}
+            onRetryAgent={onRetryAgent}
+          />
         </div>
 
         <div className="min-w-0 space-y-6">

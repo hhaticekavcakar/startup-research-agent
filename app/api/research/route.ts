@@ -1,13 +1,16 @@
-import { isMarketAgentEnabled, runResearch } from "@/lib/research/orchestrator";
+import { isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
 import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
 import { checkRateLimit, clientKey } from "@/lib/research/server/rate-limit";
+import { verifyRetryToken } from "@/lib/research/server/retry-token";
 import type {
   CompetitorResearchResult,
   ResearchApiError,
   ResearchErrorCode,
   ResearchMode,
+  RetryAgent,
+  RetryResponse,
   SimulatedAgentError,
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
@@ -69,12 +72,72 @@ function withSimulatedFailure(
     await new Promise((resolve) => setTimeout(resolve, 800));
     throw new ResearchError("UPSTREAM_ERROR", {
       logNote: `Simulated ${agent} agent failure (development only).`,
+      // A pretend search result, so the retry button can be tried in development.
+      retrySources: [
+        { id: "S1", title: "Örnek kaynak", url: "https://example.com/", domain: "example.com" },
+      ],
     });
   };
   return {
     ...provider,
     ...(agent === "market" ? { runMarketResearch: fail } : { runCompetitorResearch: fail }),
   };
+}
+
+/**
+ * POST /api/research?retry=competitor|market  Body: { retryToken }
+ * Re-runs ONE agent with the search results of its failed attempt (no new web
+ * search, no search credits). The token is signed, so the results cannot be forged.
+ */
+async function handleRetry(
+  request: Request,
+  body: unknown,
+  agent: RetryAgent,
+  mode: ResearchMode | undefined,
+  startedAt: number,
+): Promise<Response> {
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: agent });
+      return errorResponse("RATE_LIMITED", { retryAfterSeconds: limit.retryAfterSeconds });
+    }
+  }
+
+  const token = (body as { retryToken?: unknown } | null)?.retryToken;
+  const verified = verifyRetryToken(token, agent);
+  if (!verified) {
+    logRequest({ httpStatus: 410, code: "RETRY_EXPIRED", retry: agent });
+    return errorResponse("RETRY_EXPIRED");
+  }
+
+  try {
+    const provider = getResearchProvider(mode);
+    const response: RetryResponse =
+      agent === "competitor"
+        ? {
+            agent,
+            competitor: await provider.runCompetitorResearch(verified.request, verified.sources),
+          }
+        : { agent, market: await provider.runMarketResearch(verified.request, verified.sources) };
+    logRequest({
+      provider: provider.name,
+      httpStatus: 200,
+      retry: agent,
+      durationMs: Date.now() - startedAt,
+    });
+    return Response.json(response);
+  } catch (err) {
+    const failure = toFailure(agent, err, verified.request);
+    logRequest({ httpStatus: 502, code: failure.code, retry: agent, durationMs: Date.now() - startedAt });
+    const status = isResearchError(err) ? err.httpStatus : 500;
+    return Response.json(errorBody(failure.code, { retryToken: failure.retryToken }), {
+      status,
+      headers: failure.retryAfterSeconds
+        ? { "Retry-After": String(failure.retryAfterSeconds) }
+        : undefined,
+    });
+  }
 }
 
 /**
@@ -91,6 +154,19 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return errorResponse("INVALID_JSON");
+  }
+
+  // Retry of one failed agent (see handleRetry).
+  const retryParam = new URL(request.url).searchParams.get("retry");
+  if (retryParam === "competitor" || retryParam === "market") {
+    const modeValue = new URL(request.url).searchParams.get("mode");
+    return handleRetry(
+      request,
+      body,
+      retryParam,
+      modeValue === "live" || modeValue === "demo" ? modeValue : undefined,
+      startedAt,
+    );
   }
 
   // 2. Validate (shared with the browser; rejects Deep Analysis in Week 1).

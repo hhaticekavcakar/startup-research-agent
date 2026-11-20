@@ -4,6 +4,7 @@ import type {
   MarketResearchResult,
   MarketSegment,
   MarketSizeEstimate,
+  RetryAgent,
   SourceLink,
 } from "@/lib/research/types";
 
@@ -137,9 +138,11 @@ interface MarketSectionProps {
   failure?: AgentFailure;
   /** Source URL → reference number shared with the source list. */
   refNumbers: ReadonlyMap<string, number>;
+  /** Re-runs one agent from its saved search results. */
+  onRetryAgent?: (agent: RetryAgent) => Promise<void>;
 }
 
-export function MarketSection({ market, failure, refNumbers }: MarketSectionProps) {
+export function MarketSection({ market, failure, refNumbers, onRetryAgent }: MarketSectionProps) {
   if (!market && !failure) return null;
 
   return (
@@ -163,6 +166,7 @@ export function MarketSection({ market, failure, refNumbers }: MarketSectionProp
             title="Pazar araştırması tamamlanamadı"
             failure={failure}
             detail="Rakip araştırması sonuçları bundan etkilenmedi."
+            onRetry={failure.retryToken && onRetryAgent ? () => onRetryAgent("market") : undefined}
           />
         </div>
       )}

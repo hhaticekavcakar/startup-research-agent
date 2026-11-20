@@ -140,11 +140,27 @@ export interface AgentFailure {
   /** User-facing Turkish message (same text the API uses for whole-request errors). */
   message: string;
   retryAfterSeconds?: number;
+  /**
+   * Present when the web search already succeeded and only the model step failed:
+   * lets the client re-run just that agent without searching (and paying) again.
+   * Signed by the server; the client must treat it as an opaque string.
+   */
+  retryToken?: string;
 }
 
 export interface AgentErrors {
   competitor?: AgentFailure;
   market?: AgentFailure;
+}
+
+/** Which agent a retry token re-runs. */
+export type RetryAgent = "competitor" | "market";
+
+/** Response of `POST /api/research?retry=<agent>`: only that agent's fresh result. */
+export interface RetryResponse {
+  agent: RetryAgent;
+  competitor?: CompetitorResearchResult;
+  market?: MarketResearchResult;
 }
 
 /** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
@@ -161,6 +177,7 @@ export type ResearchErrorCode =
   | "UPSTREAM_ERROR"
   | "INVALID_AI_RESPONSE"
   | "LIVE_RESEARCH_DISABLED"
+  | "RETRY_EXPIRED"
   | "INTERNAL_ERROR";
 
 /**
@@ -192,6 +209,8 @@ export interface ResearchApiError {
   error: string;
   /** Machine-readable error code (optional). */
   code?: ResearchErrorCode;
+  /** Set on a failed retry when the same agent can be retried again. */
+  retryToken?: string;
   /** Field-level validation messages, keyed by request field. */
   fieldErrors?: Partial<Record<keyof ResearchRequest, string>>;
 }

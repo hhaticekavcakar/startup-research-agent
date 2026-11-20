@@ -1,8 +1,8 @@
 import "server-only";
 
-import type { AiResearchModel, StructuredJsonResult } from "../../../ai/types";
+import type { AiResearchModel, GroundedSource, StructuredJsonResult } from "../../../ai/types";
 import { getMarketLabel } from "../../options";
-import { isResearchError } from "../../server/errors";
+import { isResearchError, withRetrySources } from "../../server/errors";
 import type { MarketResearchResult, ResearchRequest } from "../../types";
 import { SEARCH_COUNTRY, addUsage } from "../shared";
 import { normalizeMarketResult } from "./normalize";
@@ -24,6 +24,8 @@ import { MARKET_RESPONSE_SCHEMA } from "./schema";
 export async function runMarketResearch(
   request: ResearchRequest,
   model: AiResearchModel,
+  /** Search results of a failed attempt: skips the web search (used by "retry"). */
+  presetSources?: GroundedSource[],
 ): Promise<MarketResearchResult> {
   const startedAt = Date.now();
 
@@ -32,6 +34,7 @@ export async function runMarketResearch(
     {
       searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket),
       country: SEARCH_COUNTRY[request.targetMarket],
+      presetSources,
     },
   );
 
@@ -51,7 +54,8 @@ export async function runMarketResearch(
       });
     } catch (err) {
       const invalidJson = isResearchError(err) && err.code === "INVALID_AI_RESPONSE";
-      if (!invalidJson || attempt === 2) throw err;
+      // The error carries the search results so the client can retry without searching again.
+      if (!invalidJson || attempt === 2) throw withRetrySources(err, research.sources);
     }
   }
 

@@ -22,11 +22,11 @@ function createModel() {
 export const geminiProvider: ResearchProvider = {
   name: "gemini",
 
-  async runCompetitorResearch(request) {
-    return runCompetitorResearch(request, createModel());
+  async runCompetitorResearch(request, presetSources) {
+    return runCompetitorResearch(request, createModel(), presetSources);
   },
 
-  async runMarketResearch(request) {
-    return runMarketResearch(request, createModel());
+  async runMarketResearch(request, presetSources) {
+    return runMarketResearch(request, createModel(), presetSources);
   },
 };

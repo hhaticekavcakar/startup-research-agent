@@ -2,11 +2,19 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { ResearchRequestError, startResearch, type ClientErrorCode } from "@/lib/research/client";
+import {
+  ResearchRequestError,
+  retryAgent,
+  startResearch,
+  type ClientErrorCode,
+} from "@/lib/research/client";
+import { mergeRetryResult } from "@/lib/research/merge-retry";
 import type {
   CompetitorResearchResult,
+  ResearchErrorCode,
   ResearchMode,
   ResearchRequest,
+  RetryAgent,
   SimulatedAgentError,
 } from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
@@ -18,7 +26,7 @@ import { ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
 type ViewState =
   | { kind: "idle" }
   | { kind: "loading"; mode: ResearchMode; startedAt: number }
-  | { kind: "success"; result: CompetitorResearchResult }
+  | { kind: "success"; result: CompetitorResearchResult; mode: ResearchMode }
   | {
       kind: "error";
       message: string;
@@ -144,7 +152,7 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
         simulateAgentError,
         signal: controller.signal,
       });
-      setView({ kind: "success", result });
+      setView({ kind: "success", result, mode });
     } catch (err) {
       if (controller.signal.aborted) return;
       if (err instanceof ResearchRequestError && err.fieldErrors) {
@@ -158,6 +166,55 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
         request,
         mode,
       });
+    }
+  }
+
+  /**
+   * Re-runs ONE failed agent from its saved search results (no new web search).
+   * On success only that agent's section changes; on failure its error message
+   * (and a fresh retry token, if another try is possible) is updated.
+   */
+  async function retryFailedAgent(agent: RetryAgent) {
+    if (view.kind !== "success") return;
+    const { result, mode } = view;
+    const token = result.agentErrors?.[agent]?.retryToken;
+    if (!token) return;
+
+    const isCurrent = (current: ViewState): current is Extract<ViewState, { kind: "success" }> =>
+      current.kind === "success" && current.result.id === result.id;
+
+    try {
+      const retried = await retryAgent(agent, token, { mode });
+      setView((current) =>
+        isCurrent(current)
+          ? { ...current, result: mergeRetryResult(current.result, retried) }
+          : current,
+      );
+    } catch (err) {
+      const known = err instanceof ResearchRequestError ? err : null;
+      const code: ResearchErrorCode =
+        known?.code && known.code !== "CLIENT_TIMEOUT" && known.code !== "NETWORK_ERROR"
+          ? known.code
+          : "UPSTREAM_ERROR";
+      setView((current) =>
+        isCurrent(current)
+          ? {
+              ...current,
+              result: {
+                ...current.result,
+                agentErrors: {
+                  ...current.result.agentErrors,
+                  [agent]: {
+                    code,
+                    message: known?.message ?? "Tekrar deneme başarısız oldu.",
+                    retryAfterSeconds: known?.retryAfterSeconds,
+                    retryToken: known?.retryToken,
+                  },
+                },
+              },
+            }
+          : current,
+      );
     }
   }
 
@@ -226,7 +283,11 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
           />
         )}
         {view.kind === "success" && (
-          <ResearchResults result={view.result} onNewResearch={focusIdeaField} />
+          <ResearchResults
+            result={view.result}
+            onNewResearch={focusIdeaField}
+            onRetryAgent={retryFailedAgent}
+          />
         )}
       </section>
     </div>
