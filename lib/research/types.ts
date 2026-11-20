@@ -57,6 +57,11 @@ export interface Competitor {
   pricing: PricingInfo | null;
   sources: SourceLink[];
   verification: VerificationStatus;
+  /**
+   * True when none of the cited sources names this product (title, address or
+   * excerpt), so a cited source may be about another company. Optional.
+   */
+  sourceMismatch?: boolean;
 }
 
 export interface CompetitorResearchResult {

@@ -72,6 +72,12 @@ Kurallar:
 - Farklı kapsam, bölge veya yıla ait rakamları birleştirme ya da birbiriyle kıyaslama; her
   birini kendi kapsamı ve yılıyla ayrı yaz.
 - Hedef pazar dışındaki bir bölgeye ait rakamı hedef pazarınmış gibi sunma; kapsamını belirt.
+- Fikrin KENDİ ürün kategorisine ve sektörüne odaklan. Fikrin ait olduğu kategoriden çok daha
+  geniş bir pazarın (ör. fikir bir araştırma aracıysa "tüm yapay zekâ pazarı") rakamını veya
+  bulgularını bu fikrin pazarıymış gibi sunma. Fikre özgü rakam yoksa "bu fikrin kategorisi için
+  pazar büyüklüğü bulunamadı" yaz.
+- Fikirle doğrudan ilgisi olmayan kaynakları (ör. genel politika, düzenleme veya rekabet hukuku
+  raporları) kullanma; her bulgu bu fikrin kendi sektörüyle ilgili olsun.
 - Her bilginin hangi kaynak numarasına ([S1], [S2]...) dayandığını yaz. Dayanak bulamadığın bilgiyi
   "kaynak bulunamadı" diye işaretle.
 - URL yazma; kaynaklar sistem tarafından otomatik eklenecek.
@@ -109,6 +115,9 @@ Kurallar:
   "2034'e kadar 1,6 milyar dolar"); yoksa null yaz.
   scope kapsamı, period yılı veya dönemi belirtir; growth yalnızca notlarda aynı kapsam için
   açıkça verilmişse doldurulur, yoksa null olur.
+- marketSize yalnızca fikrin kendi kategorisi için geçerli rakamları içersin; fikrin kategorisinden
+  çok daha geniş bir pazarın (ör. "tüm yapay zekâ pazarı") rakamını ekleme.
+- Fikrin sektörüyle ilgisi olmayan notları (genel politika, düzenleme vb.) bulgulara dönüştürme.
 - Farklı kapsam veya yıla ait rakamları tek kayıtta birleştirme; her biri ayrı kayıt olsun.
 - Pazar büyüklüğü notlarda yoksa marketSize boş dizi [] olsun. Rakam tahmin etme.
 - Notlarda olmayan ama kullanıcı için önemli eksikleri missingData alanına yaz

@@ -114,7 +114,9 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
             <span className="mr-2 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
               {PRICING_MODEL_LABELS[competitor.pricing.model]}
             </span>
-            {competitor.pricing.details}
+            {competitor.pricing.details.trim().toLocaleLowerCase("tr-TR") !==
+              PRICING_MODEL_LABELS[competitor.pricing.model].toLocaleLowerCase("tr-TR") &&
+              competitor.pricing.details}
           </p>
         ) : (
           <p className="mt-2">
@@ -127,6 +129,13 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
 
       <section className="mt-auto border-t border-line pt-4">
         <h5 className={SECTION_LABEL}>Kaynaklar</h5>
+        {competitor.sourceMismatch && (
+          <p className="mt-2">
+            <span className="rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
+              Kaynak ürünle eşleşmedi
+            </span>
+          </p>
+        )}
         {competitor.sources.length > 0 ? (
           <ul className="mt-2 space-y-2">
             {competitor.sources.map((source) => {

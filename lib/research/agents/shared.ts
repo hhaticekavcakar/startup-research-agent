@@ -59,6 +59,38 @@ export function resolveSources(
   return links;
 }
 
+const compact = (text: string) =>
+  text.toLocaleLowerCase("en-US").replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * Names a product may appear under in a source: the full name, the part before
+ * "(" or " by ", and the text inside parentheses ("Sai (Simular)" → Sai, Simular).
+ * Only names of 3+ letters/digits are used (shorter ones match by accident).
+ */
+export function nameCandidates(name: string): string[] {
+  const parts = [name];
+  const paren = name.match(/\(([^)]+)\)/);
+  if (paren) parts.push(paren[1]);
+  parts.push(name.replace(/\([^)]*\)/g, " "));
+  parts.push(...name.split(/\s+by\s+/i));
+  return [...new Set(parts.map(compact).filter((p) => p.length >= 3))];
+}
+
+/**
+ * True when one of the sources names the product in its title, address or
+ * search excerpt. A presence check, not proof: it catches a source that is
+ * about another company, not a source that misdescribes the right one.
+ */
+export function sourcesMentionName(
+  name: string,
+  sources: { title: string; url: string; snippet?: string }[],
+): boolean {
+  const candidates = nameCandidates(name);
+  if (candidates.length === 0) return true; // nothing to compare
+  const haystacks = sources.map((s) => compact(`${s.title} ${s.url} ${s.snippet ?? ""}`));
+  return haystacks.some((h) => candidates.some((c) => h.includes(c)));
+}
+
 /** Adds `item` unless an entry with the same text (case-insensitive) exists. */
 export function addMissing(list: string[], item: string): void {
   const key = item.toLocaleLowerCase("tr-TR");

@@ -17,6 +17,7 @@ import {
   cleanText,
   isRecord,
   resolveSources,
+  sourcesMentionName,
 } from "../shared";
 
 // Kept here so existing imports of these constants keep working.
@@ -126,6 +127,15 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
 
     const pricing = normalizePricing(item.pricing);
     const sources = resolveSources(item.sourceIds, sourcesById);
+    const snippetByUrl = new Map(
+      input.sources.filter((s) => s.snippet).map((s) => [s.url, s.snippet as string]),
+    );
+    const sourceMismatch =
+      sources.length > 0 &&
+      !sourcesMentionName(
+        name,
+        sources.map((s) => ({ ...s, snippet: snippetByUrl.get(s.url) })),
+      );
 
     competitors.push({
       id: `${slugify(name)}-${competitors.length + 1}`,
@@ -136,7 +146,11 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
       sources,
       // Week 1: a found source does not prove the claim, so never "verified".
       verification: "unverified",
+      ...(sourceMismatch ? { sourceMismatch: true } : {}),
     });
+    if (sourceMismatch) {
+      addMissing(missingData, `${name} için atıf yapılan kaynaklarda ürün adı geçmiyor; kaynağı kontrol edin`);
+    }
 
     const mentionsPrice = missingData.some((m) => {
       const lower = m.toLocaleLowerCase("tr-TR");
