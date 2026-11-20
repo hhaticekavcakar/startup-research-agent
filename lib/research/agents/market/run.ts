@@ -24,14 +24,13 @@ import { MARKET_RESPONSE_SCHEMA } from "./schema";
 export async function runMarketResearch(
   request: ResearchRequest,
   model: AiResearchModel,
-  englishTerms?: string | null,
 ): Promise<MarketResearchResult> {
   const startedAt = Date.now();
 
   const research = await model.groundedResearch(
     buildMarketResearchPrompt(request.idea, getMarketLabel(request.targetMarket)),
     {
-      searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket, englishTerms),
+      searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket),
       country: SEARCH_COUNTRY[request.targetMarket],
     },
   );
