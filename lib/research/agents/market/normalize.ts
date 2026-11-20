@@ -60,6 +60,22 @@ export function figureSupported(figure: string, evidence: string[]): boolean {
   return wanted.every((token) => available.has(token));
 }
 
+const SCALE_WORDS = new Set([
+  "bin", "milyon", "milyar", "trilyon", "thousand", "million", "billion", "trillion",
+  "k", "m", "b", "bn", "mn", "mio", "mrd", "yaklaşık", "civarında", "approximately", "about",
+]);
+
+/** True when `value` is only a number (+ scale words): no currency, no unit. "410 milyon" → true. */
+export function isUnitless(value: string): boolean {
+  const rest = value
+    .toLocaleLowerCase("tr-TR")
+    .replace(/\d+(?:[.,]\d+)*/g, " ")
+    .replace(/[~≈\-–—+()]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  return rest.every((word) => SCALE_WORDS.has(word.replace(/[.,]/g, "")));
+}
+
 function normalizeFindings(value: unknown, sourcesById: Map<string, GroundedSource>) {
   const findings: MarketFinding[] = [];
   const seen = new Set<string>();
@@ -144,8 +160,16 @@ export function normalizeMarketResult(input: NormalizeMarketInput): MarketResear
   for (const item of raw.marketSize) {
     if (marketSize.length >= MAX_MARKET_SIZES) break;
     if (!isRecord(item)) continue;
-    const value = cleanText(item.value, MAX_FIELD_CHARS);
+    let value = cleanText(item.value, MAX_FIELD_CHARS);
     if (!value || numberTokens(value).length === 0) continue;
+    if (isUnitless(value)) {
+      // Keep the sourced figure but make the gap visible; never guess the currency.
+      addMissing(
+        missingData,
+        `Pazar büyüklüğü rakamında para birimi/birim belirtilmemiş (${value}); kaynağı kontrol edin`,
+      );
+      value = `${value} (birim belirtilmemiş)`;
+    }
 
     const sources = resolveSources(item.sourceIds, sourcesById);
     if (sources.length === 0) {

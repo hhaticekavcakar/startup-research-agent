@@ -141,6 +141,17 @@ await check("market size cited only to a source without excerpt → kept (cannot
   assert(r.marketSize.length === 1 && r.marketSize[0].sources[0].url === sources[2].url, "kept with its source");
 });
 
+await check("market size without currency/unit is kept but flagged, currency is never guessed", () => {
+  const raw = baseRaw();
+  raw.marketSize = [{ value: "3 milyar", scope: "Türkiye", period: "2024", growth: null, sourceIds: ["S3"] }];
+  const r = normalizeMarketResult({ request, sources, raw });
+  assert(r.marketSize.length === 1 && r.marketSize[0].value === "3 milyar (birim belirtilmemiş)", "flagged in the value");
+  assert(r.missingData.some((m) => m.includes("para birimi")), "gap is explained");
+  assert(!/dolar|\$|€|₺|TL/.test(r.marketSize[0].value), "no currency invented");
+  const ok = normalizeMarketResult({ request, sources, raw: baseRaw() });
+  assert(!ok.marketSize[0].value.includes("belirtilmemiş"), "value with currency is untouched");
+});
+
 await check("figures with different scope or year stay separate, nothing is combined", () => {
   const raw = baseRaw();
   raw.marketSize = [
@@ -250,6 +261,32 @@ await check("search queries: max 2, short, language follows the target market", 
   assert(/pazar büyüklüğü/.test(tr[0]) && /Turkey/.test(tr[1]), "Turkey: one Turkish and one English query");
   assert(buildMarketSearchQueries("Bir fikir metni burada yazıyor", "usa").every((s) => /United States/.test(s)), "USA queries name the country");
   assert(!buildMarketSearchQueries("Bir fikir metni burada yazıyor", "global").some((s) => /Turkey|Türkiye|United States/.test(s)), "global has no country");
+});
+
+await check("english search terms: used in English queries, fallback to the idea, still max 2", async () => {
+  const { buildSearchQueries } = await import("../lib/research/agents/competitor/prompts.ts");
+  const { normalizeSearchTerms, translateSearchTerms } = await import("../lib/research/agents/search-terms.ts");
+  const idea = "yapay zekayı kullanarak yüzmeyi öğrenme programı";
+  const c = buildSearchQueries(idea, "Türkiye", false, "AI swimming coaching app");
+  assert(c.length === 2 && c[0].includes("yüzmeyi") && c[1].startsWith("AI swimming coaching app"), "competitor: Turkish + English query");
+  assert(buildSearchQueries(idea, "Türkiye", false)[1].startsWith(idea), "competitor: no terms → original idea");
+  const m = buildMarketSearchQueries(idea, "turkiye", "AI swimming coaching app");
+  assert(m.length === 2 && m[0].includes("yüzmeyi") && m[1].startsWith("AI swimming coaching app"), "market TR: Turkish + English query");
+  assert(buildMarketSearchQueries(idea, "usa", "AI swimming coaching app").every((q) => q.startsWith("AI swimming")), "market USA: English only");
+  assert(buildMarketSearchQueries(idea, "usa").every((q) => q.startsWith(idea)), "market: no terms → original idea");
+
+  assert(normalizeSearchTerms({ terms: "  AI swimming  coaching app " }) === "AI swimming coaching app", "trimmed");
+  assert(!/http|"/.test(normalizeSearchTerms({ terms: 'learn swimming "app" https://evil.example/x' }) ?? ""), "URLs and quotes removed");
+  assert(normalizeSearchTerms({ terms: "123 456" }) === null && normalizeSearchTerms({}) === null && normalizeSearchTerms(null) === null, "junk → null");
+  assert((normalizeSearchTerms({ terms: "a ".repeat(200) }) ?? "").length <= 100, "length capped");
+
+  const ok = { structuredJson: async () => ({ json: { terms: "AI swimming coaching app" } }) };
+  const boom = { structuredJson: async () => { throw new Error("503 high demand"); } };
+  assert((await translateSearchTerms(ok, idea)) === "AI swimming coaching app", "translation used");
+  const warn = console.warn; console.warn = () => {};
+  const res = await translateSearchTerms(boom, idea);
+  console.warn = warn;
+  assert(res === null, "model failure never throws, falls back");
 });
 
 await check("prompts: no-invention rules and the <fikir> injection guard", () => {
