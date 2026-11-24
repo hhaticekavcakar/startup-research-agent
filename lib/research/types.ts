@@ -6,6 +6,8 @@
  * exactly this shape so the frontend does not need to change.
  */
 
+import type { Language } from "../i18n";
+
 export type TargetMarket = "turkiye" | "europe" | "usa" | "global";
 
 export type AnalysisType = "quick" | "deep";
@@ -13,6 +15,11 @@ export type AnalysisType = "quick" | "deep";
 export interface ResearchRequest {
   /** Free-text description of the startup idea. */
   idea: string;
+  /**
+   * Language of the research: the agents search and write in it, and fixed
+   * messages follow it. Missing means Turkish.
+   */
+  language?: Language;
   targetMarket: TargetMarket;
   analysisType: AnalysisType;
 }
@@ -57,6 +64,11 @@ export interface Competitor {
   pricing: PricingInfo | null;
   sources: SourceLink[];
   verification: VerificationStatus;
+  /**
+   * True when none of the cited sources names this product (title, address or
+   * excerpt), so a cited source may be about another company. Optional.
+   */
+  sourceMismatch?: boolean;
 }
 
 export interface CompetitorResearchResult {
@@ -66,6 +78,12 @@ export interface CompetitorResearchResult {
   dataOrigin: DataOrigin;
   summary: string;
   competitors: Competitor[];
+  /**
+   * Weaknesses of the competitors that the cited sources state themselves
+   * (reviews, comparisons, product pages): the gaps an idea could fill. Never
+   * the model's own inference. Optional.
+   */
+  gaps?: MarketFinding[];
   /** Information the research could not find (shown to the user). */
   missingData: string[];
   /** ISO 8601 timestamp. */
@@ -123,6 +141,11 @@ export interface MarketResearchResult {
   opportunities: MarketFinding[];
   /** Barriers to entry: competition, regulation, customer acquisition, ... */
   barriers: MarketFinding[];
+  /**
+   * Why the idea could fail, as far as the sources say so (demand, regulation,
+   * cost, competition). A counterweight to AI optimism. Optional.
+   */
+  risks?: MarketFinding[];
   /** Only figures that have a source; empty when none was found. */
   marketSize: MarketSizeEstimate[];
   /** Information the market research could not find. */
@@ -135,11 +158,27 @@ export interface AgentFailure {
   /** User-facing Turkish message (same text the API uses for whole-request errors). */
   message: string;
   retryAfterSeconds?: number;
+  /**
+   * Present when the web search already succeeded and only the model step failed:
+   * lets the client re-run just that agent without searching (and paying) again.
+   * Signed by the server; the client must treat it as an opaque string.
+   */
+  retryToken?: string;
 }
 
 export interface AgentErrors {
   competitor?: AgentFailure;
   market?: AgentFailure;
+}
+
+/** Which agent a retry token re-runs. */
+export type RetryAgent = "competitor" | "market";
+
+/** Response of `POST /api/research?retry=<agent>`: only that agent's fresh result. */
+export interface RetryResponse {
+  agent: RetryAgent;
+  competitor?: CompetitorResearchResult;
+  market?: MarketResearchResult;
 }
 
 /** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
@@ -156,6 +195,7 @@ export type ResearchErrorCode =
   | "UPSTREAM_ERROR"
   | "INVALID_AI_RESPONSE"
   | "LIVE_RESEARCH_DISABLED"
+  | "RETRY_EXPIRED"
   | "INTERNAL_ERROR";
 
 /**
@@ -187,6 +227,8 @@ export interface ResearchApiError {
   error: string;
   /** Machine-readable error code (optional). */
   code?: ResearchErrorCode;
+  /** Set on a failed retry when the same agent can be retried again. */
+  retryToken?: string;
   /** Field-level validation messages, keyed by request field. */
   fieldErrors?: Partial<Record<keyof ResearchRequest, string>>;
 }

@@ -1,26 +1,42 @@
-import { isMarketAgentEnabled, runResearch } from "@/lib/research/orchestrator";
+import { isLanguage, type Language } from "@/lib/i18n";
+import { isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
 import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
 import { checkRateLimit, clientKey } from "@/lib/research/server/rate-limit";
+import { verifyRetryToken } from "@/lib/research/server/retry-token";
 import type {
   CompetitorResearchResult,
   ResearchApiError,
   ResearchErrorCode,
   ResearchMode,
+  RetryAgent,
+  RetryResponse,
   SimulatedAgentError,
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 
+/** Language for messages: the body's `language`, else the `lang` query parameter, else Turkish. */
+function requestLanguage(request: Request, body: unknown): Language {
+  const fromBody = (body as { language?: unknown } | null)?.language;
+  if (isLanguage(fromBody)) return fromBody;
+  const fromQuery = new URL(request.url).searchParams.get("lang");
+  return isLanguage(fromQuery) ? fromQuery : "tr";
+}
+
 function errorResponse(
   code: ResearchErrorCode,
-  options: { fieldErrors?: ResearchApiError["fieldErrors"]; retryAfterSeconds?: number } = {},
+  options: {
+    fieldErrors?: ResearchApiError["fieldErrors"];
+    retryAfterSeconds?: number;
+    language?: Language;
+  } = {},
 ): Response {
   const err = new ResearchError(code);
   const headers = options.retryAfterSeconds
     ? { "Retry-After": String(options.retryAfterSeconds) }
     : undefined;
-  return Response.json(errorBody(code, { fieldErrors: options.fieldErrors }), {
+  return Response.json(errorBody(code, { fieldErrors: options.fieldErrors }, options.language), {
     status: err.httpStatus,
     headers,
   });
@@ -69,12 +85,75 @@ function withSimulatedFailure(
     await new Promise((resolve) => setTimeout(resolve, 800));
     throw new ResearchError("UPSTREAM_ERROR", {
       logNote: `Simulated ${agent} agent failure (development only).`,
+      // A pretend search result, so the retry button can be tried in development.
+      retrySources: [
+        { id: "S1", title: "Örnek kaynak", url: "https://example.com/", domain: "example.com" },
+      ],
     });
   };
   return {
     ...provider,
     ...(agent === "market" ? { runMarketResearch: fail } : { runCompetitorResearch: fail }),
   };
+}
+
+/**
+ * POST /api/research?retry=competitor|market  Body: { retryToken }
+ * Re-runs ONE agent with the search results of its failed attempt (no new web
+ * search, no search credits). The token is signed, so the results cannot be forged.
+ */
+async function handleRetry(
+  request: Request,
+  body: unknown,
+  agent: RetryAgent,
+  mode: ResearchMode | undefined,
+  startedAt: number,
+): Promise<Response> {
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: agent });
+      return errorResponse("RATE_LIMITED", {
+        retryAfterSeconds: limit.retryAfterSeconds,
+        language: requestLanguage(request, body),
+      });
+    }
+  }
+
+  const token = (body as { retryToken?: unknown } | null)?.retryToken;
+  const verified = verifyRetryToken(token, agent);
+  if (!verified) {
+    logRequest({ httpStatus: 410, code: "RETRY_EXPIRED", retry: agent });
+    return errorResponse("RETRY_EXPIRED", { language: requestLanguage(request, body) });
+  }
+
+  try {
+    const provider = getResearchProvider(mode);
+    const response: RetryResponse =
+      agent === "competitor"
+        ? {
+            agent,
+            competitor: await provider.runCompetitorResearch(verified.request, verified.sources),
+          }
+        : { agent, market: await provider.runMarketResearch(verified.request, verified.sources) };
+    logRequest({
+      provider: provider.name,
+      httpStatus: 200,
+      retry: agent,
+      durationMs: Date.now() - startedAt,
+    });
+    return Response.json(response);
+  } catch (err) {
+    const failure = toFailure(agent, err, verified.request);
+    logRequest({ httpStatus: 502, code: failure.code, retry: agent, durationMs: Date.now() - startedAt });
+    const status = isResearchError(err) ? err.httpStatus : 500;
+    return Response.json(errorBody(failure.code, { retryToken: failure.retryToken }, verified.request.language), {
+      status,
+      headers: failure.retryAfterSeconds
+        ? { "Retry-After": String(failure.retryAfterSeconds) }
+        : undefined,
+    });
+  }
 }
 
 /**
@@ -93,10 +172,23 @@ export async function POST(request: Request) {
     return errorResponse("INVALID_JSON");
   }
 
+  // Retry of one failed agent (see handleRetry).
+  const retryParam = new URL(request.url).searchParams.get("retry");
+  if (retryParam === "competitor" || retryParam === "market") {
+    const modeValue = new URL(request.url).searchParams.get("mode");
+    return handleRetry(
+      request,
+      body,
+      retryParam,
+      modeValue === "live" || modeValue === "demo" ? modeValue : undefined,
+      startedAt,
+    );
+  }
+
   // 2. Validate (shared with the browser; rejects Deep Analysis in Week 1).
   const { data, fieldErrors } = validateResearchRequest(body);
   if (!data) {
-    return errorResponse("INVALID_REQUEST", { fieldErrors });
+    return errorResponse("INVALID_REQUEST", { fieldErrors, language: requestLanguage(request, body) });
   }
 
   // 3. Demo-only switch so the error state can be shown in presentations.
@@ -126,7 +218,10 @@ export async function POST(request: Request) {
     const limit = checkRateLimit(clientKey(request.headers));
     if (!limit.allowed) {
       logRequest({ httpStatus: 429, code: "RATE_LIMITED", durationMs: Date.now() - startedAt });
-      return errorResponse("RATE_LIMITED", { retryAfterSeconds: limit.retryAfterSeconds });
+      return errorResponse("RATE_LIMITED", {
+        retryAfterSeconds: limit.retryAfterSeconds,
+        language: data.language,
+      });
     }
   }
 
@@ -188,6 +283,9 @@ export async function POST(request: Request) {
     if (!known || code === "INTERNAL_ERROR") console.error("Research provider failed:", err);
     else if (known.cause) console.warn(`[research] ${code} cause:`, known.cause);
 
-    return errorResponse(code, { retryAfterSeconds: known?.retryAfterSeconds });
+    return errorResponse(code, {
+      retryAfterSeconds: known?.retryAfterSeconds,
+      language: data.language,
+    });
   }
 }

@@ -1,3 +1,4 @@
+import type { GroundedSource } from "../../ai/types";
 import type { CompetitorResearchResult, MarketResearchResult, ResearchRequest } from "../types";
 
 /**
@@ -11,6 +12,13 @@ import type { CompetitorResearchResult, MarketResearchResult, ResearchRequest } 
 export interface ResearchProvider {
   /** Short identifier, e.g. "mock" or "gemini". */
   readonly name: string;
-  runCompetitorResearch(request: ResearchRequest): Promise<CompetitorResearchResult>;
-  runMarketResearch(request: ResearchRequest): Promise<MarketResearchResult>;
+  /** `presetSources`: search results of an earlier failed attempt; skips the web search. */
+  runCompetitorResearch(
+    request: ResearchRequest,
+    presetSources?: GroundedSource[],
+  ): Promise<CompetitorResearchResult>;
+  runMarketResearch(
+    request: ResearchRequest,
+    presetSources?: GroundedSource[],
+  ): Promise<MarketResearchResult>;
 }

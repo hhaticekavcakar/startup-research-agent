@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AiResearchModel, StructuredJsonResult } from "../../../ai/types";
+import type { AiResearchModel, GroundedSource, StructuredJsonResult } from "../../../ai/types";
 import { getMarketLabel } from "../../options";
-import { isResearchError } from "../../server/errors";
+import { isResearchError, withRetrySources } from "../../server/errors";
 import type { CompetitorResearchResult, ResearchRequest } from "../../types";
-import { SEARCH_COUNTRY, addUsage } from "../shared";
+import { SEARCH_COUNTRY, addUsage, langOf } from "../shared";
 import { normalizeCompetitorResult } from "./normalize";
 import {
   buildGroundedResearchPrompt,
@@ -26,25 +26,28 @@ import { COMPETITOR_RESPONSE_SCHEMA } from "./schema";
 export async function runCompetitorResearch(
   request: ResearchRequest,
   model: AiResearchModel,
-  englishTerms?: string | null,
+  /** Search results of a failed attempt: skips the web search (used by "retry"). */
+  presetSources?: GroundedSource[],
 ): Promise<CompetitorResearchResult> {
   const startedAt = Date.now();
-  const marketLabel = getMarketLabel(request.targetMarket);
+  const lang = langOf(request);
+  const marketLabel = getMarketLabel(request.targetMarket, lang);
 
   const research = await model.groundedResearch(
-    buildGroundedResearchPrompt(request.idea, marketLabel),
+    buildGroundedResearchPrompt(request.idea, marketLabel, lang),
     {
       searchQueries: buildSearchQueries(
         request.idea,
         marketLabel,
         request.targetMarket === "global",
-        englishTerms,
+        lang,
       ),
       country: SEARCH_COUNTRY[request.targetMarket],
+      presetSources,
     },
   );
 
-  const structuringPrompt = buildStructuringPrompt(research.text, research.sources);
+  const structuringPrompt = buildStructuringPrompt(research.text, research.sources, lang);
   let usage = research.usage;
   let structured: StructuredJsonResult | undefined;
   let result: CompetitorResearchResult | undefined;
@@ -60,7 +63,8 @@ export async function runCompetitorResearch(
       });
     } catch (err) {
       const invalidJson = isResearchError(err) && err.code === "INVALID_AI_RESPONSE";
-      if (!invalidJson || attempt === 2) throw err;
+      // The error carries the search results so the client can retry without searching again.
+      if (!invalidJson || attempt === 2) throw withRetrySources(err, research.sources);
     }
   }
 

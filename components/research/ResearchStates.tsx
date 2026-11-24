@@ -1,6 +1,7 @@
 /** Views shown while a research run is in progress or has failed. */
 import type { ReactNode } from "react";
 
+import { useLang } from "@/components/i18n/Language";
 import type { ResearchMode } from "@/lib/research/types";
 
 /** Typical duration of a real research run, shown on the time scale. */
@@ -10,9 +11,18 @@ const SCALE_SECONDS = 60;
 
 /** What the server does during a real run (explanation, not live progress). */
 const LIVE_STEPS = [
-  "Web'de fikrine benzer ürünler ve hedef pazar aranıyor",
-  "Bulunan kaynaklar okunuyor (rakip ve pazar araştırması birlikte çalışır)",
-  "Rakipler ve pazar bulguları kaynaklarıyla düzenleniyor",
+  {
+    tr: "Web'de fikrine benzer ürünler ve hedef pazar aranıyor",
+    en: "Searching the web for products similar to your idea and for your target market",
+  },
+  {
+    tr: "Bulunan kaynaklar okunuyor (rakip ve pazar araştırması birlikte çalışır)",
+    en: "Reading the sources found (competitor and market research run together)",
+  },
+  {
+    tr: "Rakipler ve pazar bulguları kaynaklarıyla düzenleniyor",
+    en: "Organizing competitors and market findings with their sources",
+  },
 ];
 
 const percent = (seconds: number) => `${(Math.min(seconds, SCALE_SECONDS) / SCALE_SECONDS) * 100}%`;
@@ -25,6 +35,7 @@ interface LoadingStateProps {
 }
 
 export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStateProps) {
+  const { t } = useLang();
   const isLive = mode === "live";
   const slow = isLive && elapsedSeconds >= 45;
 
@@ -39,21 +50,29 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
             </span>
             <div className="min-w-0">
               <p className="font-display text-xl font-bold text-ink">
-                {isLive ? "Araştırma sürüyor" : "Demo verisi hazırlanıyor"}
+                {isLive
+                  ? t("Araştırma sürüyor", "Research in progress")
+                  : t("Demo verisi hazırlanıyor", "Preparing demo data")}
               </p>
               <p className="mt-1 text-sm leading-6 text-ink-soft">
                 {isLive
                   ? slow
-                    ? "Beklenenden uzun sürüyor. İstek en fazla 2 dakika beklenecek."
-                    : "Bu işlem genellikle 15–40 saniye sürer. Sayfayı açık tut."
-                  : "Kurgusal örnek sonuçlar yükleniyor."}
+                    ? t(
+                        "Beklenenden uzun sürüyor. İstek en fazla 2 dakika beklenecek.",
+                        "Taking longer than expected. The request will wait up to 2 minutes.",
+                      )
+                    : t(
+                        "Bu işlem genellikle 15–40 saniye sürer. Sayfayı açık tut.",
+                        "This usually takes 15–40 seconds. Keep the page open.",
+                      )
+                  : t("Kurgusal örnek sonuçlar yükleniyor.", "Loading fictional sample results.")}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <span className="font-mono text-2xl tabular-nums text-ink">
               {elapsedSeconds}
-              <span className="ml-1 text-sm text-ink-faint">sn</span>
+              <span className="ml-1 text-sm text-ink-faint">{t("sn", "s")}</span>
             </span>
             {onCancel && (
               <button
@@ -61,7 +80,7 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
                 onClick={onCancel}
                 className="rounded-ctl border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
               >
-                İptal et
+                {t("İptal et", "Cancel")}
               </button>
             )}
           </div>
@@ -98,22 +117,27 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
                 >
                   {TYPICAL_MAX_SECONDS}
                 </span>
-                <span className="absolute end-0">{SCALE_SECONDS}+ sn</span>
+                <span className="absolute end-0">{SCALE_SECONDS}+ {t("sn", "s")}</span>
               </div>
               <p className="mt-1 text-xs text-ink-faint">
-                Çubuk geçen gerçek süreyi gösterir; sarı bölge tipik tamamlanma aralığıdır.
+                {t(
+                  "Çubuk geçen gerçek süreyi gösterir; sarı bölge tipik tamamlanma aralığıdır.",
+                  "The bar shows the real elapsed time; the yellow zone is the typical completion range.",
+                )}
               </p>
             </div>
 
             <div className="mt-6 border-t border-line pt-5">
-              <p className="text-xs font-semibold text-ink">Bu sırada sunucuda neler oluyor?</p>
+              <p className="text-xs font-semibold text-ink">
+                {t("Bu sırada sunucuda neler oluyor?", "What is the server doing meanwhile?")}
+              </p>
               <ol className="mt-3 space-y-2">
                 {LIVE_STEPS.map((step, index) => (
-                  <li key={step} className="flex items-baseline gap-3 text-sm text-ink-soft">
+                  <li key={step.en} className="flex items-baseline gap-3 text-sm text-ink-soft">
                     <span className="font-mono text-xs text-brand">
                       {String(index + 1).padStart(2, "0")}
                     </span>
-                    {step}
+                    {t(step.tr, step.en)}
                   </li>
                 ))}
               </ol>
@@ -144,19 +168,17 @@ interface ErrorStateProps {
   actions?: ErrorAction[];
 }
 
-export function ErrorState({
-  title = "Araştırma tamamlanamadı",
-  message,
-  hint,
-  actions = [],
-}: ErrorStateProps) {
+export function ErrorState({ title, message, hint, actions = [] }: ErrorStateProps) {
+  const { t } = useLang();
   return (
     <div
       role="alert"
       className="animate-rise rounded-card border-[1.5px] border-warn bg-warn-soft p-5 shadow-hard-sm sm:p-6"
     >
-      <p className="font-mono text-xs font-medium text-warn">HATA</p>
-      <h3 className="mt-2 font-display text-xl font-bold text-ink">{title}</h3>
+      <p className="font-mono text-xs font-medium text-warn">{t("HATA", "ERROR")}</p>
+      <h3 className="mt-2 font-display text-xl font-bold text-ink">
+        {title ?? t("Araştırma tamamlanamadı", "Research could not be completed")}
+      </h3>
       <p className="mt-2 text-sm leading-6 text-ink">{message}</p>
       {hint && <div className="mt-3 text-sm leading-6 text-ink-soft">{hint}</div>}
       {actions.length > 0 && (

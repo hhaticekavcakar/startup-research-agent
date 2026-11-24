@@ -1,13 +1,19 @@
+import { useLang } from "@/components/i18n/Language";
+import { localeFor, type Language } from "@/lib/i18n";
 import { ANALYSIS_TYPES, getMarketLabel } from "@/lib/research/options";
+import { CAUTION_KINDS, classifySource, sourceKindLabel } from "@/lib/research/source-kind";
 import type {
   Competitor,
   CompetitorResearchResult,
+  MarketFinding,
   MarketResearchResult,
   ResearchStatus,
+  RetryAgent,
   SourceLink,
 } from "@/lib/research/types";
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
+import { CitationExport } from "./CitationExport";
 import {
   CompetitorCard,
   PRICING_MODEL_LABELS,
@@ -15,22 +21,29 @@ import {
   VerificationBadge,
   sourceHost,
 } from "./CompetitorCard";
-import { MarketSection } from "./MarketSection";
+import { FindingList, MarketSection } from "./MarketSection";
 
-const STATUS_STYLES: Record<ResearchStatus, { label: string; className: string }> = {
-  completed: { label: "Tamamlandı", className: "bg-tag text-tag-ink" },
-  partial: { label: "Kısmi sonuç", className: "border border-dashed border-warn text-warn" },
-  failed: { label: "Başarısız", className: "bg-warn-soft text-warn" },
+const STATUS_STYLES: Record<ResearchStatus, { label: string; labelEn: string; className: string }> = {
+  completed: { label: "Tamamlandı", labelEn: "Completed", className: "bg-tag text-tag-ink" },
+  partial: {
+    label: "Kısmi sonuç",
+    labelEn: "Partial result",
+    className: "border border-dashed border-warn text-warn",
+  },
+  failed: { label: "Başarısız", labelEn: "Failed", className: "bg-warn-soft text-warn" },
 };
 
 /** "gemini+tavily" → "Yapay zekâ (Gemini) + web araması (Tavily)". */
-function formatProvider(provider?: string): string {
-  if (!provider) return "Yapay zekâ araştırması";
-  const [ai, search] = provider.split("+");
+function formatProvider(lang: Language, provider?: string): string {
+  const ai = lang === "en" ? "AI" : "Yapay zekâ";
+  if (!provider) return lang === "en" ? "AI research" : "Yapay zekâ araştırması";
+  const [model, search] = provider.split("+");
   const name = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   return search
-    ? `Yapay zekâ (${name(ai)}) + web araması (${name(search)})`
-    : `Yapay zekâ (${name(ai)})`;
+    ? lang === "en"
+      ? `${ai} (${name(model)}) + web search (${name(search)})`
+      : `${ai} (${name(model)}) + web araması (${name(search)})`
+    : `${ai} (${name(model)})`;
 }
 
 interface IndexedSource {
@@ -41,8 +54,6 @@ interface IndexedSource {
   citedBy: string[];
 }
 
-const MARKET_CITED_BY = "Pazar araştırması";
-
 /**
  * Numbers every unique source URL once, in order of first appearance.
  * Competitor sources come first, so their numbers do not depend on the market
@@ -50,7 +61,10 @@ const MARKET_CITED_BY = "Pazar araştırması";
  */
 function buildSourceIndex(
   competitors: Competitor[],
-  market?: MarketResearchResult,
+  market: MarketResearchResult | undefined,
+  marketCitedBy: string,
+  gaps: MarketFinding[] = [],
+  gapsCitedBy = "",
 ): IndexedSource[] {
   const byUrl = new Map<string, IndexedSource>();
   const add = (source: SourceLink, citedBy: string) => {
@@ -65,6 +79,9 @@ function buildSourceIndex(
   for (const competitor of competitors) {
     for (const source of competitor.sources) add(source, competitor.name);
   }
+  for (const gap of gaps) {
+    for (const source of gap.sources) add(source, gapsCitedBy);
+  }
   if (market) {
     const marketEntries = [
       ...market.segments,
@@ -72,10 +89,11 @@ function buildSourceIndex(
       ...market.trends,
       ...market.opportunities,
       ...market.barriers,
+      ...(market.risks ?? []),
       ...market.marketSize,
     ];
     for (const entry of marketEntries) {
-      for (const source of entry.sources) add(source, MARKET_CITED_BY);
+      for (const source of entry.sources) add(source, marketCitedBy);
     }
   }
   return [...byUrl.values()];
@@ -83,22 +101,46 @@ function buildSourceIndex(
 
 const HEADING = "font-display text-2xl font-bold tracking-tight text-ink";
 const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
-const NOT_FOUND = <span className="font-semibold text-warn">Bulunamadı</span>;
+function NotFound() {
+  const { t } = useLang();
+  return <span className="font-semibold text-warn">{t("Bulunamadı", "Not found")}</span>;
+}
+
+/** Guessed page type of a source; caution kinds (marketing, opinion) get a warning style. */
+function SourceKindBadge({ source }: { source: IndexedSource }) {
+  const { lang } = useLang();
+  const kind = classifySource(source);
+  const caution = CAUTION_KINDS.has(kind);
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+        caution ? "border border-dashed border-warn text-warn" : "bg-tag text-tag-ink"
+      }`}
+    >
+      {sourceKindLabel(kind, lang)}
+    </span>
+  );
+}
 
 interface ResearchResultsProps {
   result: CompetitorResearchResult;
   /** Takes the user back to the idea field. */
   onNewResearch?: () => void;
+  /** Re-runs one failed agent from its saved search results (no new search). */
+  onRetryAgent?: (agent: RetryAgent) => Promise<void>;
 }
 
-export function ResearchResults({ result, onNewResearch }: ResearchResultsProps) {
+export function ResearchResults({ result, onNewResearch, onRetryAgent }: ResearchResultsProps) {
+  const { lang, t } = useLang();
   const status = STATUS_STYLES[result.status];
   const analysisLabel =
     ANALYSIS_TYPES.find((a) => a.value === result.request.analysisType)?.label ??
     result.request.analysisType;
-  const generatedAt = new Date(result.generatedAt).toLocaleString("tr-TR");
+  const generatedAt = new Date(result.generatedAt).toLocaleString(localeFor(lang));
   const dataOriginLabel =
-    result.dataOrigin === "mock" ? "Demo (kurgusal)" : formatProvider(result.meta?.provider);
+    result.dataOrigin === "mock"
+      ? t("Demo (kurgusal)", "Demo (fictional)")
+      : formatProvider(lang, result.meta?.provider);
   const durationMs = result.meta?.durationMs;
   const durationSeconds =
     durationMs !== undefined && !result.meta?.cached ? Math.round(durationMs / 1000) : undefined;
@@ -108,31 +150,49 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
   const marketFailure = result.agentErrors?.market;
   const marketMissing = market?.missingData ?? [];
 
-  const sources = buildSourceIndex(result.competitors, market);
+  const sources = buildSourceIndex(
+    result.competitors,
+    market,
+    t("Pazar araştırması", "Market research"),
+    result.gaps,
+    t("Rakiplerin eksikleri", "Competitor gaps"),
+  );
   const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
   const pricedCount = result.competitors.filter((c) => c.pricing !== null).length;
 
   const meta: { label: string; value: string }[] = [
-    { label: "Pazar", value: getMarketLabel(result.request.targetMarket) },
-    { label: "Analiz", value: analysisLabel },
-    { label: "Oluşturulma", value: generatedAt },
-    { label: "Veri", value: dataOriginLabel },
+    { label: t("Pazar", "Market"), value: getMarketLabel(result.request.targetMarket, lang) },
+    { label: t("Analiz", "Analysis"), value: analysisLabel },
+    { label: t("Oluşturulma", "Created"), value: generatedAt },
+    { label: t("Veri", "Data"), value: dataOriginLabel },
   ];
-  if (durationSeconds !== undefined) meta.push({ label: "Süre", value: `${durationSeconds} sn` });
-  if (result.meta?.cached) meta.push({ label: "Önbellek", value: "Önbellekten getirildi" });
+  if (durationSeconds !== undefined) {
+    meta.push({ label: t("Süre", "Duration"), value: `${durationSeconds} ${t("sn", "s")}` });
+  }
+  if (result.meta?.cached) {
+    meta.push({
+      label: t("Önbellek", "Cache"),
+      value: t("Önbellekten getirildi", "Served from cache"),
+    });
+  }
 
   const stats: { label: string; value: string }[] = [
-    { label: "Rakip", value: String(result.competitors.length) },
-    { label: "Kaynak", value: String(sources.length) },
-    { label: "Fiyatı bulunan", value: `${pricedCount}/${result.competitors.length}` },
-    { label: "Eksik bilgi", value: String(result.missingData.length + marketMissing.length) },
+    { label: t("Rakip", "Competitors"), value: String(result.competitors.length) },
+    { label: t("Kaynak", "Sources"), value: String(sources.length) },
+    { label: t("Fiyatı bulunan", "Priced"), value: `${pricedCount}/${result.competitors.length}` },
+    {
+      label: t("Eksik bilgi", "Missing info"),
+      value: String(result.missingData.length + marketMissing.length),
+    },
   ];
 
   /** In-page links; the market link only exists when that agent returned something. */
   const sections: { href: string; label: string }[] = [
-    { href: "#competitors-heading", label: "Rakipler" },
-    ...(market || marketFailure ? [{ href: "#market-heading", label: "Pazar araştırması" }] : []),
-    ...(sources.length > 0 ? [{ href: "#sources-heading", label: "Kaynakça" }] : []),
+    { href: "#competitors-heading", label: t("Rakipler", "Competitors") },
+    ...(market || marketFailure
+      ? [{ href: "#market-heading", label: t("Pazar araştırması", "Market research") }]
+      : []),
+    ...(sources.length > 0 ? [{ href: "#sources-heading", label: t("Kaynakça", "Sources") }] : []),
   ];
 
   return (
@@ -144,11 +204,14 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
           role="note"
           className="rounded-card border-[1.5px] border-dashed border-warn bg-warn-soft px-4 py-3 text-sm text-ink"
         >
-          <p className="font-semibold text-warn">Demo verisi — gerçek araştırma değildir</p>
+          <p className="font-semibold text-warn">
+            {t("Demo verisi — gerçek araştırma değildir", "Demo data — not real research")}
+          </p>
           <p className="mt-0.5 text-ink-soft">
-            Bu sonuçlar arayüzü göstermek için hazırlanmış kurgusal örneklerdir. Rakip adları,
-            özellikler, fiyatlar, pazar bulguları, rakamlar ve kaynak bağlantıları doğrulanmış bilgi
-            içermez.
+            {t(
+              "Bu sonuçlar arayüzü göstermek için hazırlanmış kurgusal örneklerdir. Rakip adları, özellikler, fiyatlar, pazar bulguları, rakamlar ve kaynak bağlantıları doğrulanmış bilgi içermez.",
+              "These results are fictional samples made to show the interface. Competitor names, features, prices, market findings, figures and source links are not verified information.",
+            )}
           </p>
         </div>
       )}
@@ -158,10 +221,14 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
           role="note"
           className="rounded-card border border-line-strong bg-surface px-4 py-3 text-sm text-ink-soft"
         >
-          <p className="font-semibold text-ink">Yapay zekâ destekli web araştırması</p>
+          <p className="font-semibold text-ink">
+            {t("Yapay zekâ destekli web araştırması", "AI-assisted web research")}
+          </p>
           <p className="mt-0.5">
-            Bu sonuçlar yapay zekâ destekli web araştırmasıyla oluşturulmuştur. Önemli bilgileri
-            kaynaklarından kontrol et.
+            {t(
+              "Bu sonuçlar yapay zekâ destekli web araştırmasıyla oluşturulmuştur. Önemli bilgileri kaynaklarından kontrol et.",
+              "These results were produced by AI-assisted web research. Check important information against its sources.",
+            )}
           </p>
         </div>
       )}
@@ -174,11 +241,11 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="summary-heading" className={HEADING}>
-              Araştırma özeti
+              {t("Araştırma özeti", "Research summary")}
             </h3>
             <div className="flex flex-wrap items-center gap-2">
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.className}`}>
-                Durum: {status.label}
+                {t("Durum", "Status")}: {t(status.label, status.labelEn)}
               </span>
               {onNewResearch && (
                 <button
@@ -186,14 +253,14 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
                   onClick={onNewResearch}
                   className="rounded-ctl border border-line-strong bg-surface px-3 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-brand hover:text-brand"
                 >
-                  Yeni araştırma
+                  {t("Yeni araştırma", "New research")}
                 </button>
               )}
             </div>
           </div>
 
           <figure className="mt-5 border-l-2 border-brand pl-4">
-            <figcaption className={LABEL}>Araştırılan fikir</figcaption>
+            <figcaption className={LABEL}>{t("Araştırılan fikir", "Researched idea")}</figcaption>
             <blockquote className="mt-1 text-sm leading-6 text-ink-soft">
               {result.request.idea}
             </blockquote>
@@ -226,8 +293,8 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
       </section>
 
       {sections.length > 1 && (
-        <nav aria-label="Sonuç bölümleri" className="flex flex-wrap items-center gap-2 text-sm">
-          <span className={LABEL}>Bölümler</span>
+        <nav aria-label={t("Sonuç bölümleri", "Result sections")} className="flex flex-wrap items-center gap-2 text-sm">
+          <span className={LABEL}>{t("Bölümler", "Sections")}</span>
           {sections.map((section) => (
             <a
               key={section.href}
@@ -245,29 +312,43 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
           {/* Competitors */}
           <section aria-labelledby="competitors-heading">
             <h3 id="competitors-heading" className={HEADING}>
-              Rakipler{" "}
+              {t("Rakipler", "Competitors")}{" "}
               <span className="font-mono text-base font-normal text-ink-faint">
                 {result.competitors.length}
               </span>
             </h3>
             {result.dataOrigin === "ai-generated" && result.competitors.length > 0 && (
               <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-faint">
-                “Doğrulanmadı”: Bilgiler web kaynaklarında bulundu ancak bağımsız olarak
-                doğrulanmadı. Kaynak bağlantıları yalnızca web araması sonuçlarından alınır.
+                {t(
+                  "“Doğrulanmadı”: Bilgiler web kaynaklarında bulundu ancak bağımsız olarak doğrulanmadı. Kaynak bağlantıları yalnızca web araması sonuçlarından alınır.",
+                  "“Not verified”: The information was found in web sources but not independently verified. Source links come only from web search results.",
+                )}
               </p>
             )}
 
             {competitorFailure ? (
               <div className="mt-4">
                 <AgentFailureNotice
-                  title="Rakip araştırması tamamlanamadı"
+                  title={t("Rakip araştırması tamamlanamadı", "Competitor research could not be completed")}
                   failure={competitorFailure}
-                  detail={market ? "Pazar araştırması sonuçları bundan etkilenmedi." : undefined}
+                  detail={
+                    market
+                      ? t(
+                          "Pazar araştırması sonuçları bundan etkilenmedi.",
+                          "The market research results were not affected.",
+                        )
+                      : undefined
+                  }
+                  onRetry={
+                    competitorFailure.retryToken && onRetryAgent
+                      ? () => onRetryAgent("competitor")
+                      : undefined
+                  }
                 />
               </div>
             ) : result.competitors.length === 0 ? (
               <p className="mt-4 rounded-card border border-dashed border-line-strong p-8 text-center text-sm text-ink-soft">
-                Bu fikir için rakip bulunamadı.
+                {t("Bu fikir için rakip bulunamadı.", "No competitors were found for this idea.")}
               </p>
             ) : (
               <div className="mt-4 grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-3">
@@ -283,21 +364,34 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
             )}
           </section>
 
+          {/* Weaknesses the sources state themselves: where an idea could differ */}
+          {!competitorFailure && result.competitors.length > 0 && result.gaps !== undefined && (
+            <FindingList
+              title={t("Rakiplerin eksik bıraktığı yönler", "What the competitors leave open")}
+              items={result.gaps}
+              emptyText={t(
+                "Kaynaklarda rakiplerin eksiği açıkça belirtilmemiş. Bunu kendin araştırman gerekir.",
+                "The sources do not state any competitor weakness. You would have to research this yourself.",
+              )}
+              refNumbers={refNumbers}
+            />
+          )}
+
           {/* Side-by-side comparison */}
           {result.competitors.length > 1 && (
             <section aria-labelledby="compare-heading">
               <h3 id="compare-heading" className={HEADING}>
-                Yan yana karşılaştırma
+                {t("Yan yana karşılaştırma", "Side-by-side comparison")}
               </h3>
               <div className="mt-4 overflow-x-auto rounded-card border border-line-strong bg-surface shadow-hard-sm">
                 <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="bg-head text-head-ink">
-                      <th scope="col" className="px-4 py-3 font-semibold">Rakip</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Fiyatlandırma</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Ana özellikler</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Kaynak</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Durum</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">{t("Rakip", "Competitor")}</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">{t("Fiyatlandırma", "Pricing")}</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">{t("Ana özellikler", "Main features")}</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">{t("Kaynak", "Source")}</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">{t("Durum", "Status")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line align-top">
@@ -313,14 +407,17 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
                           {competitor.pricing ? (
                             <>
                               <span className="font-semibold text-ink">
-                                {PRICING_MODEL_LABELS[competitor.pricing.model]}
+                                {t(
+                                  PRICING_MODEL_LABELS[competitor.pricing.model].tr,
+                                  PRICING_MODEL_LABELS[competitor.pricing.model].en,
+                                )}
                               </span>
                               <span className="mt-0.5 block text-xs leading-5">
                                 {competitor.pricing.details}
                               </span>
                             </>
                           ) : (
-                            NOT_FOUND
+                            <NotFound />
                           )}
                         </td>
                         <td className="px-4 py-4 text-ink-soft">
@@ -331,7 +428,7 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
                               ))}
                             </ul>
                           ) : (
-                            NOT_FOUND
+                            <NotFound />
                           )}
                         </td>
                         <td className="px-4 py-4">
@@ -345,7 +442,7 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
                               ))}
                             </span>
                           ) : (
-                            <span className="italic text-ink-faint">Yok</span>
+                            <span className="italic text-ink-faint">{t("Yok", "None")}</span>
                           )}
                         </td>
                         <td className="px-4 py-4">
@@ -360,7 +457,12 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
           )}
 
           {/* Market research */}
-          <MarketSection market={market} failure={marketFailure} refNumbers={refNumbers} />
+          <MarketSection
+            market={market}
+            failure={marketFailure}
+            refNumbers={refNumbers}
+            onRetryAgent={onRetryAgent}
+          />
         </div>
 
         <div className="min-w-0 space-y-6">
@@ -371,14 +473,20 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
               className="rounded-card border-[1.5px] border-dashed border-line-strong bg-surface/70 p-5"
             >
               <h3 id="missing-heading" className="font-display text-xl font-bold text-ink">
-                Bulunamayan bilgiler
+                {t("Bulunamayan bilgiler", "Information not found")}
               </h3>
               <p className="mt-1 text-xs leading-5 text-ink-faint">
-                Bu başlıklar için bilgi bulunamadı veya araştırılmadı.
+                {t(
+                  "Bu başlıklar için bilgi bulunamadı veya araştırılmadı.",
+                  "No information was found, or none was researched, for these topics.",
+                )}
               </p>
               {[
-                { label: market ? "Rakipler" : undefined, items: result.missingData },
-                { label: "Pazar araştırması", items: marketMissing },
+                {
+                  label: market ? t("Rakipler", "Competitors") : undefined,
+                  items: result.missingData,
+                },
+                { label: t("Pazar araştırması", "Market research"), items: marketMissing },
               ]
                 .filter((group) => group.items.length > 0)
                 .map((group) => (
@@ -404,9 +512,16 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
               className="rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm"
             >
               <h3 id="sources-heading" className="font-display text-xl font-bold text-ink">
-                Kaynakça{" "}
+                {t("Kaynakça", "Sources")}{" "}
                 <span className="font-mono text-sm font-normal text-ink-faint">{sources.length}</span>
               </h3>
+              <p className="mt-1 text-xs leading-5 text-ink-faint">
+                {t(
+                  "Etiket, sayfanın türünü adresinden ve başlığından tahmin eder; bir hüküm değildir. Şirket blogları, liste yazıları ve topluluk yazıları pazarlama veya görüş içerebilir.",
+                  "The label is a guess of the page type from its address and title, not a verdict. Company blogs, list articles and community posts may contain marketing or opinion.",
+                )}
+              </p>
+              <CitationExport sources={sources} />
               <ol className="mt-3 border-t border-line">
                 {sources.map((source) => (
                   <li
@@ -430,6 +545,9 @@ export function ResearchResults({ result, onNewResearch }: ResearchResultsProps)
                         <span className="font-mono">{sourceHost(source.url)} ↗</span>
                         <span className="mx-1.5">·</span>
                         {source.citedBy.join(", ")}
+                      </p>
+                      <p className="mt-1">
+                        <SourceKindBadge source={source} />
                       </p>
                     </div>
                   </li>

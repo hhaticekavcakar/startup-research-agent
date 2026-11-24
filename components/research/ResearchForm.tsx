@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 
+import { useLang } from "@/components/i18n/Language";
 import { ANALYSIS_TYPES, RESEARCH_MODES, TARGET_MARKETS } from "@/lib/research/options";
 import type {
   AnalysisType,
@@ -17,22 +18,36 @@ import {
   type FieldErrors,
 } from "@/lib/research/validation";
 
-const IDEA_PLACEHOLDER =
-  "Örn: Yapay zekâ kullanarak bitki hastalıklarını tespit eden bir mobil uygulama geliştirmek istiyorum.";
+const IDEA_PLACEHOLDER = {
+  tr: "Örn: Yapay zekâ kullanarak bitki hastalıklarını tespit eden bir mobil uygulama geliştirmek istiyorum.",
+  en: "E.g. I want to build a mobile app that uses AI to detect plant diseases.",
+};
 
 /** Starting points for first-time users; clicking one fills the idea field. */
-const EXAMPLE_IDEAS: { label: string; idea: string }[] = [
+const EXAMPLE_IDEAS: {
+  label: { tr: string; en: string };
+  idea: { tr: string; en: string };
+}[] = [
   {
-    label: "Bitki hastalığı tespiti",
-    idea: "Yapay zekâ kullanarak bitki hastalıklarını fotoğraftan tespit eden ve bakım önerileri veren bir mobil uygulama geliştirmek istiyorum.",
+    label: { tr: "Bitki hastalığı tespiti", en: "Plant disease detection" },
+    idea: {
+      tr: "Yapay zekâ kullanarak bitki hastalıklarını fotoğraftan tespit eden ve bakım önerileri veren bir mobil uygulama geliştirmek istiyorum.",
+      en: "I want to build a mobile app that uses AI to detect plant diseases from photos and gives care recommendations.",
+    },
   },
   {
-    label: "Ön muhasebe asistanı",
-    idea: "Küçük işletmelerin fatura ve giderlerini otomatik sınıflandıran, yapay zekâ destekli bir ön muhasebe asistanı geliştirmek istiyorum.",
+    label: { tr: "Ön muhasebe asistanı", en: "Bookkeeping assistant" },
+    idea: {
+      tr: "Küçük işletmelerin fatura ve giderlerini otomatik sınıflandıran, yapay zekâ destekli bir ön muhasebe asistanı geliştirmek istiyorum.",
+      en: "I want to build an AI-powered bookkeeping assistant that automatically categorizes small businesses' invoices and expenses.",
+    },
   },
   {
-    label: "İkinci el ders kitabı",
-    idea: "Üniversite öğrencilerinin ikinci el ders kitaplarını kampüs içinde alıp satabildiği bir pazaryeri uygulaması kurmak istiyorum.",
+    label: { tr: "İkinci el ders kitabı", en: "Second-hand textbooks" },
+    idea: {
+      tr: "Üniversite öğrencilerinin ikinci el ders kitaplarını kampüs içinde alıp satabildiği bir pazaryeri uygulaması kurmak istiyorum.",
+      en: "I want to build a marketplace app where university students can buy and sell second-hand textbooks on campus.",
+    },
   },
 ];
 
@@ -45,6 +60,11 @@ interface SegmentOption<T extends string> {
   unavailable?: boolean;
 }
 
+/** Label of the "coming soon" badge and note, in the interface language. */
+interface SegmentedText {
+  soon: string;
+}
+
 interface SegmentedProps<T extends string> {
   legend: string;
   name: string;
@@ -53,6 +73,7 @@ interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   disabled?: boolean;
   error?: string;
+  text: SegmentedText;
 }
 
 /** Radio group drawn as a compact segmented control. Labels may wrap or grow. */
@@ -64,6 +85,7 @@ function Segmented<T extends string>({
   onChange,
   disabled,
   error,
+  text,
 }: SegmentedProps<T>) {
   const selected = options.find((option) => option.value === value);
   const unavailable = options.filter((option) => option.unavailable);
@@ -97,7 +119,7 @@ function Segmented<T extends string>({
               {option.label}
               {option.unavailable && (
                 <span className="rounded-full bg-tag px-1.5 py-px text-[10px] font-semibold text-tag-ink">
-                  Yakında
+                  {text.soon}
                 </span>
               )}
             </label>
@@ -111,7 +133,7 @@ function Segmented<T extends string>({
           {selected?.description}
           {unavailable.map((option) => (
             <span key={option.value} className="block">
-              {option.label} (yakında): {option.description}
+              {option.label} ({text.soon.toLocaleLowerCase()}): {option.description}
             </span>
           ))}
         </p>
@@ -146,6 +168,8 @@ interface ResearchFormProps {
 }
 
 export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
+  const { lang, t } = useLang();
+  const text: SegmentedText = { soon: t("Yakında", "Soon") };
   const [idea, setIdea] = useState("");
   const [targetMarket, setTargetMarket] = useState<TargetMarket>("turkiye");
   const [analysisType, setAnalysisType] = useState<AnalysisType>("quick");
@@ -167,7 +191,12 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { data, fieldErrors } = validateResearchRequest({ idea, targetMarket, analysisType });
+    const { data, fieldErrors } = validateResearchRequest({
+      idea,
+      targetMarket,
+      analysisType,
+      language: lang,
+    });
     setClientErrors(fieldErrors);
     if (data) {
       onSubmit(data, {
@@ -192,10 +221,13 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           htmlFor="idea"
           className="block font-display text-2xl font-bold tracking-tight text-ink"
         >
-          Girişim fikrin
+          {t("Girişim fikrin", "Your startup idea")}
         </label>
         <p className="mt-1 text-sm text-ink-soft">
-          Ürününü, hedef kullanıcılarını ve çözdüğü problemi kısaca anlat.
+          {t(
+            "Ürününü, hedef kullanıcılarını ve çözdüğü problemi kısaca anlat.",
+            "Briefly describe your product, its target users and the problem it solves.",
+          )}
         </p>
         <textarea
           id="idea"
@@ -204,7 +236,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           value={idea}
           maxLength={IDEA_MAX_LENGTH}
           onChange={(e) => updateIdea(e.target.value)}
-          placeholder={IDEA_PLACEHOLDER}
+          placeholder={t(IDEA_PLACEHOLDER.tr, IDEA_PLACEHOLDER.en)}
           aria-invalid={Boolean(errors.idea)}
           aria-describedby="idea-help"
           disabled={isSubmitting}
@@ -216,7 +248,8 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         />
         <div id="idea-help" className="mt-2 flex items-start justify-between gap-4 text-xs">
           <span className={errors.idea ? "font-medium text-warn" : "text-ink-faint"}>
-            {errors.idea ?? `En az ${IDEA_MIN_LENGTH} karakter.`}
+            {errors.idea ??
+              t(`En az ${IDEA_MIN_LENGTH} karakter.`, `At least ${IDEA_MIN_LENGTH} characters.`)}
           </span>
           <span className="shrink-0 font-mono tabular-nums text-ink-faint">
             {ideaLength}/{IDEA_MAX_LENGTH}
@@ -224,16 +257,16 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-ink-faint">Örnekle dene:</span>
+          <span className="text-xs text-ink-faint">{t("Örnekle dene:", "Try an example:")}</span>
           {EXAMPLE_IDEAS.map((example) => (
             <button
-              key={example.label}
+              key={example.label.en}
               type="button"
-              onClick={() => updateIdea(example.idea)}
+              onClick={() => updateIdea(t(example.idea.tr, example.idea.en))}
               disabled={isSubmitting}
               className="rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {example.label}
+              {t(example.label.tr, example.label.en)}
             </button>
           ))}
         </div>
@@ -242,7 +275,8 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
       {/* Research options. One column in narrow containers, three in wide ones. */}
       <div className="grid gap-5 border-t border-line p-5 sm:px-6 @3xl:grid-cols-3">
         <Segmented
-          legend="Hedef pazar"
+          legend={t("Hedef pazar", "Target market")}
+          text={text}
           name="targetMarket"
           value={targetMarket}
           onChange={setTargetMarket}
@@ -250,12 +284,16 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           error={errors.targetMarket}
           options={TARGET_MARKETS.map((market) => ({
             value: market.value,
-            label: market.label,
-            description: "Rakipler bu pazara göre aranır.",
+            label: t(market.label, market.labelEn),
+            description: t(
+              "Rakipler bu pazara göre aranır.",
+              "Competitors are searched for this market.",
+            ),
           }))}
         />
         <Segmented
-          legend="Analiz türü"
+          legend={t("Analiz türü", "Analysis type")}
+          text={text}
           name="analysisType"
           value={analysisType}
           onChange={setAnalysisType}
@@ -264,18 +302,23 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           options={ANALYSIS_TYPES.map((option) => ({
             value: option.value,
             label: option.label,
-            description: option.description,
+            description: t(option.description, option.descriptionEn),
             unavailable: !option.available,
           }))}
         />
         {/* Real research vs. clearly labeled demo data */}
         <Segmented
-          legend="Veri kaynağı"
+          legend={t("Veri kaynağı", "Data source")}
+          text={text}
           name="mode"
           value={mode}
           onChange={setMode}
           disabled={isSubmitting}
-          options={RESEARCH_MODES}
+          options={RESEARCH_MODES.map((option) => ({
+            value: option.value,
+            label: t(option.label, option.labelEn),
+            description: t(option.description, option.descriptionEn),
+          }))}
         />
       </div>
 
@@ -293,24 +336,34 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
                   disabled={isSubmitting}
                   className="h-3.5 w-3.5 rounded accent-[var(--c-brand)]"
                 />
-                Geliştirici: hata durumunu simüle et
+                {t("Geliştirici: hata durumunu simüle et", "Developer: simulate an error")}
               </label>
               <label className="flex items-center gap-2">
-                <span className="shrink-0">Geliştirici: yalnızca bir ajanı başarısız say</span>
+                <span className="shrink-0">
+                  {t(
+                    "Geliştirici: yalnızca bir ajanı başarısız say",
+                    "Developer: fail only one agent",
+                  )}
+                </span>
                 <select
                   value={simulateAgentError}
                   onChange={(e) => setSimulateAgentError(e.target.value as SimulatedAgentError | "")}
                   disabled={isSubmitting}
                   className="min-w-0 rounded-ctl border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
                 >
-                  <option value="">Hiçbiri</option>
-                  <option value="market">Pazar ajanı</option>
-                  <option value="competitor">Rakip ajanı</option>
+                  <option value="">{t("Hiçbiri", "None")}</option>
+                  <option value="market">{t("Pazar ajanı", "Market agent")}</option>
+                  <option value="competitor">{t("Rakip ajanı", "Competitor agent")}</option>
                 </select>
               </label>
             </div>
           ) : (
-            <span>Sonuçlar bu sayfada, formun altında görünür.</span>
+            <span>
+              {t(
+                "Sonuçlar bu sayfada, formun altında görünür.",
+                "Results appear on this page, below the form.",
+              )}
+            </span>
           )}
         </div>
         <button
@@ -324,11 +377,11 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
                 aria-hidden
                 className="h-4 w-4 animate-spin rounded-full border-2 border-brand-ink/40 border-t-brand-ink"
               />
-              Araştırılıyor…
+              {t("Araştırılıyor…", "Researching…")}
             </>
           ) : (
             <>
-              Araştırmayı başlat
+              {t("Araştırmayı başlat", "Start research")}
               <span aria-hidden>↗</span>
             </>
           )}

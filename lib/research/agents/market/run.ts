@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AiResearchModel, StructuredJsonResult } from "../../../ai/types";
+import type { AiResearchModel, GroundedSource, StructuredJsonResult } from "../../../ai/types";
 import { getMarketLabel } from "../../options";
-import { isResearchError } from "../../server/errors";
+import { isResearchError, withRetrySources } from "../../server/errors";
 import type { MarketResearchResult, ResearchRequest } from "../../types";
-import { SEARCH_COUNTRY, addUsage } from "../shared";
+import { SEARCH_COUNTRY, addUsage, langOf } from "../shared";
 import { normalizeMarketResult } from "./normalize";
 import {
   buildMarketResearchPrompt,
@@ -24,19 +24,22 @@ import { MARKET_RESPONSE_SCHEMA } from "./schema";
 export async function runMarketResearch(
   request: ResearchRequest,
   model: AiResearchModel,
-  englishTerms?: string | null,
+  /** Search results of a failed attempt: skips the web search (used by "retry"). */
+  presetSources?: GroundedSource[],
 ): Promise<MarketResearchResult> {
   const startedAt = Date.now();
+  const lang = langOf(request);
 
   const research = await model.groundedResearch(
-    buildMarketResearchPrompt(request.idea, getMarketLabel(request.targetMarket)),
+    buildMarketResearchPrompt(request.idea, getMarketLabel(request.targetMarket, lang), lang),
     {
-      searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket, englishTerms),
+      searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket, lang),
       country: SEARCH_COUNTRY[request.targetMarket],
+      presetSources,
     },
   );
 
-  const structuringPrompt = buildMarketStructuringPrompt(research.text, research.sources);
+  const structuringPrompt = buildMarketStructuringPrompt(research.text, research.sources, lang);
   let usage = research.usage;
   let structured: StructuredJsonResult | undefined;
   let result: MarketResearchResult | undefined;
@@ -52,7 +55,8 @@ export async function runMarketResearch(
       });
     } catch (err) {
       const invalidJson = isResearchError(err) && err.code === "INVALID_AI_RESPONSE";
-      if (!invalidJson || attempt === 2) throw err;
+      // The error carries the search results so the client can retry without searching again.
+      if (!invalidJson || attempt === 2) throw withRetrySources(err, research.sources);
     }
   }
 

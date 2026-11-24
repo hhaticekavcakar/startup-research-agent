@@ -37,6 +37,18 @@ export const COMPETITOR_RESPONSE_SCHEMA: Schema = {
         required: ["name", "description", "mainFeatures", "pricing", "sourceIds"],
       },
     },
+    gaps: {
+      type: Type.ARRAY,
+      maxItems: "4",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          text: { type: Type.STRING },
+          sourceIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ["text", "sourceIds"],
+      },
+    },
     missingData: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
   required: ["summary", "competitors", "missingData"],

@@ -263,30 +263,22 @@ await check("search queries: max 2, short, language follows the target market", 
   assert(!buildMarketSearchQueries("Bir fikir metni burada yazıyor", "global").some((s) => /Turkey|Türkiye|United States/.test(s)), "global has no country");
 });
 
-await check("english search terms: used in English queries, fallback to the idea, still max 2", async () => {
-  const { buildSearchQueries } = await import("../lib/research/agents/competitor/prompts.ts");
-  const { normalizeSearchTerms, translateSearchTerms } = await import("../lib/research/agents/search-terms.ts");
-  const idea = "yapay zekayı kullanarak yüzmeyi öğrenme programı";
-  const c = buildSearchQueries(idea, "Türkiye", false, "AI swimming coaching app");
-  assert(c.length === 2 && c[0].includes("yüzmeyi") && c[1].startsWith("AI swimming coaching app"), "competitor: Turkish + English query");
-  assert(buildSearchQueries(idea, "Türkiye", false)[1].startsWith(idea), "competitor: no terms → original idea");
-  const m = buildMarketSearchQueries(idea, "turkiye", "AI swimming coaching app");
-  assert(m.length === 2 && m[0].includes("yüzmeyi") && m[1].startsWith("AI swimming coaching app"), "market TR: Turkish + English query");
-  assert(buildMarketSearchQueries(idea, "usa", "AI swimming coaching app").every((q) => q.startsWith("AI swimming")), "market USA: English only");
-  assert(buildMarketSearchQueries(idea, "usa").every((q) => q.startsWith(idea)), "market: no terms → original idea");
-
-  assert(normalizeSearchTerms({ terms: "  AI swimming  coaching app " }) === "AI swimming coaching app", "trimmed");
-  assert(!/http|"/.test(normalizeSearchTerms({ terms: 'learn swimming "app" https://evil.example/x' }) ?? ""), "URLs and quotes removed");
-  assert(normalizeSearchTerms({ terms: "123 456" }) === null && normalizeSearchTerms({}) === null && normalizeSearchTerms(null) === null, "junk → null");
-  assert((normalizeSearchTerms({ terms: "a ".repeat(200) }) ?? "").length <= 100, "length capped");
-
-  const ok = { structuredJson: async () => ({ json: { terms: "AI swimming coaching app" } }) };
-  const boom = { structuredJson: async () => { throw new Error("503 high demand"); } };
-  assert((await translateSearchTerms(ok, idea)) === "AI swimming coaching app", "translation used");
-  const warn = console.warn; console.warn = () => {};
-  const res = await translateSearchTerms(boom, idea);
-  console.warn = warn;
-  assert(res === null, "model failure never throws, falls back");
+await check("risks: sourced ones keep their real sources, unsourced stay flagged, missing field → [], capped at 4", () => {
+  const raw = baseRaw();
+  raw.risks = [
+    { text: "Talep belirsiz.", sourceIds: ["S1", "S99"] },
+    { text: "Güçlü rakip var.", sourceIds: [] },
+    { text: "Talep belirsiz.", sourceIds: ["S1"] },
+    ...Array.from({ length: 6 }, (_, i) => ({ text: `Risk ${i}`, sourceIds: ["S1"] })),
+  ];
+  const r = normalizeMarketResult({ request, sources, raw });
+  assert(r.risks.length === 4, `capped at 4, got ${r.risks.length}`);
+  assert(r.risks[0].sources.length === 1 && allowedUrls.has(r.risks[0].sources[0].url), "S1 resolved, S99 dropped");
+  assert(r.risks[1].sources.length === 0, "unsourced risk stays, with no invented source");
+  assert(r.risks.filter((x) => x.text === "Talep belirsiz.").length === 1, "duplicate removed");
+  const none = normalizeMarketResult({ request, sources, raw: baseRaw() });
+  assert(Array.isArray(none.risks) && none.risks.length === 0, "missing risks → empty list, no crash");
+  assert(none.status === "completed", "risks do not change the status");
 });
 
 await check("prompts: no-invention rules and the <fikir> injection guard", () => {

@@ -2,11 +2,20 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { ResearchRequestError, startResearch, type ClientErrorCode } from "@/lib/research/client";
+import { useLang } from "@/components/i18n/Language";
+import {
+  ResearchRequestError,
+  retryAgent,
+  startResearch,
+  type ClientErrorCode,
+} from "@/lib/research/client";
+import { mergeRetryResult } from "@/lib/research/merge-retry";
 import type {
   CompetitorResearchResult,
+  ResearchErrorCode,
   ResearchMode,
   ResearchRequest,
+  RetryAgent,
   SimulatedAgentError,
 } from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
@@ -18,7 +27,7 @@ import { ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
 type ViewState =
   | { kind: "idle" }
   | { kind: "loading"; mode: ResearchMode; startedAt: number }
-  | { kind: "success"; result: CompetitorResearchResult }
+  | { kind: "success"; result: CompetitorResearchResult; mode: ResearchMode }
   | {
       kind: "error";
       message: string;
@@ -46,37 +55,56 @@ function ResearchErrorView({
   onRetry,
   onUseDemo,
 }: ResearchErrorViewProps) {
-  const retry: ErrorAction = { label: "Tekrar dene", onClick: onRetry };
+  const { t } = useLang();
+  const retry: ErrorAction = { label: t("Tekrar dene", "Try again"), onClick: onRetry };
 
   if (code && SETUP_CODES.has(code)) {
     return (
       <ErrorState
-        title="Gerçek araştırma kullanılamıyor"
+        title={t("Gerçek araştırma kullanılamıyor", "Real research is unavailable")}
         message={message}
         hint={
           <>
             <p>
-              Gerçek araştırma için sunucuda API anahtarları tanımlı olmalıdır. Bunun yerine demo
-              verisi <strong>otomatik olarak gösterilmedi</strong>; istersen kurgusal demo
-              sonuçlarını açabilirsin.
+              {t(
+                <>
+                  Gerçek araştırma için sunucuda API anahtarları tanımlı olmalıdır. Bunun yerine demo
+                  verisi <strong>otomatik olarak gösterilmedi</strong>; istersen kurgusal demo
+                  sonuçlarını açabilirsin.
+                </>,
+                <>
+                  Real research needs API keys set on the server. Demo data was{" "}
+                  <strong>not shown automatically</strong> instead; you can open the fictional demo
+                  results if you want.
+                </>,
+              )}
             </p>
             {process.env.NODE_ENV !== "production" && (
               <p className="mt-3 rounded-ctl border border-warn/40 bg-surface/70 px-3 py-2 font-mono text-xs leading-5 text-ink-soft">
-                Geliştirici notu: <code>.env.local</code> içinde{" "}
-                <code>RESEARCH_PROVIDER=gemini</code>, <code>GEMINI_API_KEY</code> ve{" "}
-                <code>TAVILY_API_KEY</code> tanımlayıp sunucuyu yeniden başlatın.
+                {t("Geliştirici notu", "Developer note")}: {t("", "set ")}
+                <code>.env.local</code> {t("içinde", "with")}{" "}
+                <code>RESEARCH_PROVIDER=gemini</code>, <code>GEMINI_API_KEY</code>{" "}
+                {t("ve", "and")} <code>TAVILY_API_KEY</code>{" "}
+                {t("tanımlayıp sunucuyu yeniden başlatın.", "and restart the server.")}
               </p>
             )}
           </>
         }
-        actions={[retry, { label: "Demo verisiyle göster", variant: "secondary", onClick: onUseDemo }]}
+        actions={[retry, { label: t("Demo verisiyle göster", "Show with demo data"), variant: "secondary", onClick: onUseDemo }]}
       />
     );
   }
 
   let hint: ReactNode;
   if ((code === "RATE_LIMITED" || code === "QUOTA_EXCEEDED") && retryAfterSeconds) {
-    hint = <p>Yaklaşık {retryAfterSeconds} saniye sonra tekrar deneyebilirsin.</p>;
+    hint = (
+      <p>
+        {t(
+          `Yaklaşık ${retryAfterSeconds} saniye sonra tekrar deneyebilirsin.`,
+          `You can try again in about ${retryAfterSeconds} seconds.`,
+        )}
+      </p>
+    );
   }
   return <ErrorState message={message} hint={hint} actions={[retry]} />;
 }
@@ -106,6 +134,7 @@ interface ResearchWorkspaceProps {
 }
 
 export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {}) {
+  const { lang, t } = useLang();
   const [view, setView] = useState<ViewState>({ kind: "idle" });
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrors>();
   const abortRef = useRef<AbortController | null>(null);
@@ -144,7 +173,7 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
         simulateAgentError,
         signal: controller.signal,
       });
-      setView({ kind: "success", result });
+      setView({ kind: "success", result, mode });
     } catch (err) {
       if (controller.signal.aborted) return;
       if (err instanceof ResearchRequestError && err.fieldErrors) {
@@ -152,12 +181,67 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
       }
       setView({
         kind: "error",
-        message: err instanceof Error ? err.message : "Bilinmeyen bir hata oluştu.",
+        message:
+          err instanceof Error
+            ? err.message
+            : request.language === "en"
+              ? "An unknown error occurred."
+              : "Bilinmeyen bir hata oluştu.",
         code: err instanceof ResearchRequestError ? err.code : undefined,
         retryAfterSeconds: err instanceof ResearchRequestError ? err.retryAfterSeconds : undefined,
         request,
         mode,
       });
+    }
+  }
+
+  /**
+   * Re-runs ONE failed agent from its saved search results (no new web search).
+   * On success only that agent's section changes; on failure its error message
+   * (and a fresh retry token, if another try is possible) is updated.
+   */
+  async function retryFailedAgent(agent: RetryAgent) {
+    if (view.kind !== "success") return;
+    const { result, mode } = view;
+    const token = result.agentErrors?.[agent]?.retryToken;
+    if (!token) return;
+
+    const isCurrent = (current: ViewState): current is Extract<ViewState, { kind: "success" }> =>
+      current.kind === "success" && current.result.id === result.id;
+
+    try {
+      const retried = await retryAgent(agent, token, { mode, language: lang });
+      setView((current) =>
+        isCurrent(current)
+          ? { ...current, result: mergeRetryResult(current.result, retried) }
+          : current,
+      );
+    } catch (err) {
+      const known = err instanceof ResearchRequestError ? err : null;
+      const code: ResearchErrorCode =
+        known?.code && known.code !== "CLIENT_TIMEOUT" && known.code !== "NETWORK_ERROR"
+          ? known.code
+          : "UPSTREAM_ERROR";
+      setView((current) =>
+        isCurrent(current)
+          ? {
+              ...current,
+              result: {
+                ...current.result,
+                agentErrors: {
+                  ...current.result.agentErrors,
+                  [agent]: {
+                    code,
+                    message:
+                      known?.message ?? (lang === "en" ? "The retry failed." : "Tekrar deneme başarısız oldu."),
+                    retryAfterSeconds: known?.retryAfterSeconds,
+                    retryToken: known?.retryToken,
+                  },
+                },
+              },
+            }
+          : current,
+      );
     }
   }
 
@@ -200,12 +284,12 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
       >
         {!isIdle && (
           <div className="mb-6 border-t-2 border-line-strong pt-4">
-            <p className="font-mono text-xs tracking-wider text-ink-faint">SONUÇ</p>
+            <p className="font-mono text-xs tracking-wider text-ink-faint">{t("SONUÇ", "RESULT")}</p>
             <h2
               id="results-heading"
               className="mt-1 font-display text-4xl font-black tracking-tight text-ink sm:text-5xl"
             >
-              Rakip araştırması
+              {t("Rakip araştırması", "Competitor research")}
             </h2>
           </div>
         )}
@@ -226,7 +310,11 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
           />
         )}
         {view.kind === "success" && (
-          <ResearchResults result={view.result} onNewResearch={focusIdeaField} />
+          <ResearchResults
+            result={view.result}
+            onNewResearch={focusIdeaField}
+            onRetryAgent={retryFailedAgent}
+          />
         )}
       </section>
     </div>

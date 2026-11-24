@@ -36,6 +36,7 @@ export const MARKET_RESPONSE_SCHEMA: Schema = {
     trends: { type: Type.ARRAY, maxItems: "5", items: FINDING },
     opportunities: { type: Type.ARRAY, maxItems: "5", items: FINDING },
     barriers: { type: Type.ARRAY, maxItems: "5", items: FINDING },
+    risks: { type: Type.ARRAY, maxItems: "4", items: FINDING },
     marketSize: {
       type: Type.ARRAY,
       maxItems: "3",

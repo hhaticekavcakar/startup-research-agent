@@ -309,5 +309,55 @@ console.warn = originalWarn;
 RETRY_DELAYS_MS.splice(0, RETRY_DELAYS_MS.length, ...realDelays);
 assert(RETRY_DELAYS_MS.join() === "2000,5000", "real delays restored");
 
+check("source that never names the product → sourceMismatch + missingData note; matching ones are untouched", () => {
+  const src = [
+    { id: "S1", title: "Speak Ai - Products, Competitors", url: "https://www.cbinsights.com/company/speak-ai", domain: "cbinsights.com", snippet: "Speak Ai is a transcription company." },
+    { id: "S2", title: "AI Startup Research Tool", url: "https://rocket.new/", domain: "rocket.new", snippet: "Validate ideas fast." },
+    { id: "S3", title: "Best tools", url: "https://simular.ai/blog", domain: "simular.ai", snippet: "Sai by Simular crawls pricing pages." },
+  ];
+  const r = normalizeCompetitorResult({
+    request,
+    sources: src,
+    raw: {
+      summary: "Özet",
+      competitors: [
+        { name: "Market Insights AI by Pragmatic Coders", description: "d", mainFeatures: [], pricing: null, sourceIds: ["S1"] },
+        { name: "Rocket (Solve)", description: "d", mainFeatures: [], pricing: null, sourceIds: ["S2"] },
+        { name: "Sai (Simular)", description: "d", mainFeatures: [], pricing: null, sourceIds: ["S3"] },
+      ],
+      missingData: [],
+    },
+  });
+  const [a, b, c] = r.competitors;
+  assert(a.sourceMismatch === true, "wrong-company source is flagged");
+  assert(b.sourceMismatch === undefined, "name inside the address/title matches (rocket)");
+  assert(c.sourceMismatch === undefined, "name inside the excerpt matches (Sai/Simular)");
+  assert(r.missingData.some((m) => m.includes("Market Insights AI") && m.includes("ürün adı geçmiyor")), "gap is explained");
+  assert(a.sources.length === 1, "the source is kept, only flagged");
+});
+
+check("gaps: only what the sources state; unknown ids dropped; missing field → []", () => {
+  const r = normalizeCompetitorResult({
+    request,
+    sources,
+    raw: {
+      summary: "Özet",
+      competitors: [],
+      gaps: [
+        { text: "Çevrimdışı çalışmıyor.", sourceIds: ["S1", "S99"] },
+        { text: "Kendi çıkarımım.", sourceIds: [] },
+        { text: "", sourceIds: ["S1"] },
+        "junk",
+      ],
+      missingData: [],
+    },
+  });
+  assert(r.gaps.length === 2, `expected 2, got ${r.gaps.length}`);
+  assert(r.gaps[0].sources.length === 1 && allowedUrls.has(r.gaps[0].sources[0].url), "real source only");
+  assert(r.gaps[1].sources.length === 0, "unsourced gap stays flagged, no invented source");
+  const none = normalizeCompetitorResult({ request, sources, raw: { summary: "Özet", competitors: [], missingData: [] } });
+  assert(Array.isArray(none.gaps) && none.gaps.length === 0, "missing gaps → empty list");
+});
+
 console.log(failed === 0 ? "\nTüm kontroller geçti." : `\n${failed} kontrol başarısız.`);
 process.exit(failed === 0 ? 0 : 1);

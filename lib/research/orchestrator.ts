@@ -1,7 +1,9 @@
 import "server-only";
 
 import type { ResearchProvider } from "./providers/types";
-import { ERROR_MESSAGES_TR, isResearchError } from "./server/errors";
+import { pick } from "../i18n";
+import { errorMessage, isResearchError } from "./server/errors";
+import { issueRetryToken } from "./server/retry-token";
 import type {
   AgentErrors,
   AgentFailure,
@@ -20,16 +22,26 @@ export function isMarketAgentEnabled(): boolean {
 
 type AgentName = "competitor" | "market";
 
-/** Turns an agent error into the failure info the client may see; details stay in the log. */
-function toFailure(agent: AgentName, err: unknown): AgentFailure {
+/**
+ * Turns an agent error into the failure info the client may see; details stay
+ * in the log. When the web search had already worked, a signed `retryToken`
+ * lets the client re-run just this agent without searching again.
+ */
+export function toFailure(agent: AgentName, err: unknown, request: ResearchRequest): AgentFailure {
   if (isResearchError(err)) {
     const note = err.logNote ? ` note="${err.logNote}"` : "";
     console.warn(`[research] agent=${agent} failed code=${err.code}${note}`);
     if (err.cause) console.warn(`[research] agent=${agent} cause:`, err.cause);
-    return { code: err.code, message: err.userMessage, retryAfterSeconds: err.retryAfterSeconds };
+    const retryToken = issueRetryToken(agent, request, err.retrySources);
+    return {
+      code: err.code,
+      message: errorMessage(err.code, request.language),
+      retryAfterSeconds: err.retryAfterSeconds,
+      ...(retryToken ? { retryToken } : {}),
+    };
   }
   console.error(`Research agent "${agent}" failed:`, err);
-  return { code: "INTERNAL_ERROR", message: ERROR_MESSAGES_TR.INTERNAL_ERROR };
+  return { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) };
 }
 
 /** Result shape when only the market agent succeeded: no competitors, status "failed". */
@@ -43,7 +55,11 @@ function competitorFailedResult(
     request,
     status: "failed",
     dataOrigin: provider.name === "mock" ? "mock" : "ai-generated",
-    summary: "Rakip araştırması tamamlanamadı.",
+    summary: pick(
+      request.language ?? "tr",
+      "Rakip araştırması tamamlanamadı.",
+      "Competitor research could not be completed.",
+    ),
     competitors: [],
     // The failure itself is reported in `agentErrors.competitor`.
     missingData: [],
@@ -84,14 +100,14 @@ export async function runResearch(
   if (marketOutcome.status === "fulfilled") {
     market = marketOutcome.value;
   } else {
-    agentErrors.market = toFailure("market", marketOutcome.reason);
+    agentErrors.market = toFailure("market", marketOutcome.reason, request);
   }
 
   let result: CompetitorResearchResult;
   if (competitorOutcome.status === "fulfilled") {
     result = competitorOutcome.value;
   } else if (market) {
-    agentErrors.competitor = toFailure("competitor", competitorOutcome.reason);
+    agentErrors.competitor = toFailure("competitor", competitorOutcome.reason, request);
     result = competitorFailedResult(provider, request, market);
   } else {
     // Nothing to show: keep the pre-market behavior (the route maps this error).

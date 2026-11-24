@@ -54,6 +54,11 @@ export interface GroundedResearchOptions {
   searchQueries?: string[];
   /** Country hint for the search, e.g. "turkey" or "united states". */
   country?: string;
+  /**
+   * Search results from an earlier attempt of the same research. When set, the
+   * web search is skipped (no search credits are used) and these are read instead.
+   */
+  presetSources?: GroundedSource[];
 }
 
 export interface AiResearchModel {

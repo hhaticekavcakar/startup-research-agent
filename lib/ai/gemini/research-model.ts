@@ -7,11 +7,11 @@ import {
   type Schema,
 } from "@google/genai";
 
-import { ResearchError } from "../../research/server/errors";
+import { ResearchError, withRetrySources } from "../../research/server/errors";
 import { formatSearchResultsBlock } from "../search/format";
 import type { WebSearchProvider, WebSearchResult } from "../search/types";
 import { buildSourceList } from "../sources";
-import type { AiResearchModel, TokenUsage } from "../types";
+import type { AiResearchModel, GroundedSource, TokenUsage } from "../types";
 import { getGeminiClient, getGeminiModel, thinkingConfigFor } from "./client";
 import { mapGeminiError } from "./errors";
 import { extractGroundedSources, extractSearchQueries } from "./grounding";
@@ -122,45 +122,62 @@ export function createGeminiResearchModel(
 
     async groundedResearch(prompt, researchOptions = {}) {
       if (search) {
-        // 1) Search the web (max 2 queries, 1 credit each on Tavily basic).
-        const queries = (researchOptions.searchQueries ?? [])
-          .map((q) => q.trim())
-          .filter(Boolean)
-          .slice(0, MAX_SEARCH_QUERIES);
-        const results: WebSearchResult[] = [];
-        for (const query of queries) {
-          results.push(...(await search.search(query, { country: researchOptions.country })));
-        }
-
-        // 2) Number the real results S1..Sn; only these URLs can reach the user.
-        const sources = buildSourceList(results);
+        let sources: GroundedSource[];
         const snippets = new Map<string, string>();
-        for (const r of results) {
-          try {
-            const url = new URL(r.url).toString();
-            if (!snippets.has(url)) snippets.set(url, r.content);
-          } catch {
-            // invalid URLs were already dropped by buildSourceList
+        let queries: string[] = [];
+
+        const preset = researchOptions.presetSources;
+        if (preset && preset.length > 0) {
+          // Retry: reuse the search results of the failed attempt (no search credits).
+          sources = preset;
+          for (const s of preset) if (s.snippet) snippets.set(s.url, s.snippet);
+        } else {
+          // 1) Search the web (max 2 queries, 1 credit each on Tavily basic).
+          queries = (researchOptions.searchQueries ?? [])
+            .map((q) => q.trim())
+            .filter(Boolean)
+            .slice(0, MAX_SEARCH_QUERIES);
+          const results: WebSearchResult[] = [];
+          for (const query of queries) {
+            results.push(...(await search.search(query, { country: researchOptions.country })));
           }
+
+          // 2) Number the real results S1..Sn; only these URLs can reach the user.
+          sources = buildSourceList(results).map((s) => ({ ...s }));
+          for (const r of results) {
+            try {
+              const url = new URL(r.url).toString();
+              if (!snippets.has(url)) snippets.set(url, r.content);
+            } catch {
+              // invalid URLs were already dropped by buildSourceList
+            }
+          }
+          // Same sources; the excerpt lets agents cross-check figures.
+          sources = sources.map((s) => ({ ...s, snippet: snippets.get(s.url) }));
         }
 
         // 3) Gemini reads the results (no search tool → free tier is enough).
-        const response = await generateWithRetry(
-          `${prompt}\n\n${formatSearchResultsBlock(sources, snippets)}`,
-          {
-            temperature: 0.2,
-            maxOutputTokens: MAX_OUTPUT_TOKENS,
-            thinkingConfig: thinkingConfigFor(model, "low"),
-          },
-          GROUNDED_TIMEOUT_MS,
-        );
-        return {
-          text: requireText(response, "search-augmented research"),
-          // Same sources; the excerpt lets agents cross-check figures.
-          sources: sources.map((s) => ({ ...s, snippet: snippets.get(s.url) })),
-          searchQueries: queries,
-          usage: toTokenUsage(response),
-        };
+        //    If it fails, the error carries the results so a retry can skip the search.
+        let response: GenerateContentResponse;
+        try {
+          response = await generateWithRetry(
+            `${prompt}\n\n${formatSearchResultsBlock(sources, snippets)}`,
+            {
+              temperature: 0.2,
+              maxOutputTokens: MAX_OUTPUT_TOKENS,
+              thinkingConfig: thinkingConfigFor(model, "low"),
+            },
+            GROUNDED_TIMEOUT_MS,
+          );
+          return {
+            text: requireText(response, "search-augmented research"),
+            sources,
+            searchQueries: queries,
+            usage: toTokenUsage(response),
+          };
+        } catch (err) {
+          throw withRetrySources(err, sources);
+        }
       }
 
       const response = await generateWithRetry(

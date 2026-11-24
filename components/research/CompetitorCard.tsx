@@ -1,43 +1,50 @@
+"use client";
+
+import { useLang } from "@/components/i18n/Language";
 import type { Competitor, PricingModel, VerificationStatus } from "@/lib/research/types";
 
-export const PRICING_MODEL_LABELS: Record<PricingModel, string> = {
-  free: "Ücretsiz",
-  freemium: "Freemium",
-  subscription: "Abonelik",
-  "one-time": "Tek seferlik",
-  enterprise: "Kurumsal",
-  unknown: "Bilinmiyor",
+export const PRICING_MODEL_LABELS: Record<PricingModel, { tr: string; en: string }> = {
+  free: { tr: "Ücretsiz", en: "Free" },
+  freemium: { tr: "Freemium", en: "Freemium" },
+  subscription: { tr: "Abonelik", en: "Subscription" },
+  "one-time": { tr: "Tek seferlik", en: "One-time" },
+  enterprise: { tr: "Kurumsal", en: "Enterprise" },
+  unknown: { tr: "Bilinmiyor", en: "Unknown" },
 };
 
 const VERIFICATION_STYLES: Record<
   VerificationStatus,
-  { label: string; className: string; dotClassName: string }
+  { label: string; labelEn: string; className: string; dotClassName: string }
 > = {
   verified: {
     label: "Doğrulandı",
+    labelEn: "Verified",
     className: "bg-chip text-chip-ink",
     dotClassName: "bg-chip-ink",
   },
   unverified: {
     label: "Doğrulanmadı",
+    labelEn: "Not verified",
     className: "border border-line text-ink-soft",
     dotClassName: "border border-ink-faint",
   },
   conflicting: {
     label: "Çelişkili kaynak",
+    labelEn: "Conflicting sources",
     className: "bg-tag text-tag-ink",
     dotClassName: "bg-warn",
   },
 };
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
+  const { t } = useLang();
   const style = VERIFICATION_STYLES[status];
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${style.className}`}
     >
       <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${style.dotClassName}`} />
-      {style.label}
+      {t(style.label, style.labelEn)}
     </span>
   );
 }
@@ -53,11 +60,12 @@ export function sourceHost(url: string): string {
 
 /** Reference marker such as [3], linking to the entry in the source list. */
 export function SourceRef({ number }: { number: number }) {
+  const { t } = useLang();
   return (
     <a
       href={`#kaynak-${number}`}
       className="rounded font-mono text-xs font-medium text-brand underline-offset-2 hover:underline"
-      aria-label={`Kaynak ${number}`}
+      aria-label={t(`Kaynak ${number}`, `Source ${number}`)}
     >
       [{number}]
     </a>
@@ -75,6 +83,7 @@ interface CompetitorCardProps {
 }
 
 export function CompetitorCard({ competitor, position, refNumbers }: CompetitorCardProps) {
+  const { t } = useLang();
   return (
     <article className="flex h-full flex-col rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm">
       <header className="flex items-start justify-between gap-3">
@@ -92,7 +101,7 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
       <p className="mt-3 text-sm leading-6 text-ink-soft">{competitor.description}</p>
 
       <section className="mt-5">
-        <h5 className={SECTION_LABEL}>Ana özellikler</h5>
+        <h5 className={SECTION_LABEL}>{t("Ana özellikler", "Main features")}</h5>
         {competitor.mainFeatures.length > 0 ? (
           <ul className="mt-2 space-y-1.5">
             {competitor.mainFeatures.map((feature) => (
@@ -103,30 +112,49 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm italic text-ink-faint">Özellik bilgisi bulunamadı</p>
+          <p className="mt-2 text-sm italic text-ink-faint">
+            {t("Özellik bilgisi bulunamadı", "No feature information found")}
+          </p>
         )}
       </section>
 
       <section className="mb-5 mt-5">
-        <h5 className={SECTION_LABEL}>Fiyatlandırma</h5>
+        <h5 className={SECTION_LABEL}>{t("Fiyatlandırma", "Pricing")}</h5>
         {competitor.pricing ? (
           <p className="mt-2 text-sm leading-6 text-ink-soft">
             <span className="mr-2 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
-              {PRICING_MODEL_LABELS[competitor.pricing.model]}
+              {t(
+                PRICING_MODEL_LABELS[competitor.pricing.model].tr,
+                PRICING_MODEL_LABELS[competitor.pricing.model].en,
+              )}
             </span>
-            {competitor.pricing.details}
+            {![
+              PRICING_MODEL_LABELS[competitor.pricing.model].tr,
+              PRICING_MODEL_LABELS[competitor.pricing.model].en,
+            ].some(
+              (label) =>
+                competitor.pricing?.details.trim().toLocaleLowerCase("tr-TR") ===
+                label.toLocaleLowerCase("tr-TR"),
+            ) && competitor.pricing.details}
           </p>
         ) : (
           <p className="mt-2">
             <span className="rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
-              Fiyat bilgisi bulunamadı
+              {t("Fiyat bilgisi bulunamadı", "Price not found")}
             </span>
           </p>
         )}
       </section>
 
       <section className="mt-auto border-t border-line pt-4">
-        <h5 className={SECTION_LABEL}>Kaynaklar</h5>
+        <h5 className={SECTION_LABEL}>{t("Kaynaklar", "Sources")}</h5>
+        {competitor.sourceMismatch && (
+          <p className="mt-2">
+            <span className="rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
+              {t("Kaynak ürünle eşleşmedi", "Source does not match the product")}
+            </span>
+          </p>
+        )}
         {competitor.sources.length > 0 ? (
           <ul className="mt-2 space-y-2">
             {competitor.sources.map((source) => {
@@ -152,7 +180,7 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
             })}
           </ul>
         ) : (
-          <p className="mt-2 text-sm italic text-ink-faint">Kaynak yok</p>
+          <p className="mt-2 text-sm italic text-ink-faint">{t("Kaynak yok", "No sources")}</p>
         )}
       </section>
     </article>
