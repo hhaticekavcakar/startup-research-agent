@@ -66,7 +66,16 @@ async function startServer(label, env) {
     cwd: ROOT,
     // Site password is off unless a scenario turns it on (empty values also
     // override any SITE_* lines in .env.local, because Next keeps existing env).
-    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", SITE_USERNAME: "", SITE_PASSWORD: "", ...env },
+    // Supabase accounts are off too unless a scenario turns them on.
+    env: {
+      ...process.env,
+      NEXT_TELEMETRY_DISABLED: "1",
+      SITE_USERNAME: "",
+      SITE_PASSWORD: "",
+      NEXT_PUBLIC_SUPABASE_URL: "",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
+      ...env,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let logs = "";
@@ -230,6 +239,61 @@ async function offlineGeminiErrors() {
   });
 }
 
+async function accountGate() {
+  // Accounts on, but pointed at an address where nothing listens: every check
+  // below must be decided without reaching Supabase (no network, no quota).
+  await withServer("hesaplar acik (sahte Supabase adresi)", {
+    RESEARCH_PROVIDER: "gemini",
+    GEMINI_API_KEY: "not-used",
+    TAVILY_API_KEY: "not-used",
+    NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:9",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
+  }, async () => {
+    const get = async (p) => {
+      const res = await fetch(`${BASE}${p}`, { signal: AbortSignal.timeout(60_000) });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+
+    let r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" }, { query: "?mode=live" });
+    report("T28", "Girişsiz gerçek araştırma → 401 AUTH_REQUIRED (kota harcanmaz)",
+      r.status === 401 && r.json?.code === "AUTH_REQUIRED", `status=${r.status} code=${r.json?.code}`);
+
+    r = await post({ idea: IDEA, targetMarket: "turkiye", analysisType: "quick" }, { query: "?mode=demo" });
+    report("T29", "Girişsiz demo → 200 (mock, giriş gerekmez)",
+      r.status === 200 && r.json?.dataOrigin === "mock", `status=${r.status}`);
+
+    r = await post({ retryToken: "x.y" }, { query: "?retry=competitor&mode=live" });
+    report("T30", "Girişsiz tekrar deneme → 401 AUTH_REQUIRED",
+      r.status === 401 && r.json?.code === "AUTH_REQUIRED", `status=${r.status} code=${r.json?.code}`);
+
+    let g = await get("/api/auth/me");
+    report("T31", "/api/auth/me girişsiz → { user: null, authEnabled: true }",
+      g.status === 200 && g.json?.user === null && g.json?.authEnabled === true, `status=${g.status} body=${JSON.stringify(g.json)}`);
+
+    g = await get("/api/history");
+    const g2 = await get("/api/history/00000000-0000-0000-0000-000000000000");
+    report("T32", "Girişsiz geçmiş listesi ve detay → 401 AUTH_REQUIRED",
+      g.status === 401 && g.json?.code === "AUTH_REQUIRED" && g2.status === 401, `list=${g.status} detail=${g2.status}`);
+
+    const login = async (body) => {
+      const res = await fetch(`${BASE}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60_000),
+      });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    r = await login({ email: "gecersiz", password: "x" });
+    report("T33", "Hatalı biçimli giriş → 401 INVALID_CREDENTIALS (ağa çıkmadan)",
+      r.status === 401 && r.json?.code === "INVALID_CREDENTIALS", `status=${r.status} code=${r.json?.code}`);
+
+    r = await login({ email: "test@example.com", password: "uzun-bir-sifre" });
+    report("T34", "Supabase'e ulaşılamıyor → 503 AUTH_UNAVAILABLE (şifre hatalı demez)",
+      r.status === 503 && r.json?.code === "AUTH_UNAVAILABLE", `status=${r.status} code=${r.json?.code}`);
+  });
+}
+
 async function sitePassword() {
   const auth = (s) => ({ Authorization: `Basic ${Buffer.from(s, "utf8").toString("base64")}` });
   await withServer("site şifresi açık (SITE_USERNAME/SITE_PASSWORD)", {
@@ -356,6 +420,7 @@ try {
   await offlineMock();
   await offlineGeminiErrors();
   await sitePassword();
+  await accountGate();
   if (LIVE) await live();
   else console.log("\n(Canlı Gemini testleri atlandı. Çalıştırmak için: node scripts/test-research.mjs --live)");
 } catch (err) {

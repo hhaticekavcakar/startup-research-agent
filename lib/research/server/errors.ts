@@ -16,6 +16,10 @@ export const ERROR_HTTP_STATUS: Record<ResearchErrorCode, number> = {
   INVALID_AI_RESPONSE: 502,
   LIVE_RESEARCH_DISABLED: 503,
   RETRY_EXPIRED: 410,
+  AUTH_REQUIRED: 401,
+  INVALID_CREDENTIALS: 401,
+  AUTH_UNAVAILABLE: 503,
+  NOT_FOUND: 404,
   INTERNAL_ERROR: 500,
 };
 
@@ -35,6 +39,10 @@ export const ERROR_MESSAGES_TR: Record<ResearchErrorCode, string> = {
   LIVE_RESEARCH_DISABLED:
     "Gerçek araştırma bu sunucuda etkin değil. Demo verisini kullanabilir veya yöneticiye bildirebilirsiniz.",
   RETRY_EXPIRED: "Tekrar deneme süresi doldu. Lütfen araştırmayı yeniden başlat.",
+  AUTH_REQUIRED: "Gerçek araştırma için giriş yapmalısın. Giriş yapmadan Demo modunu kullanabilirsin.",
+  INVALID_CREDENTIALS: "E-posta veya şifre hatalı.",
+  AUTH_UNAVAILABLE: "Hesap sistemi şu anda kullanılamıyor. Lütfen yöneticiye bildir.",
+  NOT_FOUND: "Kayıt bulunamadı.",
   INTERNAL_ERROR: "Araştırma sırasında beklenmeyen bir hata oluştu.",
 };
 
@@ -51,6 +59,10 @@ export const ERROR_MESSAGES_EN: Record<ResearchErrorCode, string> = {
   LIVE_RESEARCH_DISABLED:
     "Real research is not enabled on this server. You can use the demo data or tell the administrator.",
   RETRY_EXPIRED: "The retry window has expired. Please start the research again.",
+  AUTH_REQUIRED: "Please sign in to run real research. You can use Demo mode without signing in.",
+  INVALID_CREDENTIALS: "Wrong email or password.",
+  AUTH_UNAVAILABLE: "The account system is not available right now. Please tell the administrator.",
+  NOT_FOUND: "Not found.",
   INTERNAL_ERROR: "An unexpected error occurred during the research.",
 };
 

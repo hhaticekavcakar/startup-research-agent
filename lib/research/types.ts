@@ -98,6 +98,11 @@ export interface CompetitorResearchResult {
    * `competitors` is empty.
    */
   agentErrors?: AgentErrors;
+  /**
+   * Id of the saved history entry (`GET /api/history/:id`). Set when the user
+   * is signed in and the result was saved; absent otherwise.
+   */
+  historyId?: string;
 }
 
 /** A claim from the market research with the sources it rests on. */
@@ -196,7 +201,38 @@ export type ResearchErrorCode =
   | "INVALID_AI_RESPONSE"
   | "LIVE_RESEARCH_DISABLED"
   | "RETRY_EXPIRED"
+  | "AUTH_REQUIRED"
+  | "INVALID_CREDENTIALS"
+  | "AUTH_UNAVAILABLE"
+  | "NOT_FOUND"
   | "INTERNAL_ERROR";
+
+// --- Accounts and research history (Week 3) --------------------------------
+
+/** The signed-in user as the API exposes it. */
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+/** `GET /api/auth/me` */
+export interface AuthMeResponse {
+  user: AuthUser | null;
+  /** False when the server has no Supabase configuration (accounts are off). */
+  authEnabled: boolean;
+}
+
+/** One row of `GET /api/history` (newest first). */
+export interface HistoryListItem {
+  id: string;
+  idea: string;
+  targetMarket: TargetMarket;
+  language: "tr" | "en";
+  status: ResearchStatus;
+  competitorCount: number;
+  /** ISO 8601 timestamp. */
+  createdAt: string;
+}
 
 /**
  * Research mode chosen in the UI and sent as `?mode=` to POST /api/research.

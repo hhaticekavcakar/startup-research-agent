@@ -15,6 +15,47 @@ import type {
   SimulatedAgentError,
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
+import { saveResearch } from "@/lib/history/store";
+import type { AuthUser } from "@/lib/research/types";
+import { isAuthEnabled } from "@/lib/supabase/config";
+import { createSupabaseServerClient, getSessionUser } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Real research (AI + search quota) needs a signed-in user when accounts are
+ * on (Supabase configured). Demo data never does. Returns the user and their
+ * Supabase client, or a 401 AUTH_REQUIRED response.
+ */
+async function requireUserForRealResearch(
+  mode: ResearchMode | undefined,
+  language: Language,
+): Promise<
+  | { ok: true; user: AuthUser | null; supabase: SupabaseClient | null }
+  | { ok: false; response: Response }
+> {
+  const real = mode === "live" || (mode === undefined && (process.env.RESEARCH_PROVIDER ?? "mock") !== "mock");
+  if (!real || !isAuthEnabled()) return { ok: true, user: null, supabase: null };
+
+  const supabase = await createSupabaseServerClient();
+  const user = await getSessionUser(supabase);
+  if (!user) {
+    logRequest({ httpStatus: 401, code: "AUTH_REQUIRED" });
+    return { ok: false, response: errorResponse("AUTH_REQUIRED", { language }) };
+  }
+  return { ok: true, user, supabase };
+}
+
+/** Saves a complete real result to the user's history and adds `historyId` (best effort). */
+async function withHistory(
+  result: CompetitorResearchResult,
+  user: AuthUser | null,
+  supabase: SupabaseClient | null,
+): Promise<CompetitorResearchResult> {
+  // Results with a failed agent are not saved (the client merges a later retry).
+  if (!user || !supabase || result.dataOrigin === "mock" || result.agentErrors) return result;
+  const historyId = await saveResearch(supabase, user, result);
+  return historyId ? { ...result, historyId } : result;
+}
 
 /** Language for messages: the body's `language`, else the `lang` query parameter, else Turkish. */
 function requestLanguage(request: Request, body: unknown): Language {
@@ -109,6 +150,9 @@ async function handleRetry(
   mode: ResearchMode | undefined,
   startedAt: number,
 ): Promise<Response> {
+  const auth = await requireUserForRealResearch(mode, requestLanguage(request, body));
+  if (!auth.ok) return auth.response;
+
   if (mode !== "demo") {
     const limit = checkRateLimit(clientKey(request.headers));
     if (!limit.allowed) {
@@ -213,6 +257,10 @@ export async function POST(request: Request) {
   const mode: ResearchMode | undefined =
     modeParam === "live" || modeParam === "demo" ? modeParam : undefined;
 
+  // Sign-in check before the rate limit, so signed-out visitors use no quota.
+  const auth = await requireUserForRealResearch(mode, data.language ?? "tr");
+  if (!auth.ok) return auth.response;
+
   // 4. Per-IP rate limit (protects the AI quota; demo data uses no quota).
   if (mode !== "demo") {
     const limit = checkRateLimit(clientKey(request.headers));
@@ -235,10 +283,11 @@ export async function POST(request: Request) {
     const cacheKey = buildCacheKey(provider.name, data);
     const cached = simulatedAgent ? null : getCachedResult(cacheKey);
     if (cached) {
-      const result: CompetitorResearchResult = {
-        ...cached,
-        meta: { ...(cached.meta ?? { provider: provider.name }), cached: true },
-      };
+      const result: CompetitorResearchResult = await withHistory(
+        { ...cached, meta: { ...(cached.meta ?? { provider: provider.name }), cached: true } },
+        auth.user,
+        auth.supabase,
+      );
       logRequest({
         provider: provider.name,
         httpStatus: 200,
@@ -260,14 +309,18 @@ export async function POST(request: Request) {
     // 7. Cache real, complete results only: a result with a failed agent must
     //    not be served again for the TTL, or a retry could not fix it.
     if (result.dataOrigin !== "mock" && !result.agentErrors) setCachedResult(cacheKey, result);
+
+    // 8. Signed-in users: save to their history (adds `historyId`).
+    const saved = await withHistory(result, auth.user, auth.supabase);
     logRequest({
       provider: provider.name,
       httpStatus: 200,
       cache: "miss",
       durationMs: Date.now() - startedAt,
+      saved: saved.historyId ? "yes" : undefined,
       ...resultLogFields(result),
     });
-    return Response.json(result);
+    return Response.json(saved);
   } catch (err) {
     // 8. Known errors keep their code; everything else is INTERNAL_ERROR.
     const known = isResearchError(err) ? err : null;
