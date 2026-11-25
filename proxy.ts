@@ -10,7 +10,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorized, readSiteCredentials } from "./lib/server/basic-auth";
-import { getSupabaseConfig, hasSupabaseAuthCookie } from "./lib/supabase/config";
+import { getSupabaseConfig, hardenCookieOptions, hasSupabaseAuthCookie } from "./lib/supabase/config";
 
 let warnedOpen = false;
 
@@ -29,7 +29,9 @@ async function refreshSupabaseSession(request: NextRequest): Promise<NextRespons
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, hardenCookieOptions(options));
+        }
       },
     },
   });
