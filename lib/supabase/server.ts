@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 import type { AuthUser } from "../research/types";
-import { getSupabaseConfig } from "./config";
+import { getSupabaseConfig, hardenCookieOptions } from "./config";
 
 /**
  * Supabase client bound to the visitor's session cookies (Route Handlers).
@@ -24,7 +24,9 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient | nul
       },
       setAll(cookiesToSet) {
         try {
-          for (const { name, value, options } of cookiesToSet) cookieStore.set(name, value, options);
+          for (const { name, value, options } of cookiesToSet) {
+            cookieStore.set(name, value, hardenCookieOptions(options));
+          }
         } catch {
           // Read-only contexts cannot set cookies; proxy.ts refreshes the session.
         }

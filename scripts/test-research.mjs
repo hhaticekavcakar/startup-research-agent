@@ -239,6 +239,26 @@ async function offlineGeminiErrors() {
   });
 }
 
+async function retryRateLimit() {
+  // Limit 1: the first request (with a simulated market failure) uses it up,
+  // so the retry is rate limited and must hand the same token back.
+  await withServer("tekrar deneme + hiz siniri (limit 1)", {
+    RESEARCH_PROVIDER: "mock",
+    RESEARCH_RATE_LIMIT_PER_MINUTE: "1",
+  }, async () => {
+    const first = await post(
+      { idea: IDEA, targetMarket: "turkiye", analysisType: "quick" },
+      { query: "?simulateAgentError=market" },
+    );
+    const token = first.json?.agentErrors?.market?.retryToken;
+    const r = await post({ retryToken: token }, { query: "?retry=market" });
+    report("T35", "Tekrar deneme 429 → retryToken geri gelir (buton kaybolmaz)",
+      Boolean(token) && r.status === 429 && r.json?.code === "RATE_LIMITED" && r.json?.retryToken === token
+        && !!r.headers.get("retry-after"),
+      `first=${first.status} token=${Boolean(token)} retry=${r.status} code=${r.json?.code} sameToken=${r.json?.retryToken === token}`);
+  });
+}
+
 async function accountGate() {
   // Accounts on, but pointed at an address where nothing listens: every check
   // below must be decided without reaching Supabase (no network, no quota).
@@ -421,6 +441,7 @@ try {
   await offlineGeminiErrors();
   await sitePassword();
   await accountGate();
+  await retryRateLimit();
   if (LIVE) await live();
   else console.log("\n(Canlı Gemini testleri atlandı. Çalıştırmak için: node scripts/test-research.mjs --live)");
 } catch (err) {

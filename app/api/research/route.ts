@@ -153,22 +153,24 @@ async function handleRetry(
   const auth = await requireUserForRealResearch(mode, requestLanguage(request, body));
   if (!auth.ok) return auth.response;
 
-  if (mode !== "demo") {
-    const limit = checkRateLimit(clientKey(request.headers));
-    if (!limit.allowed) {
-      logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: agent });
-      return errorResponse("RATE_LIMITED", {
-        retryAfterSeconds: limit.retryAfterSeconds,
-        language: requestLanguage(request, body),
-      });
-    }
-  }
-
+  // Verify first: a valid token can then be handed back on 429, so the
+  // client keeps its "Tekrar dene" button and can retry after the wait.
   const token = (body as { retryToken?: unknown } | null)?.retryToken;
   const verified = verifyRetryToken(token, agent);
   if (!verified) {
     logRequest({ httpStatus: 410, code: "RETRY_EXPIRED", retry: agent });
     return errorResponse("RETRY_EXPIRED", { language: requestLanguage(request, body) });
+  }
+
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: agent });
+      return Response.json(
+        errorBody("RATE_LIMITED", { retryToken: token as string }, verified.request.language),
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
+    }
   }
 
   try {

@@ -28,3 +28,24 @@ export function hasSupabaseAuthCookie(cookieNames: Iterable<string>): boolean {
   for (const name of cookieNames) if (name.startsWith("sb-") && name.includes("-auth-token")) return true;
   return false;
 }
+
+/**
+ * Hardens the session cookie options. The browser never talks to Supabase
+ * directly (all auth goes through our Route Handlers), so JavaScript does not
+ * need to read the session: `httpOnly` keeps it out of reach of injected
+ * scripts, and `secure` keeps it on HTTPS in production.
+ */
+export function hardenCookieOptions<T extends object>(options: T | undefined): T & {
+  httpOnly: true;
+  secure: boolean;
+  sameSite: "lax";
+  path: string;
+} {
+  return {
+    ...(options ?? ({} as T)),
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  };
+}
