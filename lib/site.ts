@@ -4,11 +4,7 @@ export const SITE_NAME = "Rivalfolio";
 export const SITE_DESCRIPTION =
   "Girişim fikrini anlat; web'de bulunan rakipleri özellikleri, fiyatları ve kaynak bağlantılarıyla birlikte incele.";
 
-/**
- * Page routes. `login` is a placeholder page: there is no authentication yet.
- * When real auth is added, guard `workspace` and send signed-out users to
- * `login` from this one place.
- */
+/** Page routes. `workspace` is open to guests too (demo mode works without signing in). */
 export const ROUTES = {
   home: "/",
   workspace: "/calisma-alani",

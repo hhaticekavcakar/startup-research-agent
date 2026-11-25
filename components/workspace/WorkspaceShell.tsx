@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AccountBox } from "@/components/auth/AccountBox";
+import { AuthNav } from "@/components/auth/AuthNav";
 import { L, LanguageToggle } from "@/components/i18n/Language";
 import { Logo } from "@/components/site/Logo";
 import { ThemeToggle } from "@/components/site/ThemeToggle";
@@ -20,10 +22,7 @@ function SoonItem({ label }: { label: ReactNode }) {
   );
 }
 
-/**
- * Sidebar + content frame for the signed-in workspace.
- * There are no accounts yet, so the sidebar says so instead of faking a user.
- */
+/** Sidebar + content frame for the workspace (open to guests too). */
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   return (
     <div className="calm flex flex-1 flex-col lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
@@ -34,9 +33,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-3 lg:hidden">
           <LanguageToggle />
           <ThemeToggle />
-          <Link href={ROUTES.login} className="text-sm font-semibold text-ink hover:text-brand">
-            <L tr="Giriş yap" en="Sign in" />
-          </Link>
+          <AuthNav emailClassName="sm:inline" />
         </div>
 
         <div className="hidden lg:flex lg:flex-1 lg:flex-col lg:gap-6">
@@ -54,7 +51,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             >
               <L tr="Çalışma alanı" en="Workspace" />
             </span>
-            <SoonItem label={<L tr="Araştırmalar" en="Researches" />} />
+            <a
+              href="#gecmis"
+              className="rounded-ctl px-3 py-2 text-sm text-ink-soft transition-colors hover:text-brand"
+            >
+              <L tr="Araştırma geçmişi" en="Research history" />
+            </a>
             <SoonItem label={<L tr="Kaydedilenler" en="Saved" />} />
             <Link
               href={ROUTES.home}
@@ -69,23 +71,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <LanguageToggle />
               <ThemeToggle />
             </div>
-            <div className="rounded-card border border-line bg-surface p-3.5">
-              <p className="text-sm font-semibold text-ink">
-                <L tr="Misafir kullanım" en="Guest use" />
-              </p>
-              <p className="mt-1 text-xs leading-5 text-ink-faint">
-                <L
-                  tr="Giriş yapılmadı. Hesap sistemi henüz geliştirilmedi."
-                  en="Not signed in. Accounts have not been built yet."
-                />
-              </p>
-              <Link
-                href={ROUTES.login}
-                className="mt-2 inline-block text-xs font-semibold text-brand hover:underline"
-              >
-                <L tr="Giriş yap" en="Sign in" />
-              </Link>
-            </div>
+            <AccountBox />
           </div>
         </div>
       </aside>

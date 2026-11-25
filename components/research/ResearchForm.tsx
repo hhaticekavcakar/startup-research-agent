@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
 
+import { useAuth } from "@/components/auth/useAuth";
 import { useLang } from "@/components/i18n/Language";
+import { getPendingRequest } from "@/lib/auth/pending-request";
 import { ANALYSIS_TYPES, RESEARCH_MODES, TARGET_MARKETS } from "@/lib/research/options";
 import type {
   AnalysisType,
@@ -17,6 +20,8 @@ import {
   validateResearchRequest,
   type FieldErrors,
 } from "@/lib/research/validation";
+import { ROUTES } from "@/lib/site";
+import { useHydrated } from "@/lib/use-hydrated";
 
 const IDEA_PLACEHOLDER = {
   tr: "Örn: Yapay zekâ kullanarak bitki hastalıklarını tespit eden bir mobil uygulama geliştirmek istiyorum.",
@@ -142,17 +147,6 @@ function Segmented<T extends string>({
   );
 }
 
-const noopSubscribe = () => () => {};
-
-/** False in server HTML and until React has attached the form handlers. */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false,
-  );
-}
-
 interface ResearchFormProps {
   isSubmitting: boolean;
   /** Validation errors returned by the server, if any. */
@@ -170,8 +164,12 @@ interface ResearchFormProps {
 export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
   const { lang, t } = useLang();
   const text: SegmentedText = { soon: t("Yakında", "Soon") };
-  const [idea, setIdea] = useState("");
-  const [targetMarket, setTargetMarket] = useState<TargetMarket>("turkiye");
+  const auth = useAuth();
+  // After signing in: the idea typed before (see lib/auth/pending-request.ts).
+  const [idea, setIdea] = useState(() => getPendingRequest()?.idea ?? "");
+  const [targetMarket, setTargetMarket] = useState<TargetMarket>(
+    () => getPendingRequest()?.targetMarket ?? "turkiye",
+  );
   const [analysisType, setAnalysisType] = useState<AnalysisType>("quick");
   const [mode, setMode] = useState<ResearchMode>("live");
   const [simulateError, setSimulateError] = useState(false);
@@ -321,6 +319,16 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           }))}
         />
       </div>
+
+      {/* Real research needs an account; the demo does not. */}
+      {mode === "live" && auth.status === "signed-out" && (
+        <p className="border-t border-line bg-warn-soft px-5 py-3 text-sm text-ink sm:px-6">
+          {t("Gerçek araştırma için giriş yapmalısın. ", "You need to sign in for real research. ")}
+          <Link href={ROUTES.login} className="font-semibold text-brand underline">
+            {t("Giriş yap", "Sign in")}
+          </Link>
+        </p>
+      )}
 
       {/* Submit */}
       <div className="flex flex-col gap-3 border-t border-line bg-surface-2 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">

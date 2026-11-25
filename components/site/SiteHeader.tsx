@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AuthNav } from "@/components/auth/AuthNav";
 import { L, LanguageToggle } from "@/components/i18n/Language";
 import { ROUTES } from "@/lib/site";
 
@@ -26,10 +27,7 @@ export function SiteHeader() {
           </Link>
           <LanguageToggle />
           <ThemeToggle />
-          {/* Placeholder route: real authentication is not built yet. */}
-          <Link href={ROUTES.login} className="font-semibold text-ink transition-colors hover:text-brand">
-            <L tr="Giriş yap" en="Sign in" />
-          </Link>
+          <AuthNav emailClassName="lg:inline" />
           <Link
             href="/#arastir"
             className="hidden rounded-ctl border border-line-strong bg-chip px-4 py-2 font-semibold text-chip-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 sm:inline-block"

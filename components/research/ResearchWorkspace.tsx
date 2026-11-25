@@ -1,8 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { markSignedOut, useAuth } from "@/components/auth/useAuth";
 import { useLang } from "@/components/i18n/Language";
+import { setPendingRequest } from "@/lib/auth/pending-request";
+import { localeFor } from "@/lib/i18n";
 import {
   ResearchRequestError,
   retryAgent,
@@ -19,15 +23,23 @@ import type {
   SimulatedAgentError,
 } from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
+import { ROUTES } from "@/lib/site";
 
 import { ResearchForm } from "./ResearchForm";
+import { ResearchHistory } from "./ResearchHistory";
 import { ResearchResults } from "./ResearchResults";
 import { ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
 
 type ViewState =
   | { kind: "idle" }
   | { kind: "loading"; mode: ResearchMode; startedAt: number }
-  | { kind: "success"; result: CompetitorResearchResult; mode: ResearchMode }
+  | {
+      kind: "success";
+      result: CompetitorResearchResult;
+      mode: ResearchMode;
+      /** Reopened from the saved history. */
+      fromHistory?: boolean;
+    }
   | {
       kind: "error";
       message: string;
@@ -45,6 +57,7 @@ interface ResearchErrorViewProps {
   retryAfterSeconds?: number;
   onRetry: () => void;
   onUseDemo: () => void;
+  onSignIn: () => void;
 }
 
 /** Picks title, guidance and actions for an error code. */
@@ -54,9 +67,27 @@ function ResearchErrorView({
   retryAfterSeconds,
   onRetry,
   onUseDemo,
+  onSignIn,
 }: ResearchErrorViewProps) {
   const { t } = useLang();
   const retry: ErrorAction = { label: t("Tekrar dene", "Try again"), onClick: onRetry };
+
+  if (code === "AUTH_REQUIRED") {
+    return (
+      <ErrorState
+        title={t("Giriş yapman gerekiyor", "You need to sign in")}
+        message={message}
+        actions={[
+          { label: t("Giriş yap", "Sign in"), onClick: onSignIn },
+          {
+            label: t("Demo verisiyle göster", "Show with demo data"),
+            variant: "secondary",
+            onClick: onUseDemo,
+          },
+        ]}
+      />
+    );
+  }
 
   if (code && SETUP_CODES.has(code)) {
     return (
@@ -109,6 +140,40 @@ function ResearchErrorView({
   return <ErrorState message={message} hint={hint} actions={[retry]} />;
 }
 
+/** Says whether the shown real result is in the user's history. */
+function SaveNote({ result, fromHistory }: { result: CompetitorResearchResult; fromHistory?: boolean }) {
+  const { lang, t } = useLang();
+  const auth = useAuth();
+  if (auth.status !== "signed-in" || result.dataOrigin === "mock") return null;
+
+  let text: string;
+  if (fromHistory) {
+    const date = new Date(result.generatedAt).toLocaleDateString(localeFor(lang));
+    text = t(
+      `Geçmişten açıldı. Bu araştırma ${date} tarihinde yapıldı; kaynaklar o günden sonra değişmiş olabilir.`,
+      `Opened from your history. This research was done on ${date}; the sources may have changed since.`,
+    );
+  } else if (result.historyId) {
+    text = t("Geçmişine kaydedildi.", "Saved to your history.");
+  } else {
+    text = t(
+      "Bu sonuç geçmişine kaydedilmedi; sayfayı kapatınca kaybolur. Bir bölümü başarısız olan araştırmalar şimdilik kaydedilmiyor.",
+      "This result was not saved to your history; it is lost when you close the page. Research with a failed part is not saved for now.",
+    );
+  }
+  const saved = fromHistory || Boolean(result.historyId);
+  return (
+    <p
+      role="status"
+      className={`mb-6 rounded-card border-[1.5px] px-4 py-3 text-sm ${
+        saved ? "border-line bg-surface text-ink-soft" : "border-dashed border-warn bg-warn-soft text-ink"
+      }`}
+    >
+      {text}
+    </p>
+  );
+}
+
 /** Real elapsed seconds while `startedAt` is set. */
 function useElapsedSeconds(startedAt: number | null): number {
   const [now, setNow] = useState(() => startedAt ?? 0);
@@ -131,10 +196,16 @@ interface ResearchWorkspaceProps {
   intro?: ReactNode;
   /** Shown beside the form on wide screens (e.g. the example report). */
   aside?: ReactNode;
+  /** Shows the signed-in user's saved research below the results. */
+  showHistory?: boolean;
 }
 
-export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {}) {
+export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspaceProps = {}) {
   const { lang, t } = useLang();
+  const router = useRouter();
+  const auth = useAuth();
+  /** Number of results saved to the history since the page was opened. */
+  const [saveCount, setSaveCount] = useState(0);
   const [view, setView] = useState<ViewState>({ kind: "idle" });
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrors>();
   const abortRef = useRef<AbortController | null>(null);
@@ -142,10 +213,21 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
   const resultsRef = useRef<HTMLElement>(null);
   const elapsedSeconds = useElapsedSeconds(view.kind === "loading" ? view.startedAt : null);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // Leaving the page stops the run. Next.js keeps the page in memory, so it must
+  // not still show "in progress" when the user comes back.
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      setView((current) => (current.kind === "loading" ? { kind: "idle" } : current));
+    },
+    [],
+  );
 
   // The results area sits below the form; bring it into view when a run starts.
-  const isIdle = view.kind === "idle";
+  // A "sign in first" error is settled once the user has signed in.
+  const authErrorSettled =
+    view.kind === "error" && view.code === "AUTH_REQUIRED" && auth.status === "signed-in";
+  const isIdle = view.kind === "idle" || authErrorSettled;
   const runStartedAt = view.kind === "loading" ? view.startedAt : null;
   useEffect(() => {
     if (runStartedAt !== null) {
@@ -163,6 +245,7 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
     const controller = new AbortController();
     abortRef.current = controller;
 
+    setPendingRequest(null);
     setServerFieldErrors(undefined);
     setView({ kind: "loading", mode, startedAt: Date.now() });
 
@@ -174,11 +257,13 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
         signal: controller.signal,
       });
       setView({ kind: "success", result, mode });
+      if (result.historyId) setSaveCount((n) => n + 1);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (err instanceof ResearchRequestError && err.fieldErrors) {
         setServerFieldErrors(err.fieldErrors);
       }
+      if (err instanceof ResearchRequestError && err.code === "AUTH_REQUIRED") markSignedOut();
       setView({
         kind: "error",
         message:
@@ -222,6 +307,7 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
         known?.code && known.code !== "CLIENT_TIMEOUT" && known.code !== "NETWORK_ERROR"
           ? known.code
           : "UPSTREAM_ERROR";
+      if (code === "AUTH_REQUIRED") markSignedOut();
       setView((current) =>
         isCurrent(current)
           ? {
@@ -235,7 +321,8 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
                     message:
                       known?.message ?? (lang === "en" ? "The retry failed." : "Tekrar deneme başarısız oldu."),
                     retryAfterSeconds: known?.retryAfterSeconds,
-                    retryToken: known?.retryToken,
+                    // Not used up: it still works after signing in again (until it expires).
+                    retryToken: code === "AUTH_REQUIRED" ? token : known?.retryToken,
                   },
                 },
               },
@@ -248,6 +335,23 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
   function cancelResearch() {
     abortRef.current?.abort();
     setView({ kind: "idle" });
+  }
+
+  function openFromHistory(result: CompetitorResearchResult) {
+    // A run that started meanwhile keeps the results area.
+    setView((current) =>
+      current.kind === "loading"
+        ? current
+        : { kind: "success", result, mode: "live", fromHistory: true },
+    );
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** A deleted entry must not stay open. */
+  function closeDeleted(id: string) {
+    setView((current) =>
+      current.kind === "success" && current.result.historyId === id ? { kind: "idle" } : current,
+    );
   }
 
   /** Back to the idea field; the current result stays until a new run starts. */
@@ -300,23 +404,40 @@ export function ResearchWorkspace({ intro, aside }: ResearchWorkspaceProps = {})
             onCancel={cancelResearch}
           />
         )}
-        {view.kind === "error" && (
+        {view.kind === "error" && !authErrorSettled && (
           <ResearchErrorView
             message={view.message}
             code={view.code}
             retryAfterSeconds={view.retryAfterSeconds}
             onRetry={() => runResearch(view.request, view.mode)}
             onUseDemo={() => runResearch(view.request, "demo")}
+            onSignIn={() => {
+              setPendingRequest(view.request);
+              router.push(ROUTES.login);
+            }}
           />
         )}
         {view.kind === "success" && (
-          <ResearchResults
-            result={view.result}
-            onNewResearch={focusIdeaField}
-            onRetryAgent={retryFailedAgent}
-          />
+          <>
+            <SaveNote result={view.result} fromHistory={view.fromHistory} />
+            <ResearchResults
+              result={view.result}
+              onNewResearch={focusIdeaField}
+              onRetryAgent={retryFailedAgent}
+            />
+          </>
         )}
       </section>
+
+      {showHistory && (
+        <ResearchHistory
+          openId={view.kind === "success" ? view.result.historyId : undefined}
+          saveCount={saveCount}
+          busy={view.kind === "loading"}
+          onOpen={openFromHistory}
+          onDeleted={closeDeleted}
+        />
+      )}
     </div>
   );
 }
