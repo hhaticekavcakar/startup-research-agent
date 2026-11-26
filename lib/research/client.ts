@@ -125,6 +125,55 @@ export async function startResearch(
   return (await response.json()) as CompetitorResearchResult;
 }
 
+/** Translation of a finished result is one or a few model calls; well below this. */
+export const TRANSLATE_CLIENT_TIMEOUT_MS = 60_000;
+
+/**
+ * Returns `result` in `language` (written text translated by the server with
+ * Gemini; no new web search, no search credits; sources unchanged).
+ */
+export async function translateResearch(
+  result: CompetitorResearchResult,
+  language: Language,
+  options: { signal?: AbortSignal } = {},
+): Promise<CompetitorResearchResult> {
+  const timeoutSignal = AbortSignal.timeout(TRANSLATE_CLIENT_TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+
+  let response: Response;
+  try {
+    response = await fetch(`/api/research/translate?lang=${language}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ result, language }),
+      signal,
+    });
+  } catch (err) {
+    if (options.signal?.aborted) throw err;
+    throw new ResearchRequestError(
+      timeoutSignal.aborted
+        ? pick(language, "Çeviri zaman aşımına uğradı.", "The translation timed out.")
+        : pick(language, "Sunucuya bağlanılamadı.", "Could not reach the server."),
+      { code: timeoutSignal.aborted ? "CLIENT_TIMEOUT" : "NETWORK_ERROR" },
+    );
+  }
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as ResearchApiError | null;
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    throw new ResearchRequestError(
+      body?.error ?? pick(language, `Çeviri başarısız oldu (HTTP ${response.status}).`, `The translation failed (HTTP ${response.status}).`),
+      {
+        code: body?.code,
+        status: response.status,
+        retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+      },
+    );
+  }
+
+  return (await response.json()) as CompetitorResearchResult;
+}
+
 /**
  * Re-runs ONE failed agent with the search results of its failed attempt, using
  * the signed `retryToken` from `agentErrors`. No new web search happens, so no

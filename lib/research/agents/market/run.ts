@@ -26,6 +26,8 @@ export async function runMarketResearch(
   model: AiResearchModel,
   /** Search results of a failed attempt: skips the web search (used by "retry"). */
   presetSources?: GroundedSource[],
+  /** English search phrase for a Turkish idea; null/undefined → the idea text. */
+  englishTerms?: string | null,
 ): Promise<MarketResearchResult> {
   const startedAt = Date.now();
   const lang = langOf(request);
@@ -33,7 +35,7 @@ export async function runMarketResearch(
   const research = await model.groundedResearch(
     buildMarketResearchPrompt(request.idea, getMarketLabel(request.targetMarket, lang), lang),
     {
-      searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket, lang),
+      searchQueries: buildMarketSearchQueries(request.idea, request.targetMarket, lang, englishTerms),
       country: SEARCH_COUNTRY[request.targetMarket],
       presetSources,
     },

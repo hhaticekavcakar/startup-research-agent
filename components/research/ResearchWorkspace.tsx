@@ -6,11 +6,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { markSignedOut, useAuth } from "@/components/auth/useAuth";
 import { useLang } from "@/components/i18n/Language";
 import { setPendingRequest } from "@/lib/auth/pending-request";
-import { localeFor } from "@/lib/i18n";
+import { localeFor, type Language } from "@/lib/i18n";
 import {
   ResearchRequestError,
   retryAgent,
   startResearch,
+  translateResearch,
   type ClientErrorCode,
 } from "@/lib/research/client";
 import { mergeRetryResult } from "@/lib/research/merge-retry";
@@ -174,6 +175,61 @@ function SaveNote({ result, fromHistory }: { result: CompetitorResearchResult; f
   );
 }
 
+/** Says that the shown result is being / was translated, or that translating failed. */
+function TranslateNote({
+  status,
+  from,
+  message,
+  onRetry,
+}: {
+  status: "translating" | "translated" | "failed";
+  from: Language;
+  message?: string;
+  onRetry: () => void;
+}) {
+  const { t } = useLang();
+  const fromName = from === "en" ? t("İngilizce", "English") : t("Türkçe", "Turkish");
+  if (status === "failed") {
+    return (
+      <div
+        role="alert"
+        className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border-[1.5px] border-dashed border-warn bg-warn-soft px-4 py-3 text-sm text-ink"
+      >
+        <span>
+          {t(
+            `Bu araştırma ${fromName} yapıldı ve çevrilemedi; aşağıda orijinal hâli var.`,
+            `This research was done in ${fromName} and could not be translated; the original is shown below.`,
+          )}{" "}
+          {message}
+        </span>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-ctl border border-line-strong bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:text-brand"
+        >
+          {t("Tekrar çevir", "Translate again")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <p
+      role="status"
+      className="mb-6 rounded-card border-[1.5px] border-line bg-surface px-4 py-3 text-sm text-ink-soft"
+    >
+      {status === "translating"
+        ? t(
+            `${fromName} yapılan araştırma Türkçeye çevriliyor… (yeni web araması yapılmaz; aşağıda şimdilik orijinali var)`,
+            `Translating this ${fromName} research into English… (no new web search; the original is shown below for now)`,
+          )
+        : t(
+            `${fromName} yapılan araştırmadan yapay zekâyla çevrildi. Kaynaklar ve linkler değişmedi.`,
+            `Translated with AI from research done in ${fromName}. Sources and links are unchanged.`,
+          )}
+    </p>
+  );
+}
+
 /** Real elapsed seconds while `startedAt` is set. */
 function useElapsedSeconds(startedAt: number | null): number {
   const [now, setNow] = useState(() => startedAt ?? 0);
@@ -212,6 +268,48 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
   const formRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
   const elapsedSeconds = useElapsedSeconds(view.kind === "loading" ? view.startedAt : null);
+
+  // A result researched in the other language is shown translated (Gemini on
+  // the server, no new web search). Translations are kept per result object, so
+  // switching the language back and forth does not call the model again.
+  const [translations, setTranslations] = useState<
+    { source: CompetitorResearchResult; lang: Language; result: CompetitorResearchResult }[]
+  >([]);
+  const [translateError, setTranslateError] = useState<{
+    source: CompetitorResearchResult;
+    lang: Language;
+    message: string;
+  } | null>(null);
+  const source = view.kind === "success" ? view.result : null;
+  const sourceLang: Language = source?.request.language ?? "tr";
+  const needsTranslation = source !== null && sourceLang !== lang;
+  const translated = needsTranslation
+    ? translations.find((item) => item.source === source && item.lang === lang)?.result
+    : undefined;
+  const translateFailed =
+    needsTranslation && translateError?.source === source && translateError.lang === lang
+      ? translateError
+      : null;
+  const translating = needsTranslation && !translated && !translateFailed;
+
+  useEffect(() => {
+    if (!translating || !source) return;
+    const controller = new AbortController();
+    translateResearch(source, lang, { signal: controller.signal })
+      .then((result) =>
+        setTranslations((list) => [...list.filter((item) => item.source !== source || item.lang !== lang), { source, lang, result }].slice(-6)),
+      )
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ResearchRequestError && err.code === "AUTH_REQUIRED") markSignedOut();
+        setTranslateError({
+          source,
+          lang,
+          message: err instanceof Error ? err.message : "",
+        });
+      });
+    return () => controller.abort();
+  }, [translating, source, lang]);
 
   // Leaving the page stops the run. Next.js keeps the page in memory, so it must
   // not still show "in progress" when the user comes back.
@@ -420,8 +518,17 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
         {view.kind === "success" && (
           <>
             <SaveNote result={view.result} fromHistory={view.fromHistory} />
+            {/* Demo data simply exists in both languages: nothing to explain. */}
+            {needsTranslation && (view.result.dataOrigin !== "mock" || translateFailed) && (
+              <TranslateNote
+                status={translateFailed ? "failed" : translated ? "translated" : "translating"}
+                from={sourceLang}
+                message={translateFailed?.message}
+                onRetry={() => setTranslateError(null)}
+              />
+            )}
             <ResearchResults
-              result={view.result}
+              result={translated ?? view.result}
               onNewResearch={focusIdeaField}
               onRetryAgent={retryFailedAgent}
             />

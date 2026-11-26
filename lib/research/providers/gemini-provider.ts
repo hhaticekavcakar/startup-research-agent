@@ -3,8 +3,11 @@ import "server-only";
 import { getGeminiSearchMode } from "../../ai/gemini/client";
 import { createGeminiResearchModel } from "../../ai/gemini/research-model";
 import { createTavilySearch } from "../../ai/search/tavily";
+import type { AiResearchModel } from "../../ai/types";
 import { runCompetitorResearch } from "../agents/competitor/run";
 import { runMarketResearch } from "../agents/market/run";
+import { needsEnglishTerms, translateSearchTerms } from "../agents/search-terms";
+import type { ResearchRequest } from "../types";
 import type { ResearchProvider } from "./types";
 
 /**
@@ -19,14 +22,36 @@ function createModel() {
   return createGeminiResearchModel({ search });
 }
 
+/**
+ * A Turkish idea is turned into English search terms once per request and
+ * shared by both agents (the orchestrator passes the same request object to
+ * each): one extra Gemini call, the same number of Tavily searches. An idea
+ * already in English, and a retry (no new search), make no extra call.
+ */
+const termsByRequest = new WeakMap<ResearchRequest, Promise<string | null>>();
+
+function englishTermsFor(request: ResearchRequest, model: AiResearchModel): Promise<string | null> {
+  if (!needsEnglishTerms(request.idea)) return Promise.resolve(null);
+  let terms = termsByRequest.get(request);
+  if (!terms) {
+    terms = translateSearchTerms(model, request.idea);
+    termsByRequest.set(request, terms);
+  }
+  return terms;
+}
+
 export const geminiProvider: ResearchProvider = {
   name: "gemini",
 
   async runCompetitorResearch(request, presetSources) {
-    return runCompetitorResearch(request, createModel(), presetSources);
+    const model = createModel();
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    return runCompetitorResearch(request, model, presetSources, terms);
   },
 
   async runMarketResearch(request, presetSources) {
-    return runMarketResearch(request, createModel(), presetSources);
+    const model = createModel();
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    return runMarketResearch(request, model, presetSources, terms);
   },
 };
