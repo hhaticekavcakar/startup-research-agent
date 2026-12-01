@@ -20,6 +20,7 @@ export const ERROR_HTTP_STATUS: Record<ResearchErrorCode, number> = {
   INVALID_CREDENTIALS: 401,
   AUTH_UNAVAILABLE: 503,
   NOT_FOUND: 404,
+  RESEARCH_LIMIT_REACHED: 403,
   INTERNAL_ERROR: 500,
 };
 
@@ -43,6 +44,8 @@ export const ERROR_MESSAGES_TR: Record<ResearchErrorCode, string> = {
   INVALID_CREDENTIALS: "E-posta veya şifre hatalı.",
   AUTH_UNAVAILABLE: "Hesap sistemi şu anda kullanılamıyor. Lütfen yöneticiye bildir.",
   NOT_FOUND: "Kayıt bulunamadı.",
+  RESEARCH_LIMIT_REACHED:
+    "Araştırma hakkın doldu. Daha fazla araştırma için proje ekibine yaz. Demo modunu kullanmaya devam edebilirsin.",
   INTERNAL_ERROR: "Araştırma sırasında beklenmeyen bir hata oluştu.",
 };
 
@@ -63,6 +66,8 @@ export const ERROR_MESSAGES_EN: Record<ResearchErrorCode, string> = {
   INVALID_CREDENTIALS: "Wrong email or password.",
   AUTH_UNAVAILABLE: "The account system is not available right now. Please tell the administrator.",
   NOT_FOUND: "Not found.",
+  RESEARCH_LIMIT_REACHED:
+    "You have used all your research credits. Contact the project team for more. You can still use Demo mode.",
   INTERNAL_ERROR: "An unexpected error occurred during the research.",
 };
 
@@ -132,7 +137,7 @@ export function isResearchError(err: unknown): err is ResearchError {
 /** JSON body for an error response. */
 export function errorBody(
   code: ResearchErrorCode,
-  extra: Pick<ResearchApiError, "fieldErrors" | "retryToken"> = {},
+  extra: Pick<ResearchApiError, "fieldErrors" | "retryToken" | "quota"> = {},
   language?: Language,
 ): ResearchApiError {
   return { error: errorMessage(code, language), code, ...extra };
