@@ -66,7 +66,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             </Link>
           </nav>
 
-          <div className="mt-auto flex flex-col gap-3">
+          {/* Right under the menu, not at the bottom of the (page-tall) sidebar. */}
+          <div className="flex flex-col gap-3 border-t border-line-strong/30 pt-5">
             <div className="flex items-center gap-2 self-start">
               <LanguageToggle />
               <ThemeToggle />

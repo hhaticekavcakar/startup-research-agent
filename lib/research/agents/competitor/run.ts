@@ -28,6 +28,8 @@ export async function runCompetitorResearch(
   model: AiResearchModel,
   /** Search results of a failed attempt: skips the web search (used by "retry"). */
   presetSources?: GroundedSource[],
+  /** English search phrase for a Turkish idea; null/undefined → the idea text. */
+  englishTerms?: string | null,
 ): Promise<CompetitorResearchResult> {
   const startedAt = Date.now();
   const lang = langOf(request);
@@ -41,6 +43,7 @@ export async function runCompetitorResearch(
         marketLabel,
         request.targetMarket === "global",
         lang,
+        englishTerms,
       ),
       country: SEARCH_COUNTRY[request.targetMarket],
       presetSources,

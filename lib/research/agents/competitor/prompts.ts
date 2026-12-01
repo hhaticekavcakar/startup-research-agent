@@ -16,20 +16,25 @@ export function buildSearchQueries(
   marketLabel: string,
   isGlobal: boolean,
   lang: Language = "tr",
+  /** English search phrase translated from a Turkish idea (see search-terms.ts). */
+  englishTerms?: string | null,
 ): string[] {
   const compact = sanitizeIdea(idea).replace(/\s+/g, " ");
   let short = compact.slice(0, 180);
   if (compact.length > 180 && short.includes(" ")) short = short.slice(0, short.lastIndexOf(" "));
   const market = isGlobal ? "" : ` ${marketLabel}`;
+  // English queries use the translated terms when available (many products are
+  // only described in English); otherwise the idea text as the user wrote it.
+  const en = englishTerms || short;
   if (lang === "en") {
     return [
-      `${short} similar apps competitors companies${market}`,
-      `${short} competitors alternatives pricing`,
+      `${en} similar apps competitors companies${market}`,
+      `${en} competitors alternatives pricing`,
     ];
   }
   return [
     `${short} benzer uygulama rakip şirketler${market}`,
-    `${short} competitors alternatives pricing`,
+    `${en} competitors alternatives pricing`,
   ];
 }
 

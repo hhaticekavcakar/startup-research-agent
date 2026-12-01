@@ -103,6 +103,11 @@ export interface CompetitorResearchResult {
    * is signed in and the result was saved; absent otherwise.
    */
   historyId?: string;
+  /**
+   * Set when this result was machine-translated (Gemini, no new web search)
+   * from the language it was researched in. Sources and links are unchanged.
+   */
+  translatedFrom?: Language;
 }
 
 /** A claim from the market research with the sources it rests on. */
