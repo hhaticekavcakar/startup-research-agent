@@ -103,6 +103,8 @@ export interface CompetitorResearchResult {
    * is signed in and the result was saved; absent otherwise.
    */
   historyId?: string;
+  /** The signed-in user's credits after this research (absent when signed out or not counted). */
+  quota?: ResearchQuota;
 }
 
 /** A claim from the market research with the sources it rests on. */
@@ -205,6 +207,7 @@ export type ResearchErrorCode =
   | "INVALID_CREDENTIALS"
   | "AUTH_UNAVAILABLE"
   | "NOT_FOUND"
+  | "RESEARCH_LIMIT_REACHED"
   | "INTERNAL_ERROR";
 
 // --- Accounts and research history (Week 3) --------------------------------
@@ -220,6 +223,15 @@ export interface AuthMeResponse {
   user: AuthUser | null;
   /** False when the server has no Supabase configuration (accounts are off). */
   authEnabled: boolean;
+  /** The signed-in user's research credits; null when signed out or unknown. */
+  quota?: ResearchQuota | null;
+}
+
+/** Per-user research credits (each real research uses one). */
+export interface ResearchQuota {
+  used: number;
+  limit: number;
+  remaining: number;
 }
 
 /** One row of `GET /api/history` (newest first). */
@@ -265,6 +277,8 @@ export interface ResearchApiError {
   code?: ResearchErrorCode;
   /** Set on a failed retry when the same agent can be retried again. */
   retryToken?: string;
+  /** Set with RESEARCH_LIMIT_REACHED: the user's credits. */
+  quota?: ResearchQuota;
   /** Field-level validation messages, keyed by request field. */
   fieldErrors?: Partial<Record<keyof ResearchRequest, string>>;
 }

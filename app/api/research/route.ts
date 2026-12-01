@@ -16,6 +16,8 @@ import type {
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 import { saveResearch } from "@/lib/history/store";
+import { consumeResearchCredit } from "@/lib/history/quota";
+import type { ResearchQuota } from "@/lib/research/types";
 import type { AuthUser } from "@/lib/research/types";
 import { isAuthEnabled } from "@/lib/supabase/config";
 import { createSupabaseServerClient, getSessionUser } from "@/lib/supabase/server";
@@ -300,6 +302,29 @@ export async function POST(request: Request) {
       return Response.json(result);
     }
 
+    // 5b. Per-user credits: a real research by a signed-in user uses one
+    //     (atomic in the database). Cache hits above and retries use none.
+    //     If the check itself fails, refuse instead of running unlimited.
+    let quota: ResearchQuota | undefined;
+    if (auth.user && auth.supabase && provider.name !== "mock") {
+      let credit;
+      try {
+        credit = await consumeResearchCredit(auth.supabase);
+      } catch (err) {
+        console.error("[quota]", err instanceof Error ? err.message : err);
+        logRequest({ httpStatus: 503, code: "AUTH_UNAVAILABLE", note: '"quota check failed (migration 002?)"' });
+        return errorResponse("AUTH_UNAVAILABLE", { language: data.language });
+      }
+      if (!credit.allowed) {
+        logRequest({ httpStatus: 403, code: "RESEARCH_LIMIT_REACHED", used: credit.quota.used, limit: credit.quota.limit });
+        return Response.json(
+          errorBody("RESEARCH_LIMIT_REACHED", { quota: credit.quota }, data.language),
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      quota = credit.quota;
+    }
+
     // 6. Run the research: competitor and market agents in parallel. If one
     //    fails, the other's results are still returned (see orchestrator).
     const result = await runResearch(
@@ -320,9 +345,11 @@ export async function POST(request: Request) {
       cache: "miss",
       durationMs: Date.now() - startedAt,
       saved: saved.historyId ? "yes" : undefined,
+      credits: quota ? `${quota.used}/${quota.limit}` : undefined,
       ...resultLogFields(result),
     });
-    return Response.json(saved);
+    // `quota` is per-request (not saved, not cached): credits left after this research.
+    return Response.json(quota ? { ...saved, quota } : saved);
   } catch (err) {
     // 8. Known errors keep their code; everything else is INTERNAL_ERROR.
     const known = isResearchError(err) ? err : null;
