@@ -61,6 +61,11 @@ export async function startResearch(
     /** Aborts the request (e.g. user pressed "İptal"). */
     signal?: AbortSignal;
     timeoutMs?: number;
+    /**
+     * Save the result to the account history (the "save to my account" switch).
+     * Off by default: then nothing about the research is stored on our servers.
+     */
+    saveToHistory?: boolean;
   },
 ): Promise<CompetitorResearchResult> {
   const lang = options.language ?? request.language ?? "tr";
@@ -76,7 +81,7 @@ export async function startResearch(
     response = await fetch(`/api/research?${params}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
+      body: JSON.stringify({ ...request, saveToHistory: options.saveToHistory === true }),
       signal,
     });
   } catch (err) {

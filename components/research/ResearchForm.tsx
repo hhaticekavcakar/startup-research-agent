@@ -157,8 +157,77 @@ interface ResearchFormProps {
       mode: ResearchMode;
       simulateError: boolean;
       simulateAgentError?: SimulatedAgentError;
+      /** The "save to my account" switch (developers are always saved by the server). */
+      saveToHistory: boolean;
     },
   ) => void;
+}
+
+/**
+ * "Save to my account" switch with an info box that opens on hover (desktop)
+ * and on tap (phones have no hover). Off by default: then the idea and the
+ * result are not stored on our servers, only in this browser.
+ */
+function SaveToHistorySwitch({
+  checked,
+  onChange,
+  developer,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  developer: boolean;
+  disabled: boolean;
+}) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const on = developer || checked;
+  return (
+    <div className="border-t border-line px-5 py-4 sm:px-6">
+      <label className="flex items-center gap-3 text-sm font-semibold text-ink">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          disabled={disabled || developer}
+          onChange={(e) => onChange(e.target.checked)}
+          className="h-4 w-4 rounded accent-[var(--c-brand)]"
+        />
+        {t("Geçmişime / hesabıma kaydet", "Save to my account history")}
+        {developer && (
+          <span className="rounded-full bg-tag px-2 py-0.5 text-[11px] font-semibold text-tag-ink">
+            {t("Geliştirici: her zaman kaydedilir", "Developer: always saved")}
+          </span>
+        )}
+      </label>
+      <div className="group mt-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="w-full rounded-ctl border border-line bg-surface-2 px-3 py-2 text-left text-xs leading-5 text-ink-soft"
+        >
+          {on
+            ? t(
+                "Bu araştırma hesabına kaydedilir. Geçmişinden istediğin zaman silebilirsin.",
+                "This research is saved to your account. You can delete it from your history at any time.",
+              )
+            : t(
+                "🔒 Fikrin sunucularımızda saklanmıyor. Sonuçları kaybetmemek için PDF olarak indirebilirsin.",
+                "🔒 Your idea is not stored on our servers. Download the results as a PDF so you don't lose them.",
+              )}
+          {!on && (
+            <span className={`mt-1 block text-ink-faint ${open ? "" : "hidden group-hover:block"}`}>
+              {t(
+                "Bu araştırma yalnızca bu tarayıcıda tutulur; tarayıcı verileri silinince kaybolabilir. Sonuçlar, araştırma için Google Gemini ve Tavily'ye gönderilerek üretilir.",
+                "This research is kept only in this browser and may be lost if browser data is cleared. Results are produced by sending the request to Google Gemini and Tavily for research.",
+              )}
+            </span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
@@ -174,6 +243,9 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
   const [mode, setMode] = useState<ResearchMode>("live");
   const [simulateError, setSimulateError] = useState(false);
   const [simulateAgentError, setSimulateAgentError] = useState<SimulatedAgentError | "">("");
+  const [saveToHistory, setSaveToHistory] = useState(false);
+  const developer = auth.status === "signed-in" && auth.developer === true;
+  const quota = auth.status === "signed-in" ? auth.quota : null;
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   // Before hydration a click would make the browser submit the form natively
   // and put the idea text into the URL. Keep the button off until handlers exist.
@@ -201,6 +273,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         mode,
         simulateError,
         simulateAgentError: simulateAgentError || undefined,
+        saveToHistory: developer || saveToHistory,
       });
     }
   }
@@ -327,6 +400,29 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           <Link href={ROUTES.login} className="font-semibold text-brand underline">
             {t("Giriş yap", "Sign in")}
           </Link>
+        </p>
+      )}
+
+      {/* Privacy: save to the account only when the user asks for it. */}
+      {mode === "live" && auth.status === "signed-in" && (
+        <SaveToHistorySwitch
+          checked={saveToHistory}
+          onChange={setSaveToHistory}
+          developer={developer}
+          disabled={isSubmitting}
+        />
+      )}
+      {mode === "live" && auth.status === "signed-in" && quota && !quota.unlimited && (
+        <p className="border-t border-line px-5 py-3 text-xs text-ink-soft sm:px-6">
+          {quota.remaining > 0
+            ? t(
+                `Beta: kalan gerçek araştırma hakkın ${quota.remaining}/${quota.limit}. Demo modu sınırsız.`,
+                `Beta: ${quota.remaining} of ${quota.limit} real researches left. Demo mode is unlimited.`,
+              )
+            : t(
+                "Beta sürümünde 2 gerçek araştırma hakkın vardı ve kullandın. Demo modunu kullanmaya devam edebilirsin.",
+                "In the beta you had 2 real researches and you have used them. You can keep using Demo mode.",
+              )}
         </p>
       )}
 

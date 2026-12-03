@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { markSignedOut, useAuth } from "@/components/auth/useAuth";
+import { markSignedOut, updateQuota, useAuth } from "@/components/auth/useAuth";
 import { useLang } from "@/components/i18n/Language";
 import { setPendingRequest } from "@/lib/auth/pending-request";
 import { localeFor, type Language } from "@/lib/i18n";
@@ -14,7 +14,9 @@ import {
   translateResearch,
   type ClientErrorCode,
 } from "@/lib/research/client";
+import { saveLocalHistory } from "@/lib/research/local-history";
 import { mergeRetryResult } from "@/lib/research/merge-retry";
+import { printReport } from "@/lib/research/print-report";
 import type {
   CompetitorResearchResult,
   ResearchErrorCode,
@@ -38,7 +40,7 @@ type ViewState =
       kind: "success";
       result: CompetitorResearchResult;
       mode: ResearchMode;
-      /** Reopened from the saved history. */
+      /** Reopened from the saved history ("account" or "this browser"). */
       fromHistory?: boolean;
     }
   | {
@@ -86,6 +88,16 @@ function ResearchErrorView({
             onClick: onUseDemo,
           },
         ]}
+      />
+    );
+  }
+
+  if (code === "RESEARCH_LIMIT_REACHED") {
+    return (
+      <ErrorState
+        title={t("Beta araştırma hakkın doldu", "Your beta research credits are used up")}
+        message={message}
+        actions={[{ label: t("Demo verisiyle göster", "Show with demo data"), onClick: onUseDemo }]}
       />
     );
   }
@@ -155,11 +167,14 @@ function SaveNote({ result, fromHistory }: { result: CompetitorResearchResult; f
       `Opened from your history. This research was done on ${date}; the sources may have changed since.`,
     );
   } else if (result.historyId) {
-    text = t("Geçmişine kaydedildi.", "Saved to your history.");
+    text = t(
+      "Bu araştırma hesabına kaydedildi. Geçmişinden istediğin zaman silebilirsin.",
+      "This research was saved to your account. You can delete it from your history at any time.",
+    );
   } else {
     text = t(
-      "Bu sonuç geçmişine kaydedilmedi; sayfayı kapatınca kaybolur. Bir bölümü başarısız olan araştırmalar şimdilik kaydedilmiyor.",
-      "This result was not saved to your history; it is lost when you close the page. Research with a failed part is not saved for now.",
+      "🔒 Bu sonuç sunucularımızda saklanmıyor; yalnızca bu tarayıcıda tutuluyor ve tarayıcı verileri silinince kaybolabilir. Kaybetmemek için PDF olarak indirebilirsin.",
+      "🔒 This result is not stored on our servers; it is kept only in this browser and may be lost if browser data is cleared. Download it as a PDF so you don't lose it.",
     );
   }
   const saved = fromHistory || Boolean(result.historyId);
@@ -311,6 +326,17 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
     return () => controller.abort();
   }, [translating, source, lang]);
 
+  // A real result that is not in the account is kept in this browser only
+  // (localStorage), also after a retried part was merged in. Results opened
+  // from a history list are already stored.
+  const shownResult = view.kind === "success" && !view.fromHistory ? view.result : null;
+  const userId = auth.status === "signed-in" ? auth.user.id : null;
+  useEffect(() => {
+    if (userId && shownResult && shownResult.dataOrigin !== "mock" && !shownResult.historyId) {
+      saveLocalHistory(shownResult, userId);
+    }
+  }, [shownResult, userId]);
+
   // Leaving the page stops the run. Next.js keeps the page in memory, so it must
   // not still show "in progress" when the user comes back.
   useEffect(
@@ -338,6 +364,7 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
     mode: ResearchMode,
     simulateError = false,
     simulateAgentError?: SimulatedAgentError,
+    saveToHistory = false,
   ) {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -352,9 +379,11 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
         mode,
         simulateError,
         simulateAgentError,
+        saveToHistory,
         signal: controller.signal,
       });
       setView({ kind: "success", result, mode });
+      updateQuota(result.quota);
       if (result.historyId) setSaveCount((n) => n + 1);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -362,6 +391,10 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
         setServerFieldErrors(err.fieldErrors);
       }
       if (err instanceof ResearchRequestError && err.code === "AUTH_REQUIRED") markSignedOut();
+      if (err instanceof ResearchRequestError && err.code === "RESEARCH_LIMIT_REACHED") {
+        const q = auth.status === "signed-in" ? auth.quota : null;
+        if (q) updateQuota({ ...q, used: q.limit, remaining: 0 });
+      }
       setView({
         kind: "error",
         message:
@@ -445,10 +478,13 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
     resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  /** A deleted entry must not stay open. */
+  /** A deleted entry (account id or browser entry id) must not stay open. */
   function closeDeleted(id: string) {
     setView((current) =>
-      current.kind === "success" && current.result.historyId === id ? { kind: "idle" } : current,
+      current.kind === "success" &&
+      (current.result.historyId === id || (!current.result.historyId && current.result.id === id))
+        ? { kind: "idle" }
+        : current,
     );
   }
 
@@ -471,8 +507,8 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
           <ResearchForm
             isSubmitting={view.kind === "loading"}
             serverFieldErrors={serverFieldErrors}
-            onSubmit={(request, { mode, simulateError, simulateAgentError }) =>
-              runResearch(request, mode, simulateError, simulateAgentError)
+            onSubmit={(request, { mode, simulateError, simulateAgentError, saveToHistory }) =>
+              runResearch(request, mode, simulateError, simulateAgentError, saveToHistory)
             }
           />
         </div>
@@ -518,6 +554,18 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
         {view.kind === "success" && (
           <>
             <SaveNote result={view.result} fromHistory={view.fromHistory} />
+            {auth.status === "signed-in" && (
+              <div className="mb-6 flex justify-end">
+                <button
+                  type="button"
+                  disabled={translating}
+                  onClick={() => printReport(translated ?? view.result, translated ? lang : sourceLang)}
+                  className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:text-brand disabled:opacity-50"
+                >
+                  {t("PDF olarak indir", "Download PDF")}
+                </button>
+              </div>
+            )}
             {/* Demo data simply exists in both languages: nothing to explain. */}
             {needsTranslation && (view.result.dataOrigin !== "mock" || translateFailed) && (
               <TranslateNote
@@ -539,6 +587,9 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
       {showHistory && (
         <ResearchHistory
           openId={view.kind === "success" ? view.result.historyId : undefined}
+          openLocalId={
+            view.kind === "success" && !view.result.historyId ? view.result.id : undefined
+          }
           saveCount={saveCount}
           busy={view.kind === "loading"}
           onOpen={openFromHistory}
