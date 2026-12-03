@@ -254,9 +254,11 @@ interface ResearchWorkspaceProps {
   aside?: ReactNode;
   /** Shows the signed-in user's saved research below the results. */
   showHistory?: boolean;
+  /** Shown between the form/results and the history (e.g. the local business example). */
+  beforeHistory?: ReactNode;
 }
 
-export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspaceProps = {}) {
+export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: ResearchWorkspaceProps = {}) {
   const { lang, t } = useLang();
   const router = useRouter();
   const auth = useAuth();
@@ -535,6 +537,8 @@ export function ResearchWorkspace({ intro, aside, showHistory }: ResearchWorkspa
           </>
         )}
       </section>
+
+      {beforeHistory}
 
       {showHistory && (
         <ResearchHistory
