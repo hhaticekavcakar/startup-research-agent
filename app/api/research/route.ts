@@ -1,5 +1,5 @@
 import { isLanguage, type Language } from "@/lib/i18n";
-import { isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
+import { isGrantAgentEnabled, isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
 import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
@@ -98,19 +98,25 @@ function resultLogFields(result: CompetitorResearchResult) {
   const sourceUrls = new Set(result.competitors.flatMap((c) => c.sources.map((s) => s.url)));
   const market = result.market;
   const marketTokens = market?.meta?.tokenUsage?.totalTokens;
+  const grantTokens = result.grant?.meta?.tokenUsage?.totalTokens;
   const competitorTokens = result.meta?.tokenUsage?.totalTokens;
   return {
     model: result.meta?.model,
     resultStatus: result.status,
     competitors: result.competitors.length,
     sources: sourceUrls.size,
-    // Total of both agents when both ran.
+    // Total of all agents that ran.
     tokens:
-      competitorTokens === undefined && marketTokens === undefined
+      competitorTokens === undefined && marketTokens === undefined && grantTokens === undefined
         ? undefined
-        : (competitorTokens ?? 0) + (marketTokens ?? 0),
+        : (competitorTokens ?? 0) + (marketTokens ?? 0) + (grantTokens ?? 0),
     market: market ? market.status : undefined,
     marketSize: market ? market.marketSize.length : undefined,
+    grantPrograms: result.grant ? result.grant.programs.length : undefined,
+    // e.g. "1/3": competitors with a source-backed revenue figure (absent when not searched).
+    revenueFound: result.competitors.some((c) => c.revenue !== undefined)
+      ? `${result.competitors.filter((c) => c.revenue).length}/${result.competitors.length}`
+      : undefined,
     agentErrors: result.agentErrors
       ? Object.entries(result.agentErrors)
           .map(([agent, failure]) => `${agent}:${failure.code}`)
@@ -136,12 +142,16 @@ function withSimulatedFailure(
   };
   return {
     ...provider,
-    ...(agent === "market" ? { runMarketResearch: fail } : { runCompetitorResearch: fail }),
+    ...(agent === "market"
+      ? { runMarketResearch: fail }
+      : agent === "grant"
+        ? { runGrantResearch: fail }
+        : { runCompetitorResearch: fail }),
   };
 }
 
 /**
- * POST /api/research?retry=competitor|market  Body: { retryToken }
+ * POST /api/research?retry=competitor|market|grant  Body: { retryToken }
  * Re-runs ONE agent with the search results of its failed attempt (no new web
  * search, no search credits). The token is signed, so the results cannot be forged.
  */
@@ -183,7 +193,9 @@ async function handleRetry(
             agent,
             competitor: await provider.runCompetitorResearch(verified.request, verified.sources),
           }
-        : { agent, market: await provider.runMarketResearch(verified.request, verified.sources) };
+        : agent === "market"
+          ? { agent, market: await provider.runMarketResearch(verified.request, verified.sources) }
+          : { agent, grant: await provider.runGrantResearch(verified.request, verified.sources) };
     logRequest({
       provider: provider.name,
       httpStatus: 200,
@@ -222,7 +234,7 @@ export async function POST(request: Request) {
 
   // Retry of one failed agent (see handleRetry).
   const retryParam = new URL(request.url).searchParams.get("retry");
-  if (retryParam === "competitor" || retryParam === "market") {
+  if (retryParam === "competitor" || retryParam === "market" || retryParam === "grant") {
     const modeValue = new URL(request.url).searchParams.get("mode");
     return handleRetry(
       request,
@@ -249,10 +261,10 @@ export async function POST(request: Request) {
     );
   }
 
-  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor).
+  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor|grant).
   const agentParam = url.searchParams.get("simulateAgentError");
   const simulatedAgent: SimulatedAgentError | undefined =
-    process.env.NODE_ENV !== "production" && (agentParam === "market" || agentParam === "competitor")
+    process.env.NODE_ENV !== "production" && (agentParam === "market" || agentParam === "competitor" || agentParam === "grant")
       ? agentParam
       : undefined;
 
@@ -325,12 +337,12 @@ export async function POST(request: Request) {
       quota = credit.quota;
     }
 
-    // 6. Run the research: competitor and market agents in parallel. If one
+    // 6. Run the research: competitor, market and grant agents in parallel. If one
     //    fails, the other's results are still returned (see orchestrator).
     const result = await runResearch(
       simulatedAgent ? withSimulatedFailure(provider, simulatedAgent) : provider,
       data,
-      { includeMarket: isMarketAgentEnabled() },
+      { includeMarket: isMarketAgentEnabled(), includeGrant: isGrantAgentEnabled() },
     );
 
     // 7. Cache real, complete results only: a result with a failed agent must

@@ -12,16 +12,16 @@ const SCALE_SECONDS = 60;
 /** What the server does during a real run (explanation, not live progress). */
 const LIVE_STEPS = [
   {
-    tr: "Web'de fikrine benzer ürünler ve hedef pazar aranıyor",
-    en: "Searching the web for products similar to your idea and for your target market",
+    tr: "Web'de fikrine benzer ürünler, hedef pazar ve hibe programları aranıyor",
+    en: "Searching the web for products similar to your idea, your target market and grant programs",
   },
   {
-    tr: "Bulunan kaynaklar okunuyor (rakip ve pazar araştırması birlikte çalışır)",
-    en: "Reading the sources found (competitor and market research run together)",
+    tr: "Bulunan kaynaklar okunuyor (rakip, pazar ve hibe ajanları birlikte çalışır)",
+    en: "Reading the sources found (the competitor, market and grant agents run together)",
   },
   {
-    tr: "Rakipler ve pazar bulguları kaynaklarıyla düzenleniyor",
-    en: "Organizing competitors and market findings with their sources",
+    tr: "Rakipler, pazar bulguları ve hibe programları kaynaklarıyla düzenleniyor",
+    en: "Organizing competitors, market findings and grant programs with their sources",
   },
 ];
 

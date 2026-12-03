@@ -1,7 +1,7 @@
 "use client";
 
 import { useLang } from "@/components/i18n/Language";
-import type { Competitor, PricingModel, VerificationStatus } from "@/lib/research/types";
+import type { Competitor, PricingModel, RevenueInfo, VerificationStatus } from "@/lib/research/types";
 
 export const PRICING_MODEL_LABELS: Record<PricingModel, { tr: string; en: string }> = {
   free: { tr: "Ücretsiz", en: "Free" },
@@ -73,6 +73,66 @@ export function SourceRef({ number }: { number: number }) {
 }
 
 const SECTION_LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
+const WARN_CHIP =
+  "rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn";
+
+/**
+ * Revenue as one search result states it: "reported" or "estimate" (with the
+ * site that states it), and the year only when the source gives one.
+ */
+function RevenueBlock({
+  revenue,
+  refNumbers,
+}: {
+  revenue: RevenueInfo | null;
+  refNumbers: ReadonlyMap<string, number>;
+}) {
+  const { t } = useLang();
+  return (
+    <section className="mb-5">
+      <h5 className={SECTION_LABEL}>{t("Ciro", "Revenue")}</h5>
+      {revenue === null ? (
+        <p className="mt-2">
+          <span className={WARN_CHIP}>{t("Ciro bulunamadı", "Revenue not found")}</span>
+        </p>
+      ) : (
+        <div className="mt-2 space-y-2 text-sm">
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="break-words font-semibold text-ink">{revenue.value}</span>
+            {revenue.year && <span className="text-ink-soft">({revenue.year})</span>}
+            <span className="inline-flex flex-wrap gap-1">
+              {revenue.sources.map((source) => (
+                <SourceRef key={source.url} number={refNumbers.get(source.url) ?? 0} />
+              ))}
+            </span>
+          </p>
+          <p className="flex flex-wrap gap-1.5">
+            {revenue.kind === "reported" ? (
+              <span className="rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
+                {t("Açıklanmış", "Reported")} · {t("kaynak", "source")}: {revenue.sourceHost}
+              </span>
+            ) : (
+              <span className={WARN_CHIP}>
+                {t("Tahmini", "Estimate")} · {t("kaynak", "source")}: {revenue.sourceHost}
+              </span>
+            )}
+            {!revenue.year && (
+              <span className={WARN_CHIP}>{t("Yılı belirtilmemiş", "Year not stated")}</span>
+            )}
+          </p>
+          {!revenue.year && (
+            <p className="text-xs leading-5 text-ink-faint">
+              {t(
+                "Kaynak bu rakamın hangi yıla ait olduğunu belirtmiyor; zamanı belirlenemedi.",
+                "The source does not say which year this figure is for; its date is unknown.",
+              )}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 interface CompetitorCardProps {
   competitor: Competitor;
@@ -145,6 +205,10 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
           </p>
         )}
       </section>
+
+      {competitor.revenue !== undefined && (
+        <RevenueBlock revenue={competitor.revenue} refNumbers={refNumbers} />
+      )}
 
       <section className="mt-auto border-t border-line pt-4">
         <h5 className={SECTION_LABEL}>{t("Kaynaklar", "Sources")}</h5>

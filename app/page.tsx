@@ -19,8 +19,8 @@ const STEPS = [
     title: <L tr="Web'de kaynak aranır" en="Sources are searched on the web" />,
     body: (
       <L
-        tr="Fikrine benzer ürünler ve hedef pazar için web araması yapılır. Araştırma yalnızca bulunan sayfalara dayanır."
-        en="The web is searched for products similar to your idea and for your target market. The research relies only on the pages found."
+        tr="Fikrine benzer ürünler, hedef pazar ve hibe programları için web araması yapılır. Araştırma yalnızca bulunan sayfalara dayanır."
+        en="The web is searched for products similar to your idea, your target market and grant programs. The research relies only on the pages found."
       />
     ),
   },
@@ -28,8 +28,8 @@ const STEPS = [
     title: <L tr="Rakipler ve pazar düzenlenir" en="Competitors and market are organized" />,
     body: (
       <L
-        tr="Yapay zekâ bu kaynakları okur; rakipleri ve pazar bulgularını kaynak bağlantılarıyla listeler."
-        en="AI reads these sources and lists competitors and market findings with source links."
+        tr="Yapay zekâ bu kaynakları okur; rakipleri, pazar bulgularını ve hibe programlarını kaynak bağlantılarıyla listeler."
+        en="AI reads these sources and lists competitors, market findings and grant programs with source links."
       />
     ),
   },
@@ -186,8 +186,8 @@ export default function Home() {
               </h2>
               <p className="mt-3 text-sm leading-6 text-ink-soft">
                 <L
-                  tr="Platform adım adım geliştiriliyor. Şu an rakip ve pazar araştırması çalışıyor; diğer başlıklar yol haritasında."
-                  en="The platform is being built step by step. Competitor and market research work today; the other topics are on the roadmap."
+                  tr="Platform adım adım geliştiriliyor. Şu an rakip, pazar ve hibe araştırması çalışıyor; diğer başlıklar yol haritasında."
+                  en="The platform is being built step by step. Competitor, market and grant research work today; the other topics are on the roadmap."
                 />
               </p>
               <ul className="mt-5 divide-y divide-line border-y border-line-strong/40">

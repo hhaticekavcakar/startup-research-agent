@@ -59,6 +59,8 @@ export interface GroundedResearchOptions {
    * web search is skipped (no search credits are used) and these are read instead.
    */
   presetSources?: GroundedSource[];
+  /** Results per search query (Tavily basic costs 1 credit whatever this is). */
+  maxResults?: number;
 }
 
 export interface AiResearchModel {

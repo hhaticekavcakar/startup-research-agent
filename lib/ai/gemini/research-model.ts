@@ -139,7 +139,12 @@ export function createGeminiResearchModel(
             .slice(0, MAX_SEARCH_QUERIES);
           const results: WebSearchResult[] = [];
           for (const query of queries) {
-            results.push(...(await search.search(query, { country: researchOptions.country })));
+            results.push(
+              ...(await search.search(query, {
+                country: researchOptions.country,
+                maxResults: researchOptions.maxResults,
+              })),
+            );
           }
 
           // 2) Number the real results S1..Sn; only these URLs can reach the user.

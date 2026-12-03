@@ -3,7 +3,7 @@
  * English version of lib/research/mock-data.ts. Everything here is fictional;
  * all source links point to example.com, a domain reserved for documentation.
  */
-import type { Competitor, MarketFinding, MarketResearchResult } from "./types";
+import type { Competitor, GrantResearchResult, MarketFinding, MarketResearchResult } from "./types";
 
 export const MOCK_COMPETITORS_EN: Competitor[] = [
   {
@@ -15,6 +15,13 @@ export const MOCK_COMPETITORS_EN: Competitor[] = [
     pricing: { model: "freemium", details: "Free basic version, premium monthly subscription (example)" },
     sources: [{ title: "Example source — product page", url: "https://example.com/demo-rakip-a" }],
     verification: "unverified",
+    revenue: {
+      kind: "reported",
+      value: "$1.2 million (example)",
+      year: "2025",
+      sourceHost: "example.com",
+      sources: [{ title: "Example source — press article", url: "https://example.com/demo-rakip-a/ciro" }],
+    },
   },
   {
     id: "demo-competitor-b",
@@ -28,6 +35,13 @@ export const MOCK_COMPETITORS_EN: Competitor[] = [
       { title: "Example source — press release", url: "https://example.com/demo-rakip-b/basin" },
     ],
     verification: "unverified",
+    revenue: {
+      kind: "estimate",
+      value: "$4.5 million (example)",
+      year: null,
+      sourceHost: "example.com",
+      sources: [{ title: "Example source — company data site estimate", url: "https://example.com/demo-rakip-b/tahmin" }],
+    },
   },
   {
     id: "demo-competitor-c",
@@ -37,6 +51,7 @@ export const MOCK_COMPETITORS_EN: Competitor[] = [
     pricing: null,
     sources: [{ title: "Example source — app store page", url: "https://example.com/demo-rakip-c" }],
     verification: "unverified",
+    revenue: null,
   },
 ];
 
@@ -113,4 +128,51 @@ export const MOCK_MARKET_EN: MarketResearchResult = {
     "No web source was found for 1 finding",
     "No current (2025) market size figure was found (not researched in demo mode)",
   ],
+};
+
+/** Fictional grant programs for the demo (see MOCK_GRANT in mock-data.ts). */
+const DEMO_CALL = { title: "Example source — funding call", url: "https://example.com/demo-grant-call" };
+const DEMO_ACCELERATOR = { title: "Example source — accelerator program", url: "https://example.com/demo-accelerator" };
+const DEMO_CONTEST = { title: "Example source — startup competition", url: "https://example.com/demo-competition" };
+
+export const MOCK_GRANT_EN: GrantResearchResult = {
+  status: "completed",
+  summary:
+    "Fictional example: The programs in this section are made up to show the interface; they are not real grants or support programs.",
+  programs: [
+    {
+      name: "Demo Startup Grant",
+      provider: "Fictional Development Agency",
+      kind: "grant",
+      amount: "Fictional €50,000",
+      deadline: "Rolling (fictional)",
+      eligibility: "Fictional example: Tech startups in their first two years.",
+      fit: "Fictional example: The idea is in the digital agriculture area the program supports.",
+      possiblyClosed: false,
+      sources: [DEMO_CALL],
+    },
+    {
+      name: "Demo Student Accelerator",
+      provider: "Fictional University Tech Park",
+      kind: "accelerator",
+      amount: null,
+      deadline: "15 March 2099 (fictional)",
+      eligibility: "Fictional example: Teams of undergraduate and graduate students.",
+      fit: "Fictional example: It supports student teams with mobile app ideas.",
+      possiblyClosed: false,
+      sources: [DEMO_ACCELERATOR],
+    },
+    {
+      name: "Demo Innovation Competition",
+      provider: "Fictional Technology Foundation",
+      kind: "competition",
+      amount: "Fictional €10,000 prize",
+      deadline: "1 February 2020 (fictional)",
+      eligibility: "Fictional example: Early-stage startups.",
+      fit: "Fictional example: It has an agritech category.",
+      possiblyClosed: true,
+      sources: [DEMO_CONTEST],
+    },
+  ],
+  missingData: ["No support amount was found for Demo Student Accelerator (not researched in demo mode)"],
 };

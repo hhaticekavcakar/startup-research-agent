@@ -1,5 +1,10 @@
 import type { GroundedSource } from "../../ai/types";
-import type { CompetitorResearchResult, MarketResearchResult, ResearchRequest } from "../types";
+import type {
+  CompetitorResearchResult,
+  GrantResearchResult,
+  MarketResearchResult,
+  ResearchRequest,
+} from "../types";
 
 /**
  * A research provider runs the research agents for a validated request.
@@ -21,4 +26,8 @@ export interface ResearchProvider {
     request: ResearchRequest,
     presetSources?: GroundedSource[],
   ): Promise<MarketResearchResult>;
+  runGrantResearch(
+    request: ResearchRequest,
+    presetSources?: GroundedSource[],
+  ): Promise<GrantResearchResult>;
 }

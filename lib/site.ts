@@ -34,13 +34,16 @@ export const COVERAGE: {
     available: true,
   },
   {
-    name: { tr: "Patent ön araştırması", en: "Patent pre-search" },
-    note: { tr: "İlgili patentler ve başvurular", en: "Related patents and applications" },
-    available: false,
+    name: { tr: "Hibe ve destek programları", en: "Grants and support programs" },
+    note: {
+      tr: "Uygun hibeler, hızlandırıcılar ve yarışmalar; tutar ve tarih yalnızca kaynakta yazıyorsa",
+      en: "Matching grants, accelerators and competitions; amounts and deadlines only when the source states them",
+    },
+    available: true,
   },
   {
-    name: { tr: "Hibe ve destek programları", en: "Grants and support programs" },
-    note: { tr: "Uygun fonlar ve başvuru tarihleri", en: "Suitable funds and deadlines" },
+    name: { tr: "Patent ön araştırması", en: "Patent pre-search" },
+    note: { tr: "İlgili patentler ve başvurular", en: "Related patents and applications" },
     available: false,
   },
   {

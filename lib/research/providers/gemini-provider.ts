@@ -5,7 +5,9 @@ import { createGeminiResearchModel } from "../../ai/gemini/research-model";
 import { createTavilySearch } from "../../ai/search/tavily";
 import type { AiResearchModel } from "../../ai/types";
 import { runCompetitorResearch } from "../agents/competitor/run";
+import { runGrantResearch } from "../agents/grant/run";
 import { runMarketResearch } from "../agents/market/run";
+import { addRevenueToCompetitors, isRevenueLookupEnabled } from "../agents/revenue/run";
 import { needsEnglishTerms, translateSearchTerms } from "../agents/search-terms";
 import type { ResearchRequest } from "../types";
 import type { ResearchProvider } from "./types";
@@ -24,7 +26,7 @@ function createModel() {
 
 /**
  * A Turkish idea is turned into English search terms once per request and
- * shared by both agents (the orchestrator passes the same request object to
+ * shared by all agents (the orchestrator passes the same request object to
  * each): one extra Gemini call, the same number of Tavily searches. An idea
  * already in English, and a retry (no new search), make no extra call.
  */
@@ -46,12 +48,22 @@ export const geminiProvider: ResearchProvider = {
   async runCompetitorResearch(request, presetSources) {
     const model = createModel();
     const terms = presetSources ? null : await englishTermsFor(request, model);
-    return runCompetitorResearch(request, model, presetSources, terms);
+    const result = await runCompetitorResearch(request, model, presetSources, terms);
+    // One extra search for all competitors' revenue. Skipped on a retry, which
+    // must not search (or spend credits) again.
+    if (presetSources || !isRevenueLookupEnabled()) return result;
+    return addRevenueToCompetitors(result, model);
   },
 
   async runMarketResearch(request, presetSources) {
     const model = createModel();
     const terms = presetSources ? null : await englishTermsFor(request, model);
     return runMarketResearch(request, model, presetSources, terms);
+  },
+
+  async runGrantResearch(request, presetSources) {
+    const model = createModel();
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    return runGrantResearch(request, model, presetSources, terms);
   },
 };

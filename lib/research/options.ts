@@ -21,8 +21,8 @@ export const ANALYSIS_TYPES: AnalysisTypeOption[] = [
   {
     value: "quick",
     label: "Quick Analysis",
-    description: "Hızlı rakip taraması ve kısa pazar özeti. Daha az API kullanımı.",
-    descriptionEn: "Fast competitor scan and a short market summary. Uses fewer API calls.",
+    description: "Hızlı rakip taraması, kısa pazar özeti ve uygun hibe programları. Daha az API kullanımı.",
+    descriptionEn: "Fast competitor scan, a short market summary and matching grant programs. Uses fewer API calls.",
     available: true,
   },
   {

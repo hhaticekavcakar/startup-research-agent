@@ -6,7 +6,13 @@ import type { AiResearchModel } from "../ai/types";
 import type { Language } from "../i18n";
 import { aiDisclaimer, cleanText, isRecord, noSourcesMessage } from "./agents/shared";
 import { errorMessage } from "./server/errors";
-import type { AgentErrors, CompetitorResearchResult, MarketFinding, MarketResearchResult } from "./types";
+import type {
+  AgentErrors,
+  CompetitorResearchResult,
+  GrantResearchResult,
+  MarketFinding,
+  MarketResearchResult,
+} from "./types";
 
 /**
  * Translates a finished research result into the other interface language with
@@ -93,6 +99,17 @@ function collectMarket(slots: Slot[], market: MarketResearchResult, from: Langua
   collectList(slots, market.missingData, from, to);
 }
 
+/** Program names, amounts, deadlines and links stay as the sources wrote them. */
+function collectGrant(slots: Slot[], grant: GrantResearchResult, from: Language, to: Language) {
+  slots.push({ text: grant.summary, set: (v) => (grant.summary = v) });
+  for (const program of grant.programs) {
+    slots.push({ text: program.provider, set: (v) => (program.provider = v) });
+    slots.push({ text: program.eligibility, set: (v) => (program.eligibility = v) });
+    slots.push({ text: program.fit, set: (v) => (program.fit = v) });
+  }
+  collectList(slots, grant.missingData, from, to);
+}
+
 /**
  * Every text of the result that the model wrote, in a fixed order. The
  * summary's fixed AI disclaimer is replaced by the one in the target language.
@@ -120,6 +137,7 @@ function collectSlots(result: CompetitorResearchResult, from: Language, to: Lang
   collectFindings(slots, result.gaps);
   collectList(slots, result.missingData, from, to);
   if (result.market) collectMarket(slots, result.market, from, to);
+  if (result.grant) collectGrant(slots, result.grant, from, to);
 
   return slots.filter((slot) => slot.text.trim() !== "");
 }
@@ -159,7 +177,7 @@ function batches(slots: Slot[]): Slot[][] {
 function translateErrors(errors: AgentErrors | undefined, to: Language): AgentErrors | undefined {
   if (!errors) return errors;
   const out: AgentErrors = {};
-  for (const agent of ["competitor", "market"] as const) {
+  for (const agent of ["competitor", "market", "grant"] as const) {
     const failure = errors[agent];
     if (failure) out[agent] = { ...failure, message: errorMessage(failure.code, to) };
   }
