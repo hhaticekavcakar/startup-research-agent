@@ -8,6 +8,12 @@ import { useLang } from "@/components/i18n/Language";
 import { deleteHistoryEntry, fetchHistory, fetchHistoryEntry } from "@/lib/auth/client";
 import { localeFor } from "@/lib/i18n";
 import { ResearchRequestError } from "@/lib/research/client";
+import {
+  listLocalHistory,
+  removeLocalHistory,
+  subscribeLocalHistory,
+  type LocalHistoryEntry,
+} from "@/lib/research/local-history";
 import { getMarketLabel } from "@/lib/research/options";
 import type { CompetitorResearchResult, HistoryListItem } from "@/lib/research/types";
 import { ROUTES } from "@/lib/site";
@@ -15,6 +21,8 @@ import { ROUTES } from "@/lib/site";
 interface ResearchHistoryProps {
   /** Id of the saved result shown in the results area. */
   openId?: string;
+  /** Id of the shown result when it is kept only in this browser. */
+  openLocalId?: string;
   /** Grows with every newly saved result; the list then reloads. */
   saveCount: number;
   /** True while a research is running (opening another result would cancel it). */
@@ -40,7 +48,16 @@ export function ResearchHistory(props: ResearchHistoryProps) {
       </h2>
       {auth.status === "signed-in" ? (
         // Another account must never see the previous one's list.
-        <HistoryList key={auth.user.id} {...props} />
+        <>
+          <h3 className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+            <span className="rounded-full bg-tag px-2 py-0.5 text-[11px] text-tag-ink">
+              {t("Hesabında", "In your account")}
+            </span>
+            {t("Hesabına kaydedilenler", "Saved to your account")}
+          </h3>
+          <HistoryList key={auth.user.id} {...props} />
+          <BrowserHistoryList key={`local-${auth.user.id}`} ownerId={auth.user.id} {...props} />
+        </>
       ) : auth.status === "signed-out" ? (
         <div className={BOX}>
           <p>
@@ -70,6 +87,119 @@ export function ResearchHistory(props: ResearchHistoryProps) {
 }
 
 type ItemAction = { id: string; kind: "opening" | "confirming" | "deleting" };
+
+/**
+ * Research kept only in this browser (the "save to my account" switch was
+ * off). Read from localStorage, so it is shown after the page has loaded.
+ */
+function BrowserHistoryList({
+  ownerId,
+  openLocalId,
+  busy,
+  onOpen,
+  onDeleted,
+}: ResearchHistoryProps & { ownerId: string }) {
+  const { lang, t } = useLang();
+  const [items, setItems] = useState<LocalHistoryEntry[]>([]);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  useEffect(() => {
+    const load = () => setItems(listLocalHistory(ownerId));
+    load();
+    return subscribeLocalHistory(load);
+  }, [ownerId]);
+
+  return (
+    <>
+      <h3 className="mt-8 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+        <span className="rounded-full border border-dashed border-line-strong px-2 py-0.5 text-[11px] text-ink-soft">
+          🔒 {t("Yalnızca bu tarayıcıda", "Only in this browser")}
+        </span>
+        {t("Hesabına kaydedilmeyenler", "Not saved to your account")}
+      </h3>
+      {items.length === 0 ? (
+        <p className={BOX}>
+          {t(
+            "Bu tarayıcıda tutulan araştırma yok. Hesabına kaydetmediğin araştırmalar burada görünür; tarayıcı verileri silinince kaybolabilir.",
+            "No research is kept in this browser. Research you did not save to your account shows here; it may be lost if browser data is cleared.",
+          )}
+        </p>
+      ) : (
+        <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((item) => {
+            const req = item.result.request;
+            return (
+              <li
+                key={item.id}
+                className={`flex min-w-0 flex-col gap-3 rounded-card border border-dashed bg-surface p-4 ${
+                  openLocalId === item.id ? "border-brand shadow-hard-sm" : "border-line-strong"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-mono text-[11px] tracking-wider text-ink-faint">
+                  <span className="truncate">
+                    {getMarketLabel(req.targetMarket, lang).toLocaleUpperCase(localeFor(lang))}
+                  </span>
+                  <time dateTime={item.savedAt} className="shrink-0">
+                    {new Date(item.result.generatedAt).toLocaleString(localeFor(lang), {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </time>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpen(item.result)}
+                  disabled={busy}
+                  title={req.idea}
+                  className="text-left font-display text-lg font-bold leading-snug text-ink transition-colors [overflow-wrap:anywhere] hover:text-brand disabled:cursor-not-allowed disabled:hover:text-ink"
+                >
+                  <span className="line-clamp-3">{req.idea}</span>
+                </button>
+                <div className="mt-auto flex flex-wrap items-center gap-2">
+                  {confirming === item.id ? (
+                    <>
+                      <span className="w-full text-xs font-semibold text-ink">
+                        {t("Bu tarayıcıdan silinsin mi?", "Delete from this browser?")}
+                      </span>
+                      <button type="button" autoFocus onClick={() => setConfirming(null)} className={BUTTON}>
+                        {t("Vazgeç", "Cancel")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removeLocalHistory(item.id);
+                          setConfirming(null);
+                          onDeleted(item.id);
+                        }}
+                        className="rounded-ctl border border-warn bg-warn-soft px-3 py-1.5 text-xs font-semibold text-warn"
+                      >
+                        {t("Evet, sil", "Yes, delete")}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => onOpen(item.result)} disabled={busy} className={BUTTON}>
+                        {t("Aç", "Open")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirming(item.id)}
+                        aria-label={t(`Sil: ${req.idea}`, `Delete: ${req.idea}`)}
+                        className={BUTTON}
+                      >
+                        {t("Sil", "Delete")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
 
 function HistoryList({ openId, saveCount, busy, onOpen, onDeleted }: ResearchHistoryProps) {
   const { lang, t } = useLang();
@@ -163,8 +293,8 @@ function HistoryList({ openId, saveCount, busy, onOpen, onDeleted }: ResearchHis
     return (
       <p className={BOX}>
         {t(
-          "Henüz kayıtlı araştırman yok. Tamamlanan gerçek araştırmalar burada listelenir.",
-          "You have no saved research yet. Completed real research is listed here.",
+          "Hesabına kayıtlı araştırman yok. \"Geçmişime / hesabıma kaydet\" açıkken yapılan araştırmalar burada listelenir.",
+          "You have no research saved to your account. Research done with \"Save to my account history\" on is listed here.",
         )}
       </p>
     );

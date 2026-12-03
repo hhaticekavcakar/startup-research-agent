@@ -301,6 +301,8 @@ export interface AuthMeResponse {
   authEnabled: boolean;
   /** The signed-in user's research credits; null when signed out or unknown. */
   quota?: ResearchQuota | null;
+  /** True when the signed-in user is a developer (unlimited, research always saved). */
+  developer?: boolean;
 }
 
 /** Per-user research credits (each real research uses one). */
@@ -308,6 +310,8 @@ export interface ResearchQuota {
   used: number;
   limit: number;
   remaining: number;
+  /** True for developer accounts: not counted, no limit (used/limit are then 0). */
+  unlimited?: boolean;
 }
 
 /** One row of `GET /api/history` (newest first). */

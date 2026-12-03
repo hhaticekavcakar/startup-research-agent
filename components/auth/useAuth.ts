@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useLang } from "@/components/i18n/Language";
 import { fetchMe, login, logout } from "@/lib/auth/client";
 import type { Language } from "@/lib/i18n";
-import type { AuthUser } from "@/lib/research/types";
+import type { AuthMeResponse, AuthUser, ResearchQuota } from "@/lib/research/types";
 import { ROUTES } from "@/lib/site";
 
 /**
@@ -21,7 +21,14 @@ export type AuthState =
   /** No account system on this server (local development): sign-in UI is hidden. */
   | { status: "off" }
   | { status: "signed-out" }
-  | { status: "signed-in"; user: AuthUser };
+  | {
+      status: "signed-in";
+      user: AuthUser;
+      /** Developer account: unlimited research, always saved to the account. */
+      developer?: boolean;
+      /** Research credits; null/undefined when not known yet. */
+      quota?: ResearchQuota | null;
+    };
 
 const LOADING: AuthState = { status: "loading" };
 
@@ -44,6 +51,10 @@ function subscribe(listener: () => void) {
   };
 }
 
+function signedIn(me: AuthMeResponse, user: AuthUser): AuthState {
+  return { status: "signed-in", user, developer: me.developer === true, quota: me.quota ?? null };
+}
+
 function load(lang: Language) {
   if (pendingLoad || (state.status !== "loading" && state.status !== "unknown")) return;
   pendingLoad = fetchMe(lang)
@@ -51,7 +62,7 @@ function load(lang: Language) {
       // A sign-in that finished meanwhile is newer than this answer.
       if (state.status === "signed-in") return;
       if (!me.authEnabled) setState({ status: "off" });
-      else setState(me.user ? { status: "signed-in", user: me.user } : { status: "signed-out" });
+      else setState(me.user ? signedIn(me, me.user) : { status: "signed-out" });
     })
     .catch(() => {
       if (state.status === "loading") setState({ status: "unknown" });
@@ -82,7 +93,19 @@ export async function signIn(email: string, password: string, lang: Language): P
   const user = await login(email, password, lang);
   const switched = lastUserId !== null && lastUserId !== user.id;
   setState({ status: "signed-in", user });
+  // Developer flag and credits come from /api/auth/me.
+  fetchMe(lang)
+    .then((me) => {
+      if (state.status === "signed-in" && me.user?.id === state.user.id) setState(signedIn(me, me.user));
+    })
+    .catch(() => {});
   return switched;
+}
+
+/** A research answer carries the credits left: keep the shown number current. */
+export function updateQuota(quota: ResearchQuota | undefined) {
+  if (!quota || state.status !== "signed-in") return;
+  setState({ ...state, quota });
 }
 
 /**
