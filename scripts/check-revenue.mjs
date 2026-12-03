@@ -194,6 +194,54 @@ await check("broken JSON shape → INVALID_AI_RESPONSE", () => {
   assert(code === "INVALID_AI_RESPONSE", `code ${code}`);
 });
 
+await check("scale must match: $4.5 billion never backs $45 million (and the other way)", () => {
+  const s = src("S1", "https://example.org/acme", "Acme profile", "Acme reported annual revenue of $4.5 billion in 2025.");
+  assert(one("Acme", s, { value: "$45 million", year: "2025" }).revenues[0] === null, "45 million vs 4.5 billion");
+  assert(one("Acme", s, { value: "$4.5 million", year: "2025" }).revenues[0] === null, "4.5 million vs 4.5 billion");
+  assert(one("Acme", s, { value: "$4.5 billion", year: "2025" }).revenues[0] !== null, "exact figure passes");
+  const t = src("S1", "https://example.org/acme", "Acme profile", "Acme revenue was $45 million last year.");
+  assert(one("Acme", t, { value: "$4.5 million" }).revenues[0] === null, "4.5 vs 45 million");
+});
+
+await check("same amount written differently still matches", () => {
+  const s = src("S1", "https://example.org/acme", "Acme profile", "Acme revenue: $73,600,000 (2021).");
+  assert(one("Acme", s, { value: "$73.6 million", year: "2021" }).revenues[0] !== null, "73,600,000 = 73.6 million");
+  const tr = src("S1", "https://example.org/acme", "Acme profili", "Acme'nin 2024 cirosu 1,2 milyar TL oldu.");
+  assert(one("Acme", tr, { value: "1.2 billion TL", year: "2024" }).revenues[0] !== null, "1,2 milyar = 1.2 billion");
+});
+
+await check("funding round with 'sales' further away is not revenue (Mustafa Emir's case)", () => {
+  const s = src("S1", "https://example.org/acme", "Acme raises Series B",
+    "Acme raised $45 million in a Series B round led by Big Ventures, after two years of strong sales growth.");
+  assert(one("Acme", s, { value: "$45 million" }).revenues[0] === null, "Series B");
+  const v = src("S1", "https://example.org/acme", "Acme", "Acme sales team grew; the company is now valued at $45 million.");
+  assert(one("Acme", v, { value: "$45 million" }).revenues[0] === null, "valuation closer than 'sales'");
+  const y = src("S1", "https://example.org/acme", "Acme", "Acme 45 milyon TL yatırım aldı; satışları artıyor.");
+  assert(one("Acme", y, { value: "45 milyon TL" }).revenues[0] === null, "Turkish yatırım");
+});
+
+await check("revenue word must be close to the figure (60 chars)", () => {
+  const far = src("S1", "https://example.org/acme", "Acme",
+    "Acme revenue details are in the annual filing published by the company for its shareholders, which lists $45 million.");
+  assert(one("Acme", far, { value: "$45 million" }).revenues[0] === null, "far revenue word");
+  const both = src("S1", "https://example.org/acme", "Acme",
+    "Acme raised $20 million in 2023. Its annual revenue reached $45 million in 2025.");
+  const r = one("Acme", both, { value: "$45 million", year: "2025" }).revenues[0];
+  assert(r && r.kind === "reported" && r.year === "2025", JSON.stringify(r));
+});
+
+await check("company's own report is preferred over an estimator site (Otter case)", () => {
+  const est = src("S1", "https://getlatka.com/companies/otter", "Otter revenue", "Otter.ai hit $100M ARR in 2025.");
+  const own = src("S2", "https://otter.ai/blog/100m", "Otter.ai reaches $100M ARR", "Otter.ai today announced it has surpassed $100M in ARR in 2025.");
+  const { revenues } = normalizeRevenue({
+    raw: { revenues: [{ companyId: "R1", found: true, kind: "reported", value: "$100M ARR", year: "2025", sourceIds: ["S1", "S2"] }] },
+    names: ["Otter.ai"], sources: [est, own], now: NOW,
+  });
+  const r = revenues[0];
+  assert(r && r.kind === "reported" && r.sourceHost === "otter.ai", JSON.stringify(r));
+  assert(r.sources[0].url === own.url && r.sources.length === 2, "own source first, both kept");
+});
+
 await check("findFigureWindow matches '4.5' with '$4.5M'", () => {
   assert(findFigureWindow("$4.5 million", "It has $4.5M ARR") !== null, "window");
 });

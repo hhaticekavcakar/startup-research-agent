@@ -400,7 +400,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                 {t("Yan yana karşılaştırma", "Side-by-side comparison")}
               </h3>
               <div className="mt-4 overflow-x-auto rounded-card border border-line-strong bg-surface shadow-hard-sm">
-                <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="bg-head text-head-ink">
                       <th scope="col" className="px-4 py-3 font-semibold">{t("Rakip", "Competitor")}</th>

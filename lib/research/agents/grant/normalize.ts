@@ -5,6 +5,7 @@ import { pick } from "../../../i18n";
 import { ResearchError } from "../../server/errors";
 import type { GrantKind, GrantProgram, GrantResearchResult, ResearchMeta, ResearchRequest } from "../../types";
 import { figureSupported, isUnitless, numberTokens } from "../market/normalize";
+import { needsEnglishTerms } from "../search-terms";
 import {
   addMissing,
   cleanText,
@@ -55,20 +56,89 @@ export function toGrantKind(value: unknown): GrantKind {
   return (KINDS as readonly string[]).includes(kind) ? (kind as GrantKind) : "other";
 }
 
+/** Month names (lowercase, no accents) → month index. Turkish and English. */
+const MONTHS: Record<string, number> = {
+  ocak: 0, subat: 1, mart: 2, nisan: 3, mayis: 4, haziran: 5,
+  temmuz: 6, agustos: 7, eylul: 8, ekim: 9, kasim: 10, aralik: 11,
+  january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
+  july: 6, august: 7, september: 8, october: 9, november: 10, december: 11,
+  jan: 0, feb: 1, mar: 2, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
+};
+
+const IS_YEAR = /^(?:19|20)\d{2}$/;
+
+/** Last moment of a day (or of the month when day is null); null if invalid. */
+function endOfDay(year: number, month: number, day: number | null): number | null {
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const d = day ?? last;
+  if (month < 0 || month > 11 || d < 1 || d > last) return null;
+  return Date.UTC(year, month, d, 23, 59, 59);
+}
+
 /**
- * True when the deadline lies before `now`: every year it names is in the
- * past, or it is a full date (e.g. "31 March 2025") before `now`. Text without
- * a date ("rolling", "sürekli açık") is never closed.
+ * Every full date in a deadline text, as timestamps (end of that day, UTC).
+ * Reads "31 Ekim 2026", "12 Ekim-31 Ekim 2026", "October 31, 2026",
+ * "31.10.2026", "31/10/2026", "2026-10-31" and "Ekim 2026" (end of month).
+ * Exported for tests.
+ */
+export function deadlineDates(deadline: string): number[] {
+  const dates: number[] = [];
+  const push = (y: number, m: number, d: number | null) => {
+    const t = endOfDay(y, m, d);
+    if (t !== null) dates.push(t);
+  };
+
+  // Numeric dates. "31.10.2026" and "31-10-2026" are day first. With "/" the
+  // order is unclear (US style), so the later reading is used: "possibly
+  // closed" must never be shown too early.
+  for (const m of deadline.matchAll(/(?<!\d)(\d{1,2})([./-])(\d{1,2})\2((?:19|20)\d{2})(?!\d)/g)) {
+    const a = Number(m[1]), b = Number(m[3]), y = Number(m[4]);
+    if (m[2] === "/") {
+      const options = [endOfDay(y, b - 1, a), endOfDay(y, a - 1, b)].filter((t): t is number => t !== null);
+      if (options.length > 0) dates.push(Math.max(...options));
+    } else push(y, b - 1, a);
+  }
+  for (const m of deadline.matchAll(/(?<!\d)((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})(?!\d)/g)) {
+    push(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  // Dates with a month name. Apostrophes split suffixes off ("Ekim'e").
+  const tokens = deadline
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(" ");
+  const isDay = (t: string | undefined) => !!t && /^\d{1,2}$/.test(t) && Number(t) >= 1 && Number(t) <= 31;
+  tokens.forEach((token, i) => {
+    const month = MONTHS[token];
+    if (month === undefined) return;
+    // "may" is also an English verb ("may change in 2026"): only with a day next to it.
+    if (token === "may" && !isDay(tokens[i - 1]) && !isDay(tokens[i + 1])) return;
+    const day = isDay(tokens[i - 1]) ? Number(tokens[i - 1]) : isDay(tokens[i + 1]) ? Number(tokens[i + 1]) : null;
+    // The year is the next one after the month ("12 Ekim-31 Ekim 2026"), else the one before it.
+    let year = tokens.slice(i + 1).find((t) => IS_YEAR.test(t));
+    if (!year) year = tokens.slice(0, i).reverse().find((t) => IS_YEAR.test(t));
+    if (year) push(Number(year), month, day);
+  });
+  return dates;
+}
+
+/**
+ * True when the deadline lies before `now`: its latest date is in the past
+ * (Turkish and English dates), or, when it has no full date, every year it
+ * names is in the past. Text without a date ("rolling", "sürekli açık") is
+ * never closed. A year alone ("2026 çağrısı") in the current year is not closed.
  */
 export function isPossiblyClosed(deadline: string | null, now: Date): boolean {
   if (!deadline) return false;
-  const years = (deadline.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number);
+  const dates = deadlineDates(deadline);
+  if (dates.length > 0) return Math.max(...dates) < now.getTime();
+  const years = (deadline.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/g) ?? []).map(Number);
   if (years.length === 0) return false;
-  const thisYear = now.getFullYear();
-  if (Math.max(...years) < thisYear) return true;
-  if (Math.max(...years) > thisYear) return false;
-  const parsed = Date.parse(deadline);
-  return Number.isFinite(parsed) && parsed < now.getTime();
+  return Math.max(...years) < now.getFullYear();
 }
 
 export function normalizeGrantResult(input: NormalizeGrantInput): GrantResearchResult {
@@ -93,7 +163,9 @@ export function normalizeGrantResult(input: NormalizeGrantInput): GrantResearchR
   const missingData: string[] = [];
   for (const item of raw.missingData) {
     const text = cleanText(item, MAX_MISSING_CHARS);
-    if (text) addMissing(missingData, text);
+    // English results sometimes got Turkish notes from the model; drop those
+    // (the fixed English notes below still say what is missing).
+    if (text && !(lang === "en" && needsEnglishTerms(text))) addMissing(missingData, text);
   }
 
   const programs: GrantProgram[] = [];

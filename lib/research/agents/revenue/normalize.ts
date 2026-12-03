@@ -141,23 +141,115 @@ function isEstimatorHost(host: string): boolean {
   return ESTIMATOR_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
+/** Characters on each side of the figure in which the revenue word must appear. */
+export const REVENUE_NEAR_CHARS = 60;
+
+/** Words that mean money raised or a company's worth, not revenue. */
+const FUNDING_WORD =
+  /(?<![\p{L}\p{N}])(?:rais\p{L}*|fund\p{L}*|series|seed|round|valuation|valued|worth|invest\p{L}*|market cap\p{L}*|ipo|yatırım\p{L}*|değerleme\p{L}*|piyasa değer\p{L}*|fon\p{L}*|aportes?|rodada|investimento)(?![\p{L}\p{N}])/giu;
+
+const NUMBER = /\d+(?:[.,]\d+)*/g;
+
+/** Scale words right after a number ("$4.5 billion", "$45M", "45 milyon"). */
+const SCALE_AFTER =
+  /^\s?(k|thousand|bin|m|mn|mm|mio|million|millions|milyon|millones|milhões|milhoes|b|bn|billion|billions|milyar|mrd|bilhões|bilhoes|t|tn|trillion|trilyon)(?![\p{L}])/iu;
+
+const SCALE_VALUES: Record<string, number> = {
+  k: 1e3, thousand: 1e3, bin: 1e3,
+  m: 1e6, mn: 1e6, mm: 1e6, mio: 1e6, million: 1e6, millions: 1e6, milyon: 1e6, millones: 1e6, milhões: 1e6, milhoes: 1e6,
+  b: 1e9, bn: 1e9, billion: 1e9, billions: 1e9, milyar: 1e9, mrd: 1e9, bilhões: 1e9, bilhoes: 1e9,
+  t: 1e12, tn: 1e12, trillion: 1e12, trilyon: 1e12,
+};
+
 /**
- * Finds a place in `text` where every number of `value` appears within
- * WINDOW_CHARS of the first one. Returns that window, or null.
+ * "1,200" / "1.200" → 1200 (a separator before exactly 3 digits groups
+ * thousands); "4.5" / "4,5" → 4.5.
  */
-export function findFigureWindow(value: string, text: string): string | null {
-  const wanted = numberTokens(value);
-  if (wanted.length === 0) return null;
-  const pattern = /\d+(?:[.,]\d+)*/g;
-  for (const match of text.matchAll(pattern)) {
-    if (match[0].replace(/[.,]/g, "") !== wanted[0]) continue;
-    const start = Math.max(0, (match.index ?? 0) - WINDOW_CHARS);
-    const end = Math.min(text.length, (match.index ?? 0) + match[0].length + WINDOW_CHARS);
+function parseNumber(token: string): number {
+  const parts = token.split(/[.,]/);
+  if (parts.length === 1) return Number(token);
+  const last = parts[parts.length - 1];
+  if (last.length === 3) return Number(parts.join(""));
+  return Number(`${parts.slice(0, -1).join("")}.${last}`);
+}
+
+/** The size of the number at `index` in `text`, with the scale word after it. */
+function magnitudeAt(text: string, token: string, index: number): number {
+  const after = text.slice(index + token.length, index + token.length + 14);
+  const scale = after.match(SCALE_AFTER);
+  return parseNumber(token) * (scale ? SCALE_VALUES[scale[1].toLowerCase()] ?? 1 : 1);
+}
+
+/** Same size within 0.5%: "$4.5 billion" ≠ "$45 million", "$73,600,000" = "$73.6 million". */
+function sameMagnitude(a: number, b: number): boolean {
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.005;
+}
+
+/** Distance from [from, to) to the nearest match of `pattern` in `text`, or Infinity. */
+function nearestDistance(pattern: RegExp, text: string, from: number, to: number): number {
+  const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  let best = Infinity;
+  for (const m of text.matchAll(global)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    const d = end <= from ? from - end : start >= to ? start - to : 0;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+interface FigureMatch {
+  /** WINDOW_CHARS on each side of the figure. */
+  window: string;
+  /** Where the figure is in the text. */
+  index: number;
+  length: number;
+}
+
+/**
+ * Finds places in `text` where the first number of `value` appears with the
+ * same size (scale words count: "$4.5 billion" never backs "$45 million") and
+ * every other number of `value` is within WINDOW_CHARS.
+ */
+function findFigures(value: string, text: string): FigureMatch[] {
+  const first = value.match(/\d+(?:[.,]\d+)*/); // not global: keeps .index
+  if (!first) return [];
+  // The first number is matched by size; any others ("$10–20 million") by digits.
+  const wanted = numberTokens(value).slice(1);
+  const size = magnitudeAt(value, first[0], first.index ?? 0);
+  const found: FigureMatch[] = [];
+  for (const match of text.matchAll(NUMBER)) {
+    const index = match.index ?? 0;
+    if (!sameMagnitude(magnitudeAt(text, match[0], index), size)) continue;
+    const start = Math.max(0, index - WINDOW_CHARS);
+    const end = Math.min(text.length, index + match[0].length + WINDOW_CHARS);
     const window = text.slice(start, end);
     const available = new Set(numberTokens(window));
-    if (wanted.every((token) => available.has(token))) return window;
+    if (wanted.every((token) => available.has(token))) found.push({ window, index, length: match[0].length });
   }
-  return null;
+  return found;
+}
+
+/**
+ * Finds a place in `text` that backs the figure `value` (same numbers, same
+ * size). Returns the WINDOW_CHARS window around it, or null.
+ */
+export function findFigureWindow(value: string, text: string): string | null {
+  return findFigures(value, text)[0]?.window ?? null;
+}
+
+/**
+ * True when the figure at this place is called revenue: a revenue word is
+ * within REVENUE_NEAR_CHARS, and no funding word ("raised", "Series B",
+ * "valuation", "yatırım"...) is as close or closer.
+ */
+function isRevenueFigure(text: string, figure: FigureMatch): boolean {
+  const from = figure.index;
+  const to = figure.index + figure.length;
+  const revenue = nearestDistance(REVENUE_WORD, text, from, to);
+  if (revenue > REVENUE_NEAR_CHARS) return false;
+  const funding = nearestDistance(FUNDING_WORD, text, from, to);
+  return revenue < funding;
 }
 
 interface Backing {
@@ -168,13 +260,19 @@ interface Backing {
 /** The source excerpt that backs `value` for `name`, or null (rules 1–3 above). */
 export function findBacking(name: string, value: string, source: GroundedSource): Backing | null {
   if (!source.snippet) return null;
-  const window = findFigureWindow(value, source.snippet);
-  if (!window) return null;
-  if (!REVENUE_WORD.test(window)) return null;
-  const nameNearby = mentionsName(name, window);
+  const text = source.snippet;
   const pageAboutCompany = mentionsName(name, source.title) || hostIsCompany(name, source.url);
-  if (!nameNearby && !pageAboutCompany) return null;
-  return { source, window };
+  for (const figure of findFigures(value, text)) {
+    if (!isRevenueFigure(text, figure)) continue;
+    if (!pageAboutCompany && !mentionsName(name, figure.window)) continue;
+    return { source, window: figure.window };
+  }
+  return null;
+}
+
+/** A source that states the figure itself: not an estimator site, no "estimated/expected". */
+function isPlainReport(backing: Backing): boolean {
+  return !isEstimatorHost(hostOf(backing.source.url)) && !ESTIMATE_WORD.test(backing.window);
 }
 
 /** Keeps the year only when its 4-digit year(s) are in the backing excerpt or title. */
@@ -244,6 +342,8 @@ export function normalizeRevenue(input: NormalizeRevenueInput): NormalizeRevenue
       return null;
     }
 
+    // Prefer the company's own or a news report over an estimator site.
+    backings.sort((a, b) => Number(isPlainReport(b)) - Number(isPlainReport(a)));
     const first = backings[0];
     const sources: SourceLink[] = backings.map((b) => ({ title: b.source.title, url: b.source.url }));
     return {
