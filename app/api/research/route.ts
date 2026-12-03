@@ -16,7 +16,8 @@ import type {
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 import { saveResearch } from "@/lib/history/store";
-import { consumeResearchCredit } from "@/lib/history/quota";
+import { UNLIMITED_QUOTA, consumeResearchCredit, refundResearchCredit } from "@/lib/history/quota";
+import { isDeveloperEmail } from "@/lib/auth/developers";
 import type { ResearchQuota } from "@/lib/research/types";
 import type { AuthUser } from "@/lib/research/types";
 import { isAuthEnabled } from "@/lib/supabase/config";
@@ -47,14 +48,20 @@ async function requireUserForRealResearch(
   return { ok: true, user, supabase };
 }
 
-/** Saves a complete real result to the user's history and adds `historyId` (best effort). */
+/**
+ * Saves a complete real result to the user's account history and adds
+ * `historyId` (best effort). Privacy: only when the user turned on "save to my
+ * account" (`saveToHistory: true` in the body) or is a developer (our test
+ * history). Otherwise nothing about the research is stored on our servers.
+ */
 async function withHistory(
   result: CompetitorResearchResult,
   user: AuthUser | null,
   supabase: SupabaseClient | null,
+  save: boolean,
 ): Promise<CompetitorResearchResult> {
   // Results with a failed agent are not saved (the client merges a later retry).
-  if (!user || !supabase || result.dataOrigin === "mock" || result.agentErrors) return result;
+  if (!save || !user || !supabase || result.dataOrigin === "mock" || result.agentErrors) return result;
   const historyId = await saveResearch(supabase, user, result);
   return historyId ? { ...result, historyId } : result;
 }
@@ -289,6 +296,13 @@ export async function POST(request: Request) {
     }
   }
 
+  // Developers: unlimited and always saved. Others: saved to the account only
+  // when they turned on "save to my account" (off by default, privacy).
+  const developer = isDeveloperEmail(auth.user?.email);
+  const save = developer || (body as { saveToHistory?: unknown } | null)?.saveToHistory === true;
+  // Set when a credit was used, so it can be refunded if the research fails completely.
+  let usageId: number | null = null;
+
   let providerName = mode === "demo" ? "mock" : (process.env.RESEARCH_PROVIDER ?? "mock");
   try {
     const provider = getResearchProvider(mode);
@@ -303,6 +317,7 @@ export async function POST(request: Request) {
         { ...cached, meta: { ...(cached.meta ?? { provider: provider.name }), cached: true } },
         auth.user,
         auth.supabase,
+        save,
       );
       logRequest({
         provider: provider.name,
@@ -318,7 +333,9 @@ export async function POST(request: Request) {
     //     (atomic in the database). Cache hits above and retries use none.
     //     If the check itself fails, refuse instead of running unlimited.
     let quota: ResearchQuota | undefined;
-    if (auth.user && auth.supabase && provider.name !== "mock") {
+    if (developer && provider.name !== "mock") {
+      quota = UNLIMITED_QUOTA;
+    } else if (auth.user && auth.supabase && provider.name !== "mock") {
       let credit;
       try {
         credit = await consumeResearchCredit(auth.supabase);
@@ -335,6 +352,7 @@ export async function POST(request: Request) {
         );
       }
       quota = credit.quota;
+      usageId = credit.usageId;
     }
 
     // 6. Run the research: competitor, market and grant agents in parallel. If one
@@ -350,14 +368,14 @@ export async function POST(request: Request) {
     if (result.dataOrigin !== "mock" && !result.agentErrors) setCachedResult(cacheKey, result);
 
     // 8. Signed-in users: save to their history (adds `historyId`).
-    const saved = await withHistory(result, auth.user, auth.supabase);
+    const saved = await withHistory(result, auth.user, auth.supabase, save);
     logRequest({
       provider: provider.name,
       httpStatus: 200,
       cache: "miss",
       durationMs: Date.now() - startedAt,
       saved: saved.historyId ? "yes" : undefined,
-      credits: quota ? `${quota.used}/${quota.limit}` : undefined,
+      credits: quota ? (quota.unlimited ? "developer" : `${quota.used}/${quota.limit}`) : undefined,
       ...resultLogFields(result),
     });
     // `quota` is per-request (not saved, not cached): credits left after this research.
@@ -366,11 +384,14 @@ export async function POST(request: Request) {
     // 8. Known errors keep their code; everything else is INTERNAL_ERROR.
     const known = isResearchError(err) ? err : null;
     const code: ResearchErrorCode = known?.code ?? "INTERNAL_ERROR";
+    // The whole request failed with no result: give the credit back.
+    const refunded = usageId ? await refundResearchCredit(usageId) : false;
     logRequest({
       provider: providerName,
       httpStatus: known?.httpStatus ?? 500,
       code,
       durationMs: Date.now() - startedAt,
+      refunded: usageId ? (refunded ? "yes" : "no") : undefined,
       note: known?.logNote ? `"${known.logNote}"` : undefined,
     });
     // Full details (SDK message, stack) go to the server log only.

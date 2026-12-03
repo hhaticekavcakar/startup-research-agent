@@ -359,5 +359,16 @@ check("gaps: only what the sources state; unknown ids dropped; missing field →
   assert(Array.isArray(none.gaps) && none.gaps.length === 0, "missing gaps → empty list");
 });
 
+const { isDeveloperEmail } = await import("../lib/auth/developers.ts");
+check("developers: DEVELOPER_EMAILS list, case-insensitive, empty = nobody", () => {
+  const saved = process.env.DEVELOPER_EMAILS;
+  process.env.DEVELOPER_EMAILS = " Ekip@Mail.com , ikinci@x.org ";
+  assert(isDeveloperEmail("ekip@mail.com") && isDeveloperEmail("IKINCI@x.org"), "listed emails match");
+  assert(!isDeveloperEmail("baska@mail.com") && !isDeveloperEmail(null) && !isDeveloperEmail(""), "others do not");
+  process.env.DEVELOPER_EMAILS = "";
+  assert(!isDeveloperEmail("ekip@mail.com"), "empty list → nobody is a developer");
+  process.env.DEVELOPER_EMAILS = saved;
+});
+
 console.log(failed === 0 ? "\nTüm kontroller geçti." : `\n${failed} kontrol başarısız.`);
 process.exit(failed === 0 ? 0 : 1);

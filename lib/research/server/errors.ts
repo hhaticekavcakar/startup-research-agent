@@ -45,7 +45,7 @@ export const ERROR_MESSAGES_TR: Record<ResearchErrorCode, string> = {
   AUTH_UNAVAILABLE: "Hesap sistemi şu anda kullanılamıyor. Lütfen yöneticiye bildir.",
   NOT_FOUND: "Kayıt bulunamadı.",
   RESEARCH_LIMIT_REACHED:
-    "Araştırma hakkın doldu. Daha fazla araştırma için proje ekibine yaz. Demo modunu kullanmaya devam edebilirsin.",
+    "Beta sürümünde 2 gerçek araştırma hakkın vardı ve kullandın. Demo modunu kullanmaya devam edebilirsin.",
   INTERNAL_ERROR: "Araştırma sırasında beklenmeyen bir hata oluştu.",
 };
 
@@ -67,7 +67,7 @@ export const ERROR_MESSAGES_EN: Record<ResearchErrorCode, string> = {
   AUTH_UNAVAILABLE: "The account system is not available right now. Please tell the administrator.",
   NOT_FOUND: "Not found.",
   RESEARCH_LIMIT_REACHED:
-    "You have used all your research credits. Contact the project team for more. You can still use Demo mode.",
+    "In the beta you had 2 real researches and you have used them. You can keep using Demo mode.",
   INTERNAL_ERROR: "An unexpected error occurred during the research.",
 };
 
