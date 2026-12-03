@@ -53,7 +53,8 @@ async function post(body, { query = "", raw = false, headers = {} } = {}) {
 
 /** Error responses must not leak keys, stacks or raw SDK messages. */
 function looksClean(text) {
-  return !/AIza|stack|at\s+\w+\s*\(|GEMINI_API_KEY|ApiError|node_modules/i.test(text);
+  // "\bat": a stack-trace line ("at fn ("), not a word ending in "-at" ("Şubat 2020 (").
+  return !/AIza|stack|\bat\s+\w+\s*\(|GEMINI_API_KEY|ApiError|node_modules/i.test(text);
 }
 
 // ---------------------------------------------------------------------------
