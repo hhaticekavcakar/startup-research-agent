@@ -151,6 +151,33 @@ await check("English requests get English fixed texts", () => {
   assert(r2.missingData.some((m) => m.startsWith("The amount for")), "EN amount message");
 });
 
+await check("isPossiblyClosed: Turkish and numeric dates (Mustafa Emir's KOSGEB case)", () => {
+  assert(isPossiblyClosed("12 Ekim-31 Ekim 2026", NOW) === true, "TR range, past");
+  assert(isPossiblyClosed("31 Ekim 2026", NOW) === true, "TR date, past");
+  assert(isPossiblyClosed("31 Aralık 2026", NOW) === false, "TR date, later this year");
+  assert(isPossiblyClosed("15 Şubat 2026", NOW) === true && isPossiblyClosed("15 subat 2026", NOW) === true, "Şubat with/without accents");
+  assert(isPossiblyClosed("30 Nisan 2026'ya kadar", NOW) === true, "Turkish suffix");
+  assert(isPossiblyClosed("31.03.2026", NOW) === true && isPossiblyClosed("31.12.2026", NOW) === false, "dd.mm.yyyy");
+  assert(isPossiblyClosed("2026-10-31", NOW) === true, "ISO");
+  assert(isPossiblyClosed("10/12/2026", NOW) === false, "slash: the later reading (12 Oct or 10 Dec) is used → 10 Dec, still open");
+  assert(isPossiblyClosed("October 31, 2026", NOW) === true && isPossiblyClosed("Dec 20, 2026", NOW) === false, "English month first");
+  assert(isPossiblyClosed("Kasım 2026", NOW) === true && isPossiblyClosed("Aralık 2026", NOW) === false, "month only → end of month");
+  assert(isPossiblyClosed("1 Kasım 2026 - 31 Ocak 2027", NOW) === false, "range into next year is open");
+  assert(isPossiblyClosed("Dates may change in 2026", NOW) === false, "'may' as a verb is not May");
+  assert(isPossiblyClosed("2026 çağrısı", NOW) === false && isPossiblyClosed("2025 çağrısı", NOW) === true, "year only");
+});
+
+await check("English results drop Turkish notes from the model", () => {
+  const r = normalizeGrantResult({
+    raw: raw([program()], { missingData: ["Destek tutarları bulunamadı", "Eligibility for students is unclear"] }),
+    sources, request: requestEn, now: NOW,
+  });
+  assert(!r.missingData.includes("Destek tutarları bulunamadı"), "Turkish note dropped");
+  assert(r.missingData.includes("Eligibility for students is unclear"), "English note kept");
+  const tr = norm([program()], { missingData: ["Destek tutarları bulunamadı"] });
+  assert(tr.missingData.includes("Destek tutarları bulunamadı"), "Turkish result keeps it");
+});
+
 await check("missing or wrong top-level fields → INVALID_AI_RESPONSE", () => {
   for (const bad of [null, {}, { summary: "x", programs: {}, missingData: [] }, { summary: 1, programs: [], missingData: [] }, { summary: "x", programs: [] }]) {
     try {
