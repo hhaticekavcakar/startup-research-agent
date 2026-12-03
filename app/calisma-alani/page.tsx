@@ -23,12 +23,12 @@ export default function WorkspacePage() {
           <section className="rounded-card bg-tag px-5 py-4 text-tag-ink">
             <p className="font-mono text-[11px] font-medium tracking-wider"><L tr="YOL HARİTASINDA" en="ON THE ROADMAP" /></p>
             <p className="mt-1 font-display text-xl font-bold leading-snug">
-              <L tr="Patent ve hibe araştırması" en="Patent and grant research" />
+              <L tr="Patent araştırması" en="Patent research" />
             </p>
             <p className="mt-1 text-sm leading-6">
               <L
-                tr="Bugün rakip ve pazar araştırması çalışıyor."
-                en="Competitor and market research work today."
+                tr="Bugün rakip, pazar ve hibe araştırması çalışıyor."
+                en="Competitor, market and grant research work today."
               />
             </p>
           </section>

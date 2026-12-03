@@ -362,6 +362,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
                   <option value="">{t("Hiçbiri", "None")}</option>
                   <option value="market">{t("Pazar ajanı", "Market agent")}</option>
                   <option value="competitor">{t("Rakip ajanı", "Competitor agent")}</option>
+                  <option value="grant">{t("Hibe ajanı", "Grant agent")}</option>
                 </select>
               </label>
             </div>

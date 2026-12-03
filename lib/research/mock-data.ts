@@ -6,7 +6,7 @@
  * a domain reserved for documentation. Replace this module with a real
  * provider (see lib/research/providers) once the AI backend is ready.
  */
-import type { Competitor, MarketFinding, MarketResearchResult } from "./types";
+import type { Competitor, GrantResearchResult, MarketFinding, MarketResearchResult } from "./types";
 
 export const MOCK_COMPETITORS: Competitor[] = [
   {
@@ -24,6 +24,13 @@ export const MOCK_COMPETITORS: Competitor[] = [
       { title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" },
     ],
     verification: "unverified",
+    revenue: {
+      kind: "reported",
+      value: "12 milyon TL (örnek)",
+      year: "2025",
+      sourceHost: "example.com",
+      sources: [{ title: "Örnek kaynak — basın haberi", url: "https://example.com/demo-rakip-a/ciro" }],
+    },
   },
   {
     id: "demo-competitor-b",
@@ -41,6 +48,13 @@ export const MOCK_COMPETITORS: Competitor[] = [
       { title: "Örnek kaynak — basın bülteni", url: "https://example.com/demo-rakip-b/basin" },
     ],
     verification: "unverified",
+    revenue: {
+      kind: "estimate",
+      value: "4,5 milyon USD (örnek)",
+      year: null,
+      sourceHost: "example.com",
+      sources: [{ title: "Örnek kaynak — şirket veri sitesi tahmini", url: "https://example.com/demo-rakip-b/tahmin" }],
+    },
   },
   {
     id: "demo-competitor-c",
@@ -53,6 +67,7 @@ export const MOCK_COMPETITORS: Competitor[] = [
       { title: "Örnek kaynak — uygulama mağazası sayfası", url: "https://example.com/demo-rakip-c" },
     ],
     verification: "unverified",
+    revenue: null,
   },
 ];
 
@@ -136,4 +151,55 @@ export const MOCK_MARKET: MarketResearchResult = {
     "1 bulgu için web kaynağı bulunamadı",
     "Pazar büyüklüğü için güncel (2025) rakam bulunamadı (demo modunda araştırılmadı)",
   ],
+};
+
+/**
+ * Fictional grant programs for the demo. Names, amounts and dates are invented
+ * (never real program names). One program has no amount and one is marked
+ * "possibly closed" to show how those states are displayed.
+ */
+const DEMO_CALL = { title: "Örnek kaynak — destek programı çağrısı", url: "https://example.com/demo-hibe-cagrisi" };
+const DEMO_ACCELERATOR = { title: "Örnek kaynak — hızlandırıcı programı", url: "https://example.com/demo-hizlandirici" };
+const DEMO_CONTEST = { title: "Örnek kaynak — girişim yarışması", url: "https://example.com/demo-yarisma" };
+
+export const MOCK_GRANT: GrantResearchResult = {
+  status: "completed",
+  summary:
+    "Kurgusal örnek: Bu bölümdeki programlar arayüzü göstermek için uydurulmuştur; gerçek hibe veya destek programı değildir.",
+  programs: [
+    {
+      name: "Demo Girişim Hibesi",
+      provider: "Kurgusal Kalkınma Kurumu",
+      kind: "grant",
+      amount: "Kurgusal 500.000 ₺",
+      deadline: "Sürekli açık (kurgusal)",
+      eligibility: "Kurgusal örnek: Kuruluşunun ilk iki yılındaki teknoloji girişimleri.",
+      fit: "Kurgusal örnek: Fikir, programın desteklediği dijital tarım alanında.",
+      possiblyClosed: false,
+      sources: [DEMO_CALL],
+    },
+    {
+      name: "Demo Öğrenci Hızlandırıcısı",
+      provider: "Kurgusal Üniversite Teknoparkı",
+      kind: "accelerator",
+      amount: null,
+      deadline: "15 Mart 2099 (kurgusal)",
+      eligibility: "Kurgusal örnek: Lisans ve yüksek lisans öğrencilerinden oluşan ekipler.",
+      fit: "Kurgusal örnek: Öğrenci ekiplerinin mobil uygulama fikirlerini destekliyor.",
+      possiblyClosed: false,
+      sources: [DEMO_ACCELERATOR],
+    },
+    {
+      name: "Demo İnovasyon Yarışması",
+      provider: "Kurgusal Teknoloji Vakfı",
+      kind: "competition",
+      amount: "Kurgusal 100.000 ₺ ödül",
+      deadline: "1 Şubat 2020 (kurgusal)",
+      eligibility: "Kurgusal örnek: Erken aşama girişimler.",
+      fit: "Kurgusal örnek: Tarım teknolojisi kategorisi var.",
+      possiblyClosed: true,
+      sources: [DEMO_CONTEST],
+    },
+  ],
+  missingData: ["Demo Öğrenci Hızlandırıcısı için destek tutarı bulunamadı (demo modunda araştırılmadı)"],
 };

@@ -15,12 +15,19 @@ export function mergeRetryResult(
   let next: CompetitorResearchResult = current;
   if (retried.agent === "market" && retried.market) {
     next = { ...current, market: retried.market };
+  } else if (retried.agent === "grant" && retried.grant) {
+    next = { ...current, grant: retried.grant };
   } else if (retried.agent === "competitor" && retried.competitor) {
-    // Competitor fields come from the fresh result; the market stays as it was.
-    const { market: _m, agentErrors: _e, ...competitor } = retried.competitor;
+    // Competitor fields come from the fresh result; market and grants stay as they were.
+    const { market: _m, grant: _g, agentErrors: _e, ...competitor } = retried.competitor;
     void _m;
+    void _g;
     void _e;
-    next = { ...competitor, ...(current.market ? { market: current.market } : {}) };
+    next = {
+      ...competitor,
+      ...(current.market ? { market: current.market } : {}),
+      ...(current.grant ? { grant: current.grant } : {}),
+    };
   } else {
     return current;
   }

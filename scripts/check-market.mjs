@@ -385,7 +385,7 @@ await check("both succeed → competitor result + market, no agentErrors, ran in
   let overlap = false, running = 0;
   const slow = (value) => async () => { running++; if (running === 2) overlap = true; await new Promise((r) => setTimeout(r, 40)); running--; return value; };
   const p = stubProvider({ competitor: slow(competitorResult), market: slow(marketResult) });
-  const r = await runResearch(p, request);
+  const r = await runResearch(p, request, { includeGrant: false });
   assert(r.competitors.length === 1 && r.market?.segments.length === 1 && !r.agentErrors, "combined result");
   assert(overlap, "agents must run at the same time");
   assert(r.summary === competitorResult.summary && r.status === "completed", "competitor fields unchanged (API stays compatible)");
@@ -393,7 +393,7 @@ await check("both succeed → competitor result + market, no agentErrors, ran in
 
 await check("market fails → competitor results kept, agentErrors.market set, HTTP-200-style", async () => {
   const p = stubProvider({ competitor: ok(competitorResult), market: fail(new ResearchError("QUOTA_EXCEEDED", { retryAfterSeconds: 30 })) });
-  const r = await runResearch(p, request);
+  const r = await runResearch(p, request, { includeGrant: false });
   assert(r.competitors.length === 1 && r.status === "completed", "competitor results intact");
   assert(r.market === undefined, "no market result");
   assert(r.agentErrors?.market?.code === "QUOTA_EXCEEDED" && r.agentErrors.market.retryAfterSeconds === 30, "market failure reported");
@@ -402,7 +402,7 @@ await check("market fails → competitor results kept, agentErrors.market set, H
 
 await check("competitor fails → market results kept, competitors empty, status failed", async () => {
   const p = stubProvider({ competitor: fail(new ResearchError("UPSTREAM_ERROR")), market: ok(marketResult) });
-  const r = await runResearch(p, request);
+  const r = await runResearch(p, request, { includeGrant: false });
   assert(r.market?.marketSize.length === 1, "market results intact");
   assert(r.competitors.length === 0 && r.status === "failed", "competitor side empty and failed");
   assert(r.agentErrors?.competitor?.code === "UPSTREAM_ERROR" && r.agentErrors.market === undefined, "competitor failure reported");
@@ -412,7 +412,7 @@ await check("competitor fails → market results kept, competitors empty, status
 await check("both fail → competitor error is thrown (same as before the market agent)", async () => {
   const p = stubProvider({ competitor: fail(new ResearchError("CONFIG_MISSING_API_KEY")), market: fail(new ResearchError("QUOTA_EXCEEDED")) });
   try {
-    await runResearch(p, request);
+    await runResearch(p, request, { includeGrant: false });
   } catch (err) {
     assert(err.code === "CONFIG_MISSING_API_KEY", `expected the competitor error, got ${err.code}`);
     return;
@@ -422,11 +422,11 @@ await check("both fail → competitor error is thrown (same as before the market
 
 await check("market agent off → market never called; competitor error still thrown", async () => {
   const p = stubProvider({ competitor: ok(competitorResult), market: ok(marketResult) });
-  const r = await runResearch(p, request, { includeMarket: false });
+  const r = await runResearch(p, request, { includeMarket: false, includeGrant: false });
   assert(p.calls.market === 0 && r.market === undefined && !r.agentErrors, "no market call, no market, no error");
   const q = stubProvider({ competitor: fail(new ResearchError("UPSTREAM_TIMEOUT")), market: ok(marketResult) });
   try {
-    await runResearch(q, request, { includeMarket: false });
+    await runResearch(q, request, { includeMarket: false, includeGrant: false });
   } catch (err) {
     assert(err.code === "UPSTREAM_TIMEOUT" && q.calls.market === 0, "competitor error thrown, market not called");
     return;
@@ -437,14 +437,14 @@ await check("market agent off → market never called; competitor error still th
 await check("unexpected errors → generic message, original text never reaches the client", async () => {
   const secret = "AIzaSySECRET-key stack at foo (node_modules/x)";
   const p = stubProvider({ competitor: ok(competitorResult), market: fail(new Error(secret)) });
-  const r = await runResearch(p, request);
+  const r = await runResearch(p, request, { includeGrant: false });
   const json = JSON.stringify(r.agentErrors);
   assert(r.agentErrors.market.code === "INTERNAL_ERROR" && !json.includes("AIza") && !json.includes("node_modules"), "no leak");
 });
 
 await check("synchronous throw inside a provider method is handled like a rejection", async () => {
   const p = stubProvider({ competitor: ok(competitorResult), market: () => { throw new ResearchError("UPSTREAM_ERROR"); } });
-  const r = await runResearch(p, request);
+  const r = await runResearch(p, request, { includeGrant: false });
   assert(r.competitors.length === 1 && r.agentErrors?.market?.code === "UPSTREAM_ERROR", "isolated");
 });
 
@@ -453,7 +453,7 @@ await check("mock provider: demo market is clearly fictional, sourced, and keeps
   assert(MOCK_MARKET.marketSize.every((m) => /kurgusal/i.test(m.value) && /kurgusal/i.test(m.period)), "every demo figure says kurgusal");
   assert(MOCK_MARKET.marketSize[0].scope !== MOCK_MARKET.marketSize[1].scope, "different scopes");
   assert(MOCK_MARKET.marketSize.every((m) => m.sources.every((s) => s.url.startsWith("https://example.com/"))), "demo sources are example.com");
-  const r = await runResearch({ ...mockProvider, runCompetitorResearch: async () => ({ ...competitorResult, dataOrigin: "mock" }) }, request);
+  const r = await runResearch({ ...mockProvider, runCompetitorResearch: async () => ({ ...competitorResult, dataOrigin: "mock" }) }, request, { includeGrant: false });
   assert(r.market === MOCK_MARKET || r.market?.segments.length === 2, "mock market is returned");
 });
 

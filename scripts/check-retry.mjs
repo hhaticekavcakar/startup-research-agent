@@ -123,12 +123,12 @@ await check("orchestrator: failed agent gets a retryToken only when search resul
     runCompetitorResearch: async () => competitorResult,
     runMarketResearch: async () => { throw withSources; },
   };
-  const r1 = await runResearch(p1, request, { includeMarket: true });
+  const r1 = await runResearch(p1, request, { includeMarket: true, includeGrant: false });
   const token = r1.agentErrors?.market?.retryToken;
   assert(typeof token === "string" && verifyRetryToken(token, "market"), "market failure → valid token");
 
   const p2 = { ...p1, runMarketResearch: async () => { throw new ResearchError("UPSTREAM_ERROR"); } };
-  const r2 = await runResearch(p2, request, { includeMarket: true });
+  const r2 = await runResearch(p2, request, { includeMarket: true, includeGrant: false });
   assert(r2.agentErrors?.market && r2.agentErrors.market.retryToken === undefined, "no search results → no token (e.g. the search itself failed)");
 });
 

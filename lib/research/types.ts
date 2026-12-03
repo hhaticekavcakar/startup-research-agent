@@ -69,6 +69,36 @@ export interface Competitor {
    * excerpt), so a cited source may be about another company. Optional.
    */
   sourceMismatch?: boolean;
+  /**
+   * Revenue lookup (one shared web search for all competitors):
+   *  - object → a figure that a search result states next to this company's
+   *    name and a revenue word;
+   *  - null → searched, nothing reliable found ("Ciro bulunamadı");
+   *  - absent → not searched (lookup off, failed, retry, or an older result).
+   */
+  revenue?: RevenueInfo | null;
+}
+
+/**
+ * "reported": the company or the press states the figure.
+ * "estimate": a third party estimates or projects it (ZoomInfo, "expected to"...).
+ */
+export type RevenueKind = "reported" | "estimate";
+
+/**
+ * One revenue figure exactly as a source writes it. Never computed or
+ * estimated by us or by the model.
+ */
+export interface RevenueInfo {
+  kind: RevenueKind;
+  /** As written in the source, e.g. "$4.5 million ARR". */
+  value: string;
+  /** Year or period the source gives; null → shown as "year not stated". */
+  year: string | null;
+  /** Host of the source that states it, e.g. "zoominfo.com". */
+  sourceHost: string;
+  /** At least one; each states the figure next to the company's name. */
+  sources: SourceLink[];
 }
 
 export interface CompetitorResearchResult {
@@ -92,6 +122,8 @@ export interface CompetitorResearchResult {
   meta?: ResearchMeta;
   /** Market Research Agent output. Absent when that agent is off or failed (see `agentErrors`). */
   market?: MarketResearchResult;
+  /** Grant Research Agent output. Absent when that agent is off or failed (see `agentErrors`). */
+  grant?: GrantResearchResult;
   /**
    * Set when one agent failed but the other one succeeded, so its results are
    * still delivered. When the competitor agent failed, `status` is "failed" and
@@ -163,6 +195,43 @@ export interface MarketResearchResult {
   meta?: ResearchMeta;
 }
 
+/** Kind of support program, as the source describes it. */
+export type GrantKind = "grant" | "accelerator" | "competition" | "loan" | "tax-incentive" | "other";
+
+/**
+ * One grant or support program found by the Grant Research Agent. Every
+ * program has at least one source that names it; amount and deadline are only
+ * shown as the source writes them, never estimated.
+ */
+export interface GrantProgram {
+  /** Program name as the source writes it. */
+  name: string;
+  /** Who runs it (ministry, agency, foundation, company). */
+  provider: string;
+  kind: GrantKind;
+  /** As written in the source, with currency; null when not found or not supported by the source text. */
+  amount: string | null;
+  /** As written in the source ("rolling", "31 March 2027"); null when not found. */
+  deadline: string | null;
+  /** Who can apply, per the source. */
+  eligibility: string;
+  /** Why it fits this idea, based on the source. */
+  fit: string;
+  /** True when the stated deadline or call year is before the research date. */
+  possiblyClosed: boolean;
+  /** Always at least one: a program without a source is dropped. */
+  sources: SourceLink[];
+}
+
+export interface GrantResearchResult {
+  status: Exclude<ResearchStatus, "failed">;
+  summary: string;
+  programs: GrantProgram[];
+  /** Information the grant research could not find. */
+  missingData: string[];
+  meta?: ResearchMeta;
+}
+
 export interface AgentFailure {
   code: ResearchErrorCode;
   /** User-facing Turkish message (same text the API uses for whole-request errors). */
@@ -179,20 +248,22 @@ export interface AgentFailure {
 export interface AgentErrors {
   competitor?: AgentFailure;
   market?: AgentFailure;
+  grant?: AgentFailure;
 }
 
 /** Which agent a retry token re-runs. */
-export type RetryAgent = "competitor" | "market";
+export type RetryAgent = "competitor" | "market" | "grant";
 
 /** Response of `POST /api/research?retry=<agent>`: only that agent's fresh result. */
 export interface RetryResponse {
   agent: RetryAgent;
   competitor?: CompetitorResearchResult;
   market?: MarketResearchResult;
+  grant?: GrantResearchResult;
 }
 
 /** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
-export type SimulatedAgentError = "competitor" | "market";
+export type SimulatedAgentError = "competitor" | "market" | "grant";
 
 /** Machine-readable error codes returned by the research API. */
 export type ResearchErrorCode =

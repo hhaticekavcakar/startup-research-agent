@@ -5,6 +5,7 @@ import { CAUTION_KINDS, classifySource, sourceKindLabel } from "@/lib/research/s
 import type {
   Competitor,
   CompetitorResearchResult,
+  GrantResearchResult,
   MarketFinding,
   MarketResearchResult,
   ResearchStatus,
@@ -21,6 +22,7 @@ import {
   VerificationBadge,
   sourceHost,
 } from "./CompetitorCard";
+import { GrantSection } from "./GrantSection";
 import { FindingList, MarketSection } from "./MarketSection";
 
 const STATUS_STYLES: Record<ResearchStatus, { label: string; labelEn: string; className: string }> = {
@@ -57,7 +59,7 @@ interface IndexedSource {
 /**
  * Numbers every unique source URL once, in order of first appearance.
  * Competitor sources come first, so their numbers do not depend on the market
- * results; market sources continue the numbering.
+ * results; market sources continue the numbering, then grant sources.
  */
 function buildSourceIndex(
   competitors: Competitor[],
@@ -65,6 +67,7 @@ function buildSourceIndex(
   marketCitedBy: string,
   gaps: MarketFinding[] = [],
   gapsCitedBy = "",
+  grant?: GrantResearchResult,
 ): IndexedSource[] {
   const byUrl = new Map<string, IndexedSource>();
   const add = (source: SourceLink, citedBy: string) => {
@@ -78,6 +81,7 @@ function buildSourceIndex(
 
   for (const competitor of competitors) {
     for (const source of competitor.sources) add(source, competitor.name);
+    for (const source of competitor.revenue?.sources ?? []) add(source, competitor.name);
   }
   for (const gap of gaps) {
     for (const source of gap.sources) add(source, gapsCitedBy);
@@ -95,6 +99,9 @@ function buildSourceIndex(
     for (const entry of marketEntries) {
       for (const source of entry.sources) add(source, marketCitedBy);
     }
+  }
+  for (const program of grant?.programs ?? []) {
+    for (const source of program.sources) add(source, program.name);
   }
   return [...byUrl.values()];
 }
@@ -149,6 +156,9 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
   const competitorFailure = result.agentErrors?.competitor;
   const marketFailure = result.agentErrors?.market;
   const marketMissing = market?.missingData ?? [];
+  const grant = result.grant;
+  const grantFailure = result.agentErrors?.grant;
+  const grantMissing = grant?.missingData ?? [];
 
   const sources = buildSourceIndex(
     result.competitors,
@@ -156,9 +166,12 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
     t("Pazar araştırması", "Market research"),
     result.gaps,
     t("Rakiplerin eksikleri", "Competitor gaps"),
+    grant,
   );
   const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
   const pricedCount = result.competitors.filter((c) => c.pricing !== null).length;
+  /** The revenue column only exists when the revenue lookup ran. */
+  const hasRevenue = result.competitors.some((c) => c.revenue !== undefined);
 
   const meta: { label: string; value: string }[] = [
     { label: t("Pazar", "Market"), value: getMarketLabel(result.request.targetMarket, lang) },
@@ -182,15 +195,18 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
     { label: t("Fiyatı bulunan", "Priced"), value: `${pricedCount}/${result.competitors.length}` },
     {
       label: t("Eksik bilgi", "Missing info"),
-      value: String(result.missingData.length + marketMissing.length),
+      value: String(result.missingData.length + marketMissing.length + grantMissing.length),
     },
   ];
 
-  /** In-page links; the market link only exists when that agent returned something. */
+  /** In-page links; the market and grant links only exist when that agent returned something. */
   const sections: { href: string; label: string }[] = [
     { href: "#competitors-heading", label: t("Rakipler", "Competitors") },
     ...(market || marketFailure
       ? [{ href: "#market-heading", label: t("Pazar araştırması", "Market research") }]
+      : []),
+    ...(grant || grantFailure
+      ? [{ href: "#grants-heading", label: t("Hibeler", "Grants") }]
       : []),
     ...(sources.length > 0 ? [{ href: "#sources-heading", label: t("Kaynakça", "Sources") }] : []),
   ];
@@ -332,10 +348,10 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                   title={t("Rakip araştırması tamamlanamadı", "Competitor research could not be completed")}
                   failure={competitorFailure}
                   detail={
-                    market
+                    market || grant
                       ? t(
-                          "Pazar araştırması sonuçları bundan etkilenmedi.",
-                          "The market research results were not affected.",
+                          "Diğer araştırma sonuçları bundan etkilenmedi.",
+                          "The other research results were not affected.",
                         )
                       : undefined
                   }
@@ -384,11 +400,14 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                 {t("Yan yana karşılaştırma", "Side-by-side comparison")}
               </h3>
               <div className="mt-4 overflow-x-auto rounded-card border border-line-strong bg-surface shadow-hard-sm">
-                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="bg-head text-head-ink">
                       <th scope="col" className="px-4 py-3 font-semibold">{t("Rakip", "Competitor")}</th>
                       <th scope="col" className="px-4 py-3 font-semibold">{t("Fiyatlandırma", "Pricing")}</th>
+                      {hasRevenue && (
+                        <th scope="col" className="px-4 py-3 font-semibold">{t("Ciro", "Revenue")}</th>
+                      )}
                       <th scope="col" className="px-4 py-3 font-semibold">{t("Ana özellikler", "Main features")}</th>
                       <th scope="col" className="px-4 py-3 font-semibold">{t("Kaynak", "Source")}</th>
                       <th scope="col" className="px-4 py-3 font-semibold">{t("Durum", "Status")}</th>
@@ -420,6 +439,28 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                             <NotFound />
                           )}
                         </td>
+                        {hasRevenue && (
+                          <td className="max-w-48 px-4 py-4 text-ink-soft">
+                            {competitor.revenue ? (
+                              <>
+                                <span className="break-words font-semibold text-ink">
+                                  {competitor.revenue.value}
+                                </span>
+                                <span className="mt-0.5 block text-xs leading-5">
+                                  {competitor.revenue.kind === "reported"
+                                    ? t("Açıklanmış", "Reported")
+                                    : t("Tahmini", "Estimate")}
+                                  {" · "}
+                                  {competitor.revenue.year ?? t("Yılı belirtilmemiş", "Year not stated")}
+                                </span>
+                              </>
+                            ) : competitor.revenue === null ? (
+                              <NotFound />
+                            ) : (
+                              <span className="italic text-ink-faint">{t("Aranmadı", "Not searched")}</span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-4 py-4 text-ink-soft">
                           {competitor.mainFeatures.length > 0 ? (
                             <ul className="space-y-1">
@@ -463,11 +504,19 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
             refNumbers={refNumbers}
             onRetryAgent={onRetryAgent}
           />
+
+          {/* Grants and support programs */}
+          <GrantSection
+            grant={grant}
+            failure={grantFailure}
+            refNumbers={refNumbers}
+            onRetryAgent={onRetryAgent}
+          />
         </div>
 
         <div className="min-w-0 space-y-6">
           {/* Missing data */}
-          {(result.missingData.length > 0 || marketMissing.length > 0) && (
+          {(result.missingData.length > 0 || marketMissing.length > 0 || grantMissing.length > 0) && (
             <section
               aria-labelledby="missing-heading"
               className="rounded-card border-[1.5px] border-dashed border-line-strong bg-surface/70 p-5"
@@ -483,10 +532,11 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
               </p>
               {[
                 {
-                  label: market ? t("Rakipler", "Competitors") : undefined,
+                  label: market || grant ? t("Rakipler", "Competitors") : undefined,
                   items: result.missingData,
                 },
                 { label: t("Pazar araştırması", "Market research"), items: marketMissing },
+                { label: t("Hibe ve destek programları", "Grants & support programs"), items: grantMissing },
               ]
                 .filter((group) => group.items.length > 0)
                 .map((group) => (
