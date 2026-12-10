@@ -165,6 +165,14 @@ export function LocalBusinessDemo() {
         )}
       </div>
 
+      {view.kind === "result" && view.result.dataOrigin === "mock" && (
+        <p role="status" className="rounded-ctl border border-dashed border-warn px-4 py-3 text-sm text-warn">
+          {t(
+            "Bu sunucuda gerçek arama kapalı; yazdığın yer yerine Bostanlı dondurmacı örneği gösteriliyor. Web araması yapılmadı, araştırma hakkın kullanılmadı.",
+            "Live search is off on this server, so the Bostanlı ice cream shop example is shown instead of your place. No web search was made and no research credit was used.",
+          )}
+        </p>
+      )}
       {view.kind === "result" && <LocalBusinessReport result={view.result} />}
       {showExample && (
         <div id="yerel-isletme-ornek">

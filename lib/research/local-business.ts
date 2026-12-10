@@ -96,3 +96,41 @@ export interface LocalBusinessApiError {
 }
 
 export const LOCAL_LIMITS = { businessType: 60, place: 80, notes: 300 } as const;
+
+const MIN = 2;
+
+/** Shared by the form and the API: trims, checks lengths, fills the defaults. */
+export function validateLocalRequest(
+  body: unknown,
+): { data?: LocalBusinessRequest; fieldErrors?: LocalBusinessApiError["fieldErrors"] } {
+  const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  const lang: Language = b.language === "en" ? "en" : "tr";
+  const tooShort = lang === "en" ? "Too short." : "Çok kısa.";
+  const tooLong = lang === "en" ? "Too long." : "Çok uzun.";
+  const fieldErrors: NonNullable<LocalBusinessApiError["fieldErrors"]> = {};
+  const required = (key: "businessType" | "city" | "district", max: number) => {
+    const v = str(b[key]);
+    if (v.length < MIN) fieldErrors[key] = tooShort;
+    else if (v.length > max) fieldErrors[key] = tooLong;
+    return v;
+  };
+  const businessType = required("businessType", LOCAL_LIMITS.businessType);
+  const city = required("city", LOCAL_LIMITS.place);
+  const district = required("district", LOCAL_LIMITS.place);
+  const neighborhood = str(b.neighborhood).slice(0, LOCAL_LIMITS.place);
+  const notes = str(b.notes);
+  if (notes.length > LOCAL_LIMITS.notes) fieldErrors.notes = tooLong;
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+  return {
+    data: {
+      businessType,
+      country: str(b.country) || "Türkiye",
+      city,
+      district,
+      ...(neighborhood ? { neighborhood } : {}),
+      ...(notes ? { notes } : {}),
+      language: lang,
+    },
+  };
+}
