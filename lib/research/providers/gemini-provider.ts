@@ -5,6 +5,7 @@ import { createGeminiResearchModel } from "../../ai/gemini/research-model";
 import { createTavilySearch } from "../../ai/search/tavily";
 import type { AiResearchModel } from "../../ai/types";
 import { runSwotAnalysis } from "../agents/analysis/run";
+import { runInterviewQuestions } from "../agents/interview/run";
 import { runCompetitorResearch } from "../agents/competitor/run";
 import { runGrantResearch } from "../agents/grant/run";
 import { runMarketResearch } from "../agents/market/run";
@@ -23,6 +24,36 @@ export function createModel() {
   // Both throw CONFIG_MISSING_API_KEY (503) before any network call.
   const search = getGeminiSearchMode() === "tavily" ? createTavilySearch() : undefined;
   return createGeminiResearchModel({ search });
+}
+
+/**
+ * Search result text (url → snippet) that a request's agents read. Deep
+ * Analysis picks verbatim quotes from it after the agents finish; nothing is
+ * searched again. Keyed by the request object, which the orchestrator (and the
+ * retry route) passes unchanged to every agent.
+ */
+const snippetsByRequest = new WeakMap<ResearchRequest, Map<string, string>>();
+
+/** The agent's model, recording the snippets of every grounded research call. */
+function recordingModel(request: ResearchRequest): AiResearchModel {
+  const model = createModel();
+  return {
+    provider: model.provider,
+    model: model.model,
+    structuredJson: (prompt, schema) => model.structuredJson(prompt, schema),
+    async groundedResearch(prompt, options) {
+      const research = await model.groundedResearch(prompt, options);
+      let map = snippetsByRequest.get(request);
+      if (!map) {
+        map = new Map();
+        snippetsByRequest.set(request, map);
+      }
+      for (const source of research.sources) {
+        if (source.snippet && !map.has(source.url)) map.set(source.url, source.snippet);
+      }
+      return research;
+    },
+  };
 }
 
 /**
@@ -47,7 +78,7 @@ export const geminiProvider: ResearchProvider = {
   name: "gemini",
 
   async runCompetitorResearch(request, presetSources) {
-    const model = createModel();
+    const model = recordingModel(request);
     const terms = presetSources ? null : await englishTermsFor(request, model);
     const result = await runCompetitorResearch(request, model, presetSources, terms);
     // One extra search for all competitors' revenue. Skipped on a retry, which
@@ -57,13 +88,13 @@ export const geminiProvider: ResearchProvider = {
   },
 
   async runMarketResearch(request, presetSources) {
-    const model = createModel();
+    const model = recordingModel(request);
     const terms = presetSources ? null : await englishTermsFor(request, model);
     return runMarketResearch(request, model, presetSources, terms);
   },
 
   async runGrantResearch(request, presetSources) {
-    const model = createModel();
+    const model = recordingModel(request);
     const terms = presetSources ? null : await englishTermsFor(request, model);
     return runGrantResearch(request, model, presetSources, terms);
   },
@@ -71,5 +102,14 @@ export const geminiProvider: ResearchProvider = {
   async runAnalysis(result) {
     // Model only: the step reads the agents' results and never searches.
     return runSwotAnalysis(result, createGeminiResearchModel());
+  },
+
+  async runInterview(result) {
+    // Model only, like the SWOT step: one call, no web search.
+    return runInterviewQuestions(result, createGeminiResearchModel());
+  },
+
+  snippetsFor(request) {
+    return snippetsByRequest.get(request) ?? new Map();
   },
 };

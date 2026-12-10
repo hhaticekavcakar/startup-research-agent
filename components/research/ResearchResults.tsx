@@ -23,6 +23,7 @@ import {
   sourceHost,
 } from "./CompetitorCard";
 import { AnalysisSection } from "./AnalysisSection";
+import { InterviewSection } from "./InterviewSection";
 import { GrantSection } from "./GrantSection";
 import { FindingList, MarketSection } from "./MarketSection";
 
@@ -211,6 +212,9 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
       : []),
     ...(result.analysis || result.analysisError
       ? [{ href: "#analysis-heading", label: "SWOT" }]
+      : []),
+    ...(result.interviewQuestions?.length || result.interviewError
+      ? [{ href: "#interview-heading", label: t("Görüşme soruları", "Interview questions") }]
       : []),
     ...(sources.length > 0 ? [{ href: "#sources-heading", label: t("Kaynakça", "Sources") }] : []),
   ];
@@ -521,6 +525,13 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           <AnalysisSection
             analysis={result.analysis}
             failure={result.analysisError}
+            refNumbers={refNumbers}
+          />
+
+          {/* Deep Analysis: customer interview questions (after the SWOT, like the PDF) */}
+          <InterviewSection
+            questions={result.interviewQuestions}
+            failure={result.interviewError}
             refNumbers={refNumbers}
           />
         </div>

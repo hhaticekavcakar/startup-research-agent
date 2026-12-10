@@ -30,6 +30,10 @@ export function mergeRetryResult(
       // The SWOT was built before the retry; it stays (its `basedOn` says from what).
       ...(current.analysis ? { analysis: current.analysis } : {}),
       ...(current.analysisError ? { analysisError: current.analysisError } : {}),
+      // Deep Analysis interview questions were built before the retry too.
+      ...(current.interviewQuestions ? { interviewQuestions: current.interviewQuestions } : {}),
+      ...(current.interviewError ? { interviewError: current.interviewError } : {}),
+      ...(current.interviewMeta ? { interviewMeta: current.interviewMeta } : {}),
     };
   } else {
     return current;

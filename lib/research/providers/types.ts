@@ -1,8 +1,9 @@
-import type { GroundedSource } from "../../ai/types";
+import type { GroundedSource, TokenUsage } from "../../ai/types";
 import type {
   CompetitorResearchResult,
   GrantResearchResult,
   MarketResearchResult,
+  InterviewQuestion,
   ResearchRequest,
   SwotAnalysis,
 } from "../types";
@@ -36,4 +37,17 @@ export interface ResearchProvider {
    * search). Null when there are too few sourced findings for one.
    */
   runAnalysis(result: CompetitorResearchResult): Promise<SwotAnalysis | null>;
+  /**
+   * Deep Analysis: customer interview questions from the finished report (no
+   * web search). Null when there are too few sourced findings. Optional: a
+   * provider without it gives no questions.
+   */
+  runInterview?(
+    result: CompetitorResearchResult,
+  ): Promise<{ questions: InterviewQuestion[]; usage?: TokenUsage } | null>;
+  /**
+   * Deep Analysis: search result text per source URL that this request's agents
+   * read (url → text), used to pick verbatim quotes. Empty when unknown.
+   */
+  snippetsFor?(request: ResearchRequest): ReadonlyMap<string, string>;
 }

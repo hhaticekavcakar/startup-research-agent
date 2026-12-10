@@ -75,9 +75,24 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
       ? ` <span class="cite">[${nums.join("] [")}]</span>`
       : ` <span class="cite muted">(${esc(t("kaynak bulunamadı", "no source found"))})</span>`;
   };
+  // Deep Analysis: the word-for-word passage of each source a finding rests on.
+  // Call after cite() for the same sources, so the numbers already exist.
+  const quotes = (sources: SourceLink[] | undefined): string => {
+    const lines = (sources ?? [])
+      .filter((s) => s.quote)
+      .map(
+        (s) =>
+          `<span class="quote">“${esc(s.quote)}” <span class="cite">[${numbers.get(s.url) ?? "?"}]</span></span>`,
+      );
+    return lines.join("");
+  };
+  const citeQ = (sources: SourceLink[] | undefined): string => {
+    const marks = cite(sources);
+    return `${marks}${quotes(sources)}`;
+  };
   const findings = (title: string, items: MarketFinding[] | undefined) =>
     items && items.length > 0
-      ? `<h3>${esc(title)}</h3><ul>${items.map((f) => `<li>${esc(f.text)}${cite(f.sources)}</li>`).join("")}</ul>`
+      ? `<h3>${esc(title)}</h3><ul>${items.map((f) => `<li>${esc(f.text)}${citeQ(f.sources)}</li>`).join("")}</ul>`
       : "";
 
   const req = result.request;
@@ -99,12 +114,12 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
         const year = c.revenue.year ?? t("Yılı belirtilmemiş", "Year not stated");
         revenue = `${esc(c.revenue.value)} · ${esc(kind)} · ${esc(year)} · ${esc(t("kaynak", "source"))}: ${esc(
           c.revenue.sourceHost,
-        )}${cite(c.revenue.sources)}`;
+        )}${citeQ(c.revenue.sources)}`;
       }
       return `<div class="card">
         <h3>${esc(c.name)}${cite(c.sources)}</h3>
         ${c.sourceMismatch ? `<p class="warn">${esc(t("Kaynak ürünle eşleşmedi.", "The source does not name the product."))}</p>` : ""}
-        <p>${esc(c.description)}</p>
+        <p>${esc(c.description)}</p>${quotes(c.sources)}
         ${c.mainFeatures.length > 0 ? `<p class="label">${esc(t("Özellikler", "Features"))}</p><ul>${c.mainFeatures.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
         <p><span class="label">${esc(t("Fiyat", "Pricing"))}:</span> ${pricing}</p>
         ${revenue ? `<p><span class="label">${esc(t("Ciro", "Revenue"))}:</span> ${revenue}</p>` : ""}
@@ -119,7 +134,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
         ${
           m.segments.length > 0
             ? `<h3>${esc(t("Hedef müşteri segmentleri", "Target customer segments"))}</h3><ul>${m.segments
-                .map((s) => `<li><strong>${esc(s.name)}</strong>: ${esc(s.description)}${cite(s.sources)}</li>`)
+                .map((s) => `<li><strong>${esc(s.name)}</strong>: ${esc(s.description)}${citeQ(s.sources)}</li>`)
                 .join("")}</ul>`
             : ""
         }
@@ -135,7 +150,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
                   (s) =>
                     `<li><strong>${esc(s.value)}</strong> · ${esc(s.scope)} · ${esc(s.period)}${
                       s.growth ? ` · ${esc(t("büyüme", "growth"))}: ${esc(s.growth)}` : ""
-                    }${cite(s.sources)}</li>`,
+                    }${citeQ(s.sources)}</li>`,
                 )
                 .join("")}</ul>`
             : `<p class="muted">${esc(t("Kaynaklı pazar büyüklüğü bulunamadı.", "No sourced market size found."))}</p>`
@@ -157,6 +172,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
               <p><span class="label">${esc(t("Son başvuru", "Deadline"))}:</span> ${esc(p.deadline ?? t("Kaynakta belirtilmemiş", "Not stated in the source"))}</p>
               <p><span class="label">${esc(t("Kimler başvurabilir", "Eligibility"))}:</span> ${esc(p.eligibility)}</p>
               ${p.fit ? `<p><span class="label">${esc(t("Fikre uygunluğu", "Fit"))}:</span> ${esc(p.fit)}</p>` : ""}
+              ${quotes(p.sources)}
             </div>`,
           )
           .join("")}
@@ -246,9 +262,34 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   const gaps =
     result.gaps && result.gaps.length > 0
       ? `<section><h2>${esc(t("Rakiplerin eksikleri", "Competitor gaps"))}</h2><ul>${result.gaps
-          .map((f) => `<li>${esc(f.text)}${cite(f.sources)}</li>`)
+          .map((f) => `<li>${esc(f.text)}${citeQ(f.sources)}</li>`)
           .join("")}</ul></section>`
       : "";
+
+  // Deep Analysis: customer interview questions (after the SWOT, as on the report page).
+  let interview = "";
+  if (result.interviewQuestions && result.interviewQuestions.length > 0) {
+    interview = `<section><h2>${esc(t("Müşteri görüşme soruları", "Customer interview questions"))}</h2>
+      <p class="muted">${esc(
+        t(
+          "Bu sorular müşterinin geçmişte ne yaptığını sorar; “kullanır mısınız?” gibi yönlendiren sorular bilerek yok. Her soru, altında yazan kaynaklı bulguya dayanır.",
+          "These questions ask what customers did in the past; leading questions like “would you use it?” are left out on purpose. Each question rests on the sourced finding below it.",
+        ),
+      )}</p>
+      <ol>${result.interviewQuestions
+        .map(
+          (q) =>
+            `<li><strong>${esc(q.question)}</strong><br><span class="muted">${esc(
+              t("Dayandığı bulgu", "Based on"),
+            )}: ${esc(q.basedOn)}</span>${cite(q.sources)}</li>`,
+        )
+        .join("")}</ol>
+    </section>`;
+  } else if (result.interviewError) {
+    interview = `<section><h2>${esc(t("Müşteri görüşme soruları", "Customer interview questions"))}</h2><p class="muted">${esc(
+      result.interviewError.message,
+    )}</p></section>`;
+  }
 
   const missing = [
     ...result.missingData,
@@ -284,6 +325,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   .warn { color: #a12a12; font-weight: 600; }
   .cite { color: #c9215f; font-size: 8.5pt; white-space: nowrap; }
   .num { color: #c9215f; font-weight: 600; }
+  .quote { display: block; margin: 2pt 0 3pt; padding-left: 6pt; border-left: 2pt solid #ccc; color: #333; font-size: 9pt; font-style: italic; }
   .url { color: #333; font-size: 8.5pt; word-break: break-all; }
   .disclaimer { margin-top: 14pt; padding: 6pt 9pt; border: 0.8pt solid #a12a12; font-weight: 600; }
   li { break-inside: avoid; }
@@ -316,6 +358,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   ${market}
   ${grants}
   ${swot}
+  ${interview}
   ${missing.length > 0 ? `<section><h2>${esc(t("Eksik / bulunamayan bilgiler", "Missing information"))}</h2><ul>${missing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
   <section><h2>${esc(t("Kaynakça", "Sources"))} (${list.length})</h2><ol class="sources" style="list-style:none;padding-left:0">${sources}</ol></section>
   <p class="disclaimer">${esc(lang === "en" ? DISCLAIMER_EN : DISCLAIMER_TR)}</p>

@@ -7,6 +7,7 @@ import type {
   Competitor,
   GrantResearchResult,
   MarketFinding,
+  InterviewQuestion,
   MarketResearchResult,
   SwotAnalysis,
 } from "./types";
@@ -231,3 +232,46 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
   ],
   basedOn: ["competitor", "market", "grant"],
 };
+
+/** Deep Analysis demo: pretend search result text of a few demo sources. Fictional. */
+export const MOCK_SNIPPETS_EN: Record<string, string> = {
+  "https://example.com/demo-rakip-a":
+    "Fictional example source text. Demo Competitor A is a mobile app where users upload a photo to detect a problem. The app does not work without internet; there is no offline mode yet. The community forum and care reminders are also in the free version.",
+  "https://example.com/demo-anket":
+    "Fictional survey summary. Most respondents named noticing disease at an early stage as their main need. Weak internet connectivity in villages makes apps hard to use. Farmers' willingness to pay remained uncertain.",
+  "https://example.com/demo-pazar-raporu":
+    "Fictional market report. Demand is growing for tools that work in the local language and offline. Bulk sales through cooperatives stand out as the fastest way to reach small growers. Government-backed digital agriculture programs are spreading too.",
+  "https://example.com/demo-haber":
+    "Fictional industry news. Growing smartphone use in farming is speeding up the adoption of digital tools.",
+};
+
+const DEMO_SURVEY_Q = { title: "Example source — user survey", url: "https://example.com/demo-anket" };
+
+/** Deep Analysis demo: customer interview questions. Fictional. */
+export const MOCK_INTERVIEW_EN: InterviewQuestion[] = [
+  {
+    question: "Fictional example: When did you last notice a disease on a plant, and what did you do then?",
+    basedOn: "Fictional example: Noticing disease at an early stage.",
+    sources: [DEMO_SURVEY_Q],
+  },
+  {
+    question: "Fictional example: Which apps or people do you use today to diagnose a disease?",
+    basedOn: "Demo Competitor A: Fictional example: A mobile app where users upload a photo to detect a problem.",
+    sources: [{ title: "Example source — product page", url: "https://example.com/demo-rakip-a" }],
+  },
+  {
+    question: "Fictional example: The last time you needed information in a field without internet, how did you solve it?",
+    basedOn: "Fictional example: Weak internet connectivity in villages.",
+    sources: [DEMO_SURVEY_Q],
+  },
+  {
+    question: "Fictional example: How much did you spend on pesticides and advice last season?",
+    basedOn: "Fictional example: Farmers' willingness to pay is uncertain.",
+    sources: [DEMO_SURVEY_Q],
+  },
+  {
+    question: "Fictional example: What technology did your cooperative last buy, and who made that decision?",
+    basedOn: "Fictional example: Bulk sales through cooperatives.",
+    sources: [{ title: "Example source — market report", url: "https://example.com/demo-pazar-raporu" }],
+  },
+];

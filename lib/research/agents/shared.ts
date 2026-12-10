@@ -36,6 +36,14 @@ export const noAnalysisMessage = (lang: Language) =>
     "Not enough sourced findings for a SWOT analysis",
   );
 
+/** Shown in "missing information" when Deep Analysis has too few sourced findings for interview questions. */
+export const noInterviewMessage = (lang: Language) =>
+  pick(
+    lang,
+    "Müşteri görüşme soruları için yeterli kaynaklı bulgu bulunamadı",
+    "Not enough sourced findings for customer interview questions",
+  );
+
 /** The "write in this language" rule of the model prompts. */
 export const outputLanguageRule = (lang: Language) =>
   pick(

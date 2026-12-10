@@ -10,6 +10,7 @@ import type {
   Competitor,
   GrantResearchResult,
   MarketFinding,
+  InterviewQuestion,
   MarketResearchResult,
   SwotAnalysis,
 } from "./types";
@@ -258,3 +259,49 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
   ],
   basedOn: ["competitor", "market", "grant"],
 };
+
+/**
+ * Deep Analysis demo: pretend search result text of a few demo sources, so the
+ * demo shows verbatim quotes. Fictional, like everything in this file.
+ */
+export const MOCK_SNIPPETS: Record<string, string> = {
+  "https://example.com/demo-rakip-a":
+    "Kurgusal örnek kaynak metni. Demo Rakip A, kullanıcıların fotoğraf yükleyerek sorun tespiti yapabildiği bir mobil uygulamadır. Uygulama internet olmadan çalışmıyor; çevrimdışı mod henüz yok. Topluluk forumu ve bakım hatırlatıcıları ücretsiz sürümde de var.",
+  "https://example.com/demo-anket":
+    "Kurgusal anket özeti. Katılımcıların çoğu hastalığın erken evrede fark edilmesini en önemli ihtiyaç olarak gösterdi. Köylerde zayıf internet bağlantısı, uygulamaların kullanımını zorlaştırıyor. Çiftçilerin ödeme yapma istekliliği ise belirsiz kaldı.",
+  "https://example.com/demo-pazar-raporu":
+    "Kurgusal pazar raporu. Yerel dilde ve çevrimdışı kullanılabilen araçlara talep artıyor. Kooperatifler üzerinden toplu satış, küçük üreticilere ulaşmanın en hızlı yolu olarak öne çıkıyor. Kamu destekli dijital tarım programları da yaygınlaşıyor.",
+  "https://example.com/demo-haber":
+    "Kurgusal sektör haberi. Tarımda akıllı telefon kullanımının artması, dijital araçların benimsenmesini hızlandırıyor.",
+};
+
+const DEMO_SURVEY_Q = { title: "Örnek kaynak — kullanıcı anketi", url: "https://example.com/demo-anket" };
+
+/** Deep Analysis demo: customer interview questions. Fictional. */
+export const MOCK_INTERVIEW: InterviewQuestion[] = [
+  {
+    question: "Kurgusal örnek: Bitkide bir hastalığı en son ne zaman fark ettiniz ve o an ne yaptınız?",
+    basedOn: "Kurgusal örnek: Hastalığın erken evrede fark edilmesi.",
+    sources: [DEMO_SURVEY_Q],
+  },
+  {
+    question: "Kurgusal örnek: Hastalığı teşhis etmek için şu an hangi uygulamaları veya kimleri kullanıyorsunuz?",
+    basedOn: "Demo Rakip A: Kurgusal örnek: Görüntü tanıma ile kullanıcıların fotoğraf yükleyerek sorun tespiti yapabildiği mobil uygulama.",
+    sources: [{ title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" }],
+  },
+  {
+    question: "Kurgusal örnek: Tarlada internet yokken bir bilgiye en son ihtiyaç duyduğunuzda nasıl çözdünüz?",
+    basedOn: "Kurgusal örnek: Köylerde zayıf internet bağlantısı.",
+    sources: [DEMO_SURVEY_Q],
+  },
+  {
+    question: "Kurgusal örnek: Geçen sezon ilaç ve danışmanlık için ne kadar harcadınız?",
+    basedOn: "Kurgusal örnek: Çiftçilerin ödeme yapma istekliliği belirsiz.",
+    sources: [DEMO_SURVEY_Q],
+  },
+  {
+    question: "Kurgusal örnek: Kooperatifiniz en son hangi teknolojiyi satın aldı ve bu kararı kim verdi?",
+    basedOn: "Kurgusal örnek: Kooperatifler üzerinden toplu satış.",
+    sources: [{ title: "Örnek kaynak — pazar raporu", url: "https://example.com/demo-pazar-raporu" }],
+  },
+];
