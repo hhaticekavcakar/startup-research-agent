@@ -323,11 +323,23 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
 </html>`;
 }
 
+/** Bridge added by the Android app (android/.../LauncherActivity.java). */
+type AndroidWindow = Window & {
+  RivalfolioAndroid?: { printHtml?: (html: string, title: string) => void };
+};
+
 /**
  * Opens the print dialog for the report (the user saves it as PDF). Uses a
  * hidden iframe, so no pop-up is needed and the current page stays as it is.
  */
 export function printReport(result: CompetitorResearchResult, lang: Language): void {
+  // Inside the Android app (WebView) window.print() does nothing; the app exposes
+  // its own bridge that opens Android's print screen ("Save as PDF").
+  const android = (window as AndroidWindow).RivalfolioAndroid;
+  if (android && typeof android.printHtml === "function") {
+    android.printHtml(buildReportHtml(result, lang), "Rivalfolio");
+    return;
+  }
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
