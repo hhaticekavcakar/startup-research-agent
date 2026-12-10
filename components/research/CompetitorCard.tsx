@@ -106,6 +106,11 @@ function RevenueBlock({
               ))}
             </span>
           </p>
+          {revenue.sources.filter((s) => s.quote).map((s) => (
+            <blockquote key={s.url} cite={s.url} className="border-l-2 border-brand pl-3 text-xs italic leading-5 text-ink-soft">
+              “{s.quote}” <SourceRef number={refNumbers.get(s.url) ?? 0} />
+            </blockquote>
+          ))}
           <p className="flex flex-wrap gap-1.5">
             {revenue.kind === "reported" ? (
               <span className="rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
@@ -224,7 +229,8 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
             {competitor.sources.map((source) => {
               const number = refNumbers.get(source.url);
               return (
-                <li key={source.url} className="flex items-baseline gap-2 text-sm">
+                <li key={source.url} className="text-sm">
+                  <div className="flex items-baseline gap-2">
                   {number !== undefined && <SourceRef number={number} />}
                   <a
                     href={source.url}
@@ -239,6 +245,12 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
                       {sourceHost(source.url)} ↗
                     </span>
                   </a>
+                  </div>
+                  {source.quote && (
+                    <blockquote cite={source.url} className="mt-1.5 border-l-2 border-brand pl-3 text-xs italic leading-5 text-ink-soft">
+                      <span className="sr-only">{t("Kaynakta yazan: ", "The source says: ")}</span>“{source.quote}”
+                    </blockquote>
+                  )}
                 </li>
               );
             })}

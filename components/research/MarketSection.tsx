@@ -11,6 +11,7 @@ import type {
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
 import { SourceRef } from "./CompetitorCard";
+import { SourceQuotes } from "./SourceQuotes";
 
 const HEADING = "font-display text-2xl font-bold tracking-tight text-ink";
 const SUBHEADING = "font-display text-xl font-bold text-ink";
@@ -79,6 +80,7 @@ export function FindingList({
                 <span className="ml-2 inline-flex align-baseline">
                   <Refs sources={item.sources} refNumbers={refNumbers} />
                 </span>
+                <SourceQuotes sources={item.sources} refNumbers={refNumbers} />
               </span>
             </li>
           ))}
@@ -101,6 +103,7 @@ function SegmentCard({
         {segment.name}
       </h5>
       <p className="mt-2 text-sm leading-6 text-ink-soft">{segment.description}</p>
+      <SourceQuotes sources={segment.sources} refNumbers={refNumbers} className="mt-2 mb-3" />
       <div className="mt-auto border-t border-line pt-3">
         <Refs sources={segment.sources} refNumbers={refNumbers} />
       </div>
@@ -135,6 +138,7 @@ function MarketSizeCard({
           </div>
         ))}
       </dl>
+      <SourceQuotes sources={estimate.sources} refNumbers={refNumbers} className="mt-3 mb-3" />
       <div className="mt-auto border-t border-line pt-3">
         <Refs sources={estimate.sources} refNumbers={refNumbers} />
       </div>

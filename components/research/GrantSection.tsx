@@ -9,6 +9,7 @@ import type {
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
 import { SourceRef } from "./CompetitorCard";
+import { SourceQuotes } from "./SourceQuotes";
 
 const HEADING = "font-display text-2xl font-bold tracking-tight text-ink";
 const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
@@ -118,6 +119,7 @@ function GrantCard({
             <SourceRef key={source.url} number={refNumbers.get(source.url) ?? 0} />
           ))}
         </span>
+        <SourceQuotes sources={program.sources} refNumbers={refNumbers} />
       </div>
     </article>
   );
