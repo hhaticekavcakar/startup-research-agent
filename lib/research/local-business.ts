@@ -7,7 +7,7 @@
  * same way the Bostanlı demo does. Client-safe: no server imports.
  */
 import type { Language } from "../i18n";
-import type { DataOrigin, ResearchMeta, SourceLink } from "./types";
+import type { DataOrigin, ResearchMeta, SourceLink, MatrixLevel } from "./types";
 
 export interface LocalBusinessRequest {
   /** What the shop is, e.g. "dondurmacı", "kahve dükkânı", "berber". */
@@ -82,10 +82,28 @@ export interface LocalBusinessResult {
   risks: LocalFinding[];
   /** What could not be found; shown as is, never guessed. */
   missingData: string[];
+  /** Absent in the demo and when too few sourced items were left. */
+  swot?: LocalSwot;
   /** Numbered source list; `refs` point here (1-based). */
   sources: SourceLink[];
   generatedAt: string;
   meta?: ResearchMeta;
+}
+
+/** An opportunity or threat of the local SWOT, scored like the main matrix. */
+export interface LocalMatrixFinding extends LocalFinding {
+  impact: MatrixLevel;
+  likelihood: MatrixLevel;
+  reason: string;
+}
+
+/** SWOT of opening this shop in this place, built from the sourced findings (no extra search). */
+export interface LocalSwot {
+  summary: string;
+  strengths: LocalFinding[];
+  weaknesses: LocalFinding[];
+  opportunities: LocalMatrixFinding[];
+  threats: LocalMatrixFinding[];
 }
 
 /** Response of a failed `POST /api/local-business` (same shape as /api/research). */

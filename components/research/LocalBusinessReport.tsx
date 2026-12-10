@@ -2,7 +2,10 @@
 
 import { useLang } from "@/components/i18n/Language";
 import { localeFor } from "@/lib/i18n";
-import type { LocalBusinessResult } from "@/lib/research/local-business";
+import type { LocalBusinessResult, LocalFinding, LocalSwot } from "@/lib/research/local-business";
+import type { SourceLink, SwotAnalysis } from "@/lib/research/types";
+
+import { AnalysisSection } from "./AnalysisSection";
 
 const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
 const CARD = "rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm";
@@ -21,6 +24,22 @@ function Refs({ refs, prefix }: { refs: number[]; prefix: string }) {
       ))}
     </span>
   );
+}
+
+/** Local SWOT (1-based refs) → the shape AnalysisSection draws (source links). */
+function toAnalysis(swot: LocalSwot, sources: SourceLink[]): SwotAnalysis {
+  const links = <T extends LocalFinding>({ refs, ...rest }: T) => ({
+    ...rest,
+    sources: refs.map((n) => sources[n - 1]).filter(Boolean),
+  });
+  return {
+    summary: swot.summary,
+    strengths: swot.strengths.map(links),
+    weaknesses: swot.weaknesses.map(links),
+    opportunities: swot.opportunities.map(links),
+    threats: swot.threats.map(links),
+    basedOn: ["competitor", "market", "grant"],
+  };
 }
 
 function hostOf(url: string) {
@@ -43,6 +62,7 @@ export function LocalBusinessReport({ result }: { result: LocalBusinessResult })
   const place = [r.neighborhood, r.district, r.city].filter(Boolean).join(", ");
   const date = new Date(result.generatedAt).toLocaleDateString(localeFor(lang), { month: "long", year: "numeric" });
   const demo = result.dataOrigin === "mock";
+  const refNumbers = new Map(result.sources.map((s, i) => [s.url, i + 1]));
 
   return (
     <div className="space-y-10">
@@ -233,6 +253,12 @@ export function LocalBusinessReport({ result }: { result: LocalBusinessResult })
           ))}
         </div>
       </section>
+
+      {result.swot && (
+        <div className="@container">
+          <AnalysisSection analysis={toAnalysis(result.swot, result.sources)} refNumbers={refNumbers} refPrefix={prefix} hideInputs />
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className={CARD}>

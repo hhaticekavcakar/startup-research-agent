@@ -1,3 +1,5 @@
+import { createContext, useContext } from "react";
+
 import { useLang } from "@/components/i18n/Language";
 import {
   IMPACT_CRITERIA,
@@ -18,6 +20,9 @@ import type {
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
 import { SourceRef } from "./CompetitorCard";
+
+/** Anchor prefix of the source list the [n] links point to ("kaynak" → #kaynak-3). */
+const RefPrefix = createContext("kaynak");
 
 const HEADING = "font-display text-2xl font-bold tracking-tight text-ink";
 const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
@@ -46,12 +51,13 @@ const IMPACT_ROWS: MatrixLevel[] = ["high", "medium", "low"];
 const LIKELIHOOD_COLS: MatrixLevel[] = ["low", "medium", "high"];
 
 function Sources({ sources, refNumbers }: { sources: SourceLink[]; refNumbers: ReadonlyMap<string, number> }) {
+  const prefix = useContext(RefPrefix);
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       {sources.map((source) => {
         const number = refNumbers.get(source.url);
         return number ? (
-          <SourceRef key={source.url} number={number} />
+          <SourceRef key={source.url} number={number} prefix={prefix} />
         ) : (
           <a
             key={source.url}
@@ -211,9 +217,13 @@ interface AnalysisSectionProps {
   failure?: AgentFailure;
   /** Source URL → reference number shared with the source list. */
   refNumbers: ReadonlyMap<string, number>;
+  /** Source anchor prefix when the report has its own list (default "kaynak"). */
+  refPrefix?: string;
+  /** Hides the "built without X findings" note (reports without those parts). */
+  hideInputs?: boolean;
 }
 
-export function AnalysisSection({ analysis, failure, refNumbers }: AnalysisSectionProps) {
+export function AnalysisSection({ analysis, failure, refNumbers, refPrefix = "kaynak", hideInputs }: AnalysisSectionProps) {
   const { lang, t } = useLang();
   if (!analysis && !failure) return null;
 
@@ -229,12 +239,16 @@ export function AnalysisSection({ analysis, failure, refNumbers }: AnalysisSecti
   }));
   const ranked = [...opportunities, ...threats].sort((a, b) => matrixPriority(b) - matrixPriority(a));
   const missingInputs = (["competitor", "market", "grant"] as const).filter(
-    (input) => analysis && !analysis.basedOn.includes(input),
+    (input) => !hideInputs && analysis && !analysis.basedOn.includes(input),
   );
 
+  // The main report links to #analysis-heading; other reports get their own id.
+  const headingId = refPrefix === "kaynak" ? "analysis-heading" : `${refPrefix}-swot-heading`;
+
   return (
-    <section aria-labelledby="analysis-heading" className="scroll-mt-6">
-      <h3 id="analysis-heading" className={HEADING}>
+    <RefPrefix.Provider value={refPrefix}>
+    <section aria-labelledby={headingId} className="scroll-mt-6">
+      <h3 id={headingId} className={HEADING}>
         {t("SWOT ve Fırsat & Risk Matrisi", "SWOT and Opportunity & Risk Matrix")}
       </h3>
 
@@ -339,5 +353,6 @@ export function AnalysisSection({ analysis, failure, refNumbers }: AnalysisSecti
         </div>
       )}
     </section>
+    </RefPrefix.Provider>
   );
 }

@@ -2,7 +2,8 @@ import "server-only";
 
 import type { GroundedSource } from "../../../ai/types";
 import { pick, type Language } from "../../../i18n";
-import type { LocalBusinessRequest, LocalBusinessResult, LocalFinding } from "../../local-business";
+import type { LocalBusinessRequest, LocalBusinessResult, LocalFinding, LocalMatrixFinding, LocalSwot } from "../../local-business";
+import { toLevel } from "../analysis/normalize";
 import { ResearchError } from "../../server/errors";
 import type { SourceLink } from "../../types";
 import { addMissing, cleanText, isRecord, sourcesMentionName } from "../shared";
@@ -140,6 +141,7 @@ export function normalizeLocalResult(input: {
     });
   const market = findings(raw.market);
   const risks = findings(raw.risks);
+  const swot = normalizeSwot(raw.swot, index);
 
   if (rivals.length === 0) addMissing(missingData, pick(lang, "Bu yerde kaynaklı bir rakip bulunamadı", "No sourced competitor was found in this place"));
   if (supports.length === 0) addMissing(missingData, pick(lang, "Kaynaklı bir destek programı bulunamadı", "No sourced support program was found"));
@@ -155,7 +157,45 @@ export function normalizeLocalResult(input: {
     market,
     risks,
     missingData,
+    ...(swot ? { swot } : {}),
     sources: index.list,
     generatedAt: (input.now ?? new Date()).toISOString(),
   };
+}
+
+/**
+ * SWOT items follow the same source rules, and a number in an item must be
+ * in its sources' excerpts. Opportunities and threats need valid scores.
+ * Fewer than 2 items in total → no SWOT (too thin to be useful).
+ */
+function normalizeSwot(value: unknown, index: SourceIndex): LocalSwot | undefined {
+  if (!isRecord(value)) return undefined;
+  const seen = new Set<string>();
+  const item = (raw: Record<string, unknown>): LocalFinding | null => {
+    const t = text(raw.text, 300);
+    const cited = index.resolve(raw.sourceIds);
+    const key = t.toLocaleLowerCase("tr-TR");
+    if (!t || cited.length === 0 || seen.has(key) || !priceBacked(t, cited)) return null;
+    seen.add(key);
+    return { text: t, refs: index.refs(cited) };
+  };
+  const plain = (v: unknown) =>
+    (Array.isArray(v) ? v.filter(isRecord).slice(0, LIMITS.findings) : []).flatMap((r) => item(r) ?? []);
+  const scored = (v: unknown): LocalMatrixFinding[] =>
+    (Array.isArray(v) ? v.filter(isRecord).slice(0, LIMITS.findings) : []).flatMap((r) => {
+      const impact = toLevel(r.impact);
+      const likelihood = toLevel(r.likelihood);
+      if (!impact || !likelihood) return [];
+      const base = item(r);
+      return base ? [{ ...base, impact, likelihood, reason: text(r.reason, 200) }] : [];
+    });
+  const swot: LocalSwot = {
+    summary: text(value.summary, 400),
+    strengths: plain(value.strengths),
+    weaknesses: plain(value.weaknesses),
+    opportunities: scored(value.opportunities),
+    threats: scored(value.threats),
+  };
+  const total = swot.strengths.length + swot.weaknesses.length + swot.opportunities.length + swot.threats.length;
+  return total >= 2 ? swot : undefined;
 }
