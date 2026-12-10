@@ -19,7 +19,7 @@ import type { ResearchProvider } from "./types";
  * Web search: Tavily by default (TAVILY_API_KEY), or Gemini's Google Search
  * grounding with GEMINI_SEARCH=google (paid tier).
  */
-function createModel() {
+export function createModel() {
   // Both throw CONFIG_MISSING_API_KEY (503) before any network call.
   const search = getGeminiSearchMode() === "tavily" ? createTavilySearch() : undefined;
   return createGeminiResearchModel({ search });
