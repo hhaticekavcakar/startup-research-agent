@@ -1,30 +1,50 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { DM_Mono, Fraunces, Instrument_Sans } from "next/font/google";
+
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
+
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/** UI text. */
+const instrumentSans = Instrument_Sans({
+  variable: "--font-instrument",
   subsets: ["latin", "latin-ext"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+/** Headlines and research summaries (editorial voice). */
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
   subsets: ["latin", "latin-ext"],
+  style: ["normal", "italic"],
+});
+
+/** Labels, reference numbers, source domains, durations. */
+const dmMono = DM_Mono({
+  variable: "--font-dm-mono",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
-  title: "Startup Research Agent",
-  description:
-    "Girişimcilerin iş fikirlerini ve rakiplerini araştırmasına yardımcı olan yapay zekâ destekli platform.",
+  title: `${SITE_NAME} — Girişim fikrin için kaynaklı rakip araştırması`,
+  description: SITE_DESCRIPTION,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // `data-theme` is corrected by the inline script before first paint, so the
+    // server value ("light") may differ from the DOM React hydrates into.
     <html
       lang="tr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${instrumentSans.variable} ${fraunces.variable} ${dmMono.variable} h-full scroll-smooth antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

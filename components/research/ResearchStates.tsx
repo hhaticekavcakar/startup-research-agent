@@ -1,55 +1,203 @@
-/** Placeholder views shown when there are no results to display. */
+/** Views shown while a research run is in progress or has failed. */
+import type { ReactNode } from "react";
 
-export function EmptyState() {
-  return (
-    <div className="flex h-full min-h-80 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/60 p-8 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-xl text-indigo-600">
-        🔍
-      </div>
-      <h3 className="mt-4 text-base font-semibold text-slate-900">Henüz araştırma yapılmadı</h3>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">
-        Fikrinizi yazın, hedef pazarı seçin ve “Araştırmayı Başlat” butonuna basın. Rakip
-        araştırması sonuçları burada görünecek.
-      </p>
-    </div>
-  );
+import { useLang } from "@/components/i18n/Language";
+import type { ResearchMode } from "@/lib/research/types";
+
+/** Typical duration of a real research run, shown on the time scale. */
+const TYPICAL_MIN_SECONDS = 15;
+const TYPICAL_MAX_SECONDS = 40;
+const SCALE_SECONDS = 60;
+
+/** What the server does during a real run (explanation, not live progress). */
+const LIVE_STEPS = [
+  {
+    tr: "Web'de fikrine benzer ürünler, hedef pazar ve hibe programları aranıyor",
+    en: "Searching the web for products similar to your idea, your target market and grant programs",
+  },
+  {
+    tr: "Bulunan kaynaklar okunuyor (rakip, pazar ve hibe ajanları birlikte çalışır)",
+    en: "Reading the sources found (the competitor, market and grant agents run together)",
+  },
+  {
+    tr: "Rakipler, pazar bulguları ve hibe programları kaynaklarıyla düzenleniyor",
+    en: "Organizing competitors, market findings and grant programs with their sources",
+  },
+];
+
+const percent = (seconds: number) => `${(Math.min(seconds, SCALE_SECONDS) / SCALE_SECONDS) * 100}%`;
+
+interface LoadingStateProps {
+  mode: ResearchMode;
+  /** Real elapsed time since the request started (no fake progress). */
+  elapsedSeconds: number;
+  onCancel?: () => void;
 }
 
-export function LoadingState() {
+export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStateProps) {
+  const { t } = useLang();
+  const isLive = mode === "live";
+  const slow = isLive && elapsedSeconds >= 45;
+
   return (
-    <div role="status" aria-live="polite" className="space-y-6">
-      <div className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
-        <span
-          aria-hidden
-          className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600"
-        />
-        <div>
-          <p className="text-sm font-semibold text-indigo-900">Araştırma yapılıyor…</p>
-          <p className="text-xs text-indigo-700">Rakipler aranıyor ve sonuçlar hazırlanıyor.</p>
+    <div role="status" aria-live="polite" className="animate-rise space-y-5">
+      <div className="rounded-card border-[1.5px] border-line-strong bg-surface p-5 shadow-hard sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span aria-hidden className="relative mt-2 flex h-3 w-3 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-40" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-brand" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-xl font-bold text-ink">
+                {isLive
+                  ? t("Araştırma sürüyor", "Research in progress")
+                  : t("Demo verisi hazırlanıyor", "Preparing demo data")}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-ink-soft">
+                {isLive
+                  ? slow
+                    ? t(
+                        "Beklenenden uzun sürüyor. İstek en fazla 2 dakika beklenecek.",
+                        "Taking longer than expected. The request will wait up to 2 minutes.",
+                      )
+                    : t(
+                        "Bu işlem genellikle 15–40 saniye sürer. Sayfayı açık tut.",
+                        "This usually takes 15–40 seconds. Keep the page open.",
+                      )
+                  : t("Kurgusal örnek sonuçlar yükleniyor.", "Loading fictional sample results.")}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-2xl tabular-nums text-ink">
+              {elapsedSeconds}
+              <span className="ml-1 text-sm text-ink-faint">{t("sn", "s")}</span>
+            </span>
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="rounded-ctl border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                {t("İptal et", "Cancel")}
+              </button>
+            )}
+          </div>
         </div>
+
+        {isLive && (
+          <>
+            {/* Real elapsed time against the typical range — not a progress estimate. */}
+            <div className="mt-6" aria-hidden>
+              <div className="relative h-2 overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className="absolute inset-y-0 bg-tag"
+                  style={{
+                    insetInlineStart: percent(TYPICAL_MIN_SECONDS),
+                    width: percent(TYPICAL_MAX_SECONDS - TYPICAL_MIN_SECONDS),
+                  }}
+                />
+                <div
+                  className="absolute inset-y-0 start-0 rounded-full bg-brand transition-[width] duration-1000 ease-linear"
+                  style={{ width: percent(elapsedSeconds) }}
+                />
+              </div>
+              <div className="relative mt-1.5 h-4 font-mono text-[11px] text-ink-faint">
+                <span className="absolute start-0">0</span>
+                <span
+                  className="absolute -translate-x-1/2"
+                  style={{ insetInlineStart: percent(TYPICAL_MIN_SECONDS) }}
+                >
+                  {TYPICAL_MIN_SECONDS}
+                </span>
+                <span
+                  className="absolute -translate-x-1/2"
+                  style={{ insetInlineStart: percent(TYPICAL_MAX_SECONDS) }}
+                >
+                  {TYPICAL_MAX_SECONDS}
+                </span>
+                <span className="absolute end-0">{SCALE_SECONDS}+ {t("sn", "s")}</span>
+              </div>
+              <p className="mt-1 text-xs text-ink-faint">
+                {t(
+                  "Çubuk geçen gerçek süreyi gösterir; sarı bölge tipik tamamlanma aralığıdır.",
+                  "The bar shows the real elapsed time; the yellow zone is the typical completion range.",
+                )}
+              </p>
+            </div>
+
+            <div className="mt-6 border-t border-line pt-5">
+              <p className="text-xs font-semibold text-ink">
+                {t("Bu sırada sunucuda neler oluyor?", "What is the server doing meanwhile?")}
+              </p>
+              <ol className="mt-3 space-y-2">
+                {LIVE_STEPS.map((step, index) => (
+                  <li key={step.en} className="flex items-baseline gap-3 text-sm text-ink-soft">
+                    <span className="font-mono text-xs text-brand">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    {t(step.tr, step.en)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </>
+        )}
       </div>
-      <div className="h-36 animate-pulse rounded-xl bg-slate-200/70" />
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="h-56 animate-pulse rounded-xl bg-slate-200/70" />
-        <div className="h-56 animate-pulse rounded-xl bg-slate-200/70" />
+
+      <div aria-hidden className="grid gap-4 md:grid-cols-2">
+        <div className="h-44 animate-pulse rounded-card bg-surface/60" />
+        <div className="h-44 animate-pulse rounded-card bg-surface/60" />
       </div>
     </div>
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export interface ErrorAction {
+  label: string;
+  onClick: () => void;
+  variant?: "primary" | "secondary";
+}
+
+interface ErrorStateProps {
+  title?: string;
+  message: string;
+  /** Extra guidance, e.g. setup instructions for missing API keys. */
+  hint?: ReactNode;
+  actions?: ErrorAction[];
+}
+
+export function ErrorState({ title, message, hint, actions = [] }: ErrorStateProps) {
+  const { t } = useLang();
   return (
-    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6">
-      <h3 className="text-base font-semibold text-red-900">Araştırma tamamlanamadı</h3>
-      <p className="mt-1 text-sm text-red-700">{message}</p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-4 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100"
-        >
-          Tekrar dene
-        </button>
+    <div
+      role="alert"
+      className="animate-rise rounded-card border-[1.5px] border-warn bg-warn-soft p-5 shadow-hard-sm sm:p-6"
+    >
+      <p className="font-mono text-xs font-medium text-warn">{t("HATA", "ERROR")}</p>
+      <h3 className="mt-2 font-display text-xl font-bold text-ink">
+        {title ?? t("Araştırma tamamlanamadı", "Research could not be completed")}
+      </h3>
+      <p className="mt-2 text-sm leading-6 text-ink">{message}</p>
+      {hint && <div className="mt-3 text-sm leading-6 text-ink-soft">{hint}</div>}
+      {actions.length > 0 && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={action.onClick}
+              className={`rounded-ctl px-4 py-2 text-sm font-semibold transition-colors ${
+                action.variant === "secondary"
+                  ? "border border-line-strong bg-surface text-ink-soft hover:text-ink"
+                  : "bg-chip text-chip-ink hover:opacity-90"
+              }`}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

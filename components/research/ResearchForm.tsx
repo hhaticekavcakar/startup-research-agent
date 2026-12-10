@@ -1,208 +1,497 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { ANALYSIS_TYPES, TARGET_MARKETS } from "@/lib/research/options";
-import type { AnalysisType, ResearchRequest, TargetMarket } from "@/lib/research/types";
+import { useAuth } from "@/components/auth/useAuth";
+import { useLang } from "@/components/i18n/Language";
+import { getPendingRequest } from "@/lib/auth/pending-request";
+import { ANALYSIS_TYPES, RESEARCH_MODES, TARGET_MARKETS } from "@/lib/research/options";
+import type {
+  AnalysisType,
+  ResearchMode,
+  ResearchRequest,
+  SimulatedAgentError,
+  TargetMarket,
+} from "@/lib/research/types";
 import {
   IDEA_MAX_LENGTH,
   IDEA_MIN_LENGTH,
   validateResearchRequest,
   type FieldErrors,
 } from "@/lib/research/validation";
+import { ROUTES } from "@/lib/site";
+import { useHydrated } from "@/lib/use-hydrated";
 
-const IDEA_PLACEHOLDER =
-  "Örn: Yapay zekâ kullanarak bitki hastalıklarını tespit eden bir mobil uygulama geliştirmek istiyorum.";
+const IDEA_PLACEHOLDER = {
+  tr: "Örn: Yapay zekâ kullanarak bitki hastalıklarını tespit eden bir mobil uygulama geliştirmek istiyorum.",
+  en: "E.g. I want to build a mobile app that uses AI to detect plant diseases.",
+};
+
+/** Starting points for first-time users; clicking one fills the idea field. */
+const EXAMPLE_IDEAS: {
+  label: { tr: string; en: string };
+  idea: { tr: string; en: string };
+}[] = [
+  {
+    label: { tr: "Bitki hastalığı tespiti", en: "Plant disease detection" },
+    idea: {
+      tr: "Yapay zekâ kullanarak bitki hastalıklarını fotoğraftan tespit eden ve bakım önerileri veren bir mobil uygulama geliştirmek istiyorum.",
+      en: "I want to build a mobile app that uses AI to detect plant diseases from photos and gives care recommendations.",
+    },
+  },
+  {
+    label: { tr: "Ön muhasebe asistanı", en: "Bookkeeping assistant" },
+    idea: {
+      tr: "Küçük işletmelerin fatura ve giderlerini otomatik sınıflandıran, yapay zekâ destekli bir ön muhasebe asistanı geliştirmek istiyorum.",
+      en: "I want to build an AI-powered bookkeeping assistant that automatically categorizes small businesses' invoices and expenses.",
+    },
+  },
+  {
+    label: { tr: "İkinci el ders kitabı", en: "Second-hand textbooks" },
+    idea: {
+      tr: "Üniversite öğrencilerinin ikinci el ders kitaplarını kampüs içinde alıp satabildiği bir pazaryeri uygulaması kurmak istiyorum.",
+      en: "I want to build a marketplace app where university students can buy and sell second-hand textbooks on campus.",
+    },
+  },
+];
+
+interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+  /** Shown under the group while this option is selected. */
+  description?: string;
+  /** Unavailable options stay visible but cannot be selected. */
+  unavailable?: boolean;
+}
+
+/** Label of the "coming soon" badge and note, in the interface language. */
+interface SegmentedText {
+  soon: string;
+}
+
+interface SegmentedProps<T extends string> {
+  legend: string;
+  name: string;
+  value: T;
+  options: SegmentOption<T>[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  error?: string;
+  text: SegmentedText;
+}
+
+/** Radio group drawn as a compact segmented control. Labels may wrap or grow. */
+function Segmented<T extends string>({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+  disabled,
+  error,
+  text,
+}: SegmentedProps<T>) {
+  const selected = options.find((option) => option.value === value);
+  const unavailable = options.filter((option) => option.unavailable);
+
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-xs font-semibold text-ink">{legend}</legend>
+      <div className="mt-2 flex flex-wrap gap-1 rounded-ctl border border-line bg-surface-2 p-1">
+        {options.map((option) => {
+          const isSelected = option.value === value;
+          return (
+            <label
+              key={option.value}
+              className={`flex min-w-fit flex-1 items-center justify-center gap-1.5 rounded-ctl px-3 py-1.5 text-center text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+                option.unavailable
+                  ? "cursor-not-allowed text-ink-faint"
+                  : isSelected
+                    ? "cursor-pointer bg-chip font-semibold text-chip-ink"
+                    : "cursor-pointer text-ink-soft hover:bg-surface hover:text-ink"
+              } ${disabled && !option.unavailable ? "pointer-events-none opacity-60" : ""}`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={isSelected}
+                onChange={() => onChange(option.value)}
+                disabled={disabled || option.unavailable}
+                className="sr-only"
+              />
+              {option.label}
+              {option.unavailable && (
+                <span className="rounded-full bg-tag px-1.5 py-px text-[10px] font-semibold text-tag-ink">
+                  {text.soon}
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </div>
+      {error ? (
+        <p className="mt-2 text-xs font-medium text-warn">{error}</p>
+      ) : (
+        <p className="mt-2 text-xs leading-5 text-ink-faint">
+          {selected?.description}
+          {unavailable.map((option) => (
+            <span key={option.value} className="block">
+              {option.label} ({text.soon.toLocaleLowerCase()}): {option.description}
+            </span>
+          ))}
+        </p>
+      )}
+    </fieldset>
+  );
+}
 
 interface ResearchFormProps {
   isSubmitting: boolean;
   /** Validation errors returned by the server, if any. */
   serverFieldErrors?: FieldErrors;
-  onSubmit: (request: ResearchRequest, options: { simulateError: boolean }) => void;
+  onSubmit: (
+    request: ResearchRequest,
+    options: {
+      mode: ResearchMode;
+      simulateError: boolean;
+      simulateAgentError?: SimulatedAgentError;
+      /** The "save to my account" switch (developers are always saved by the server). */
+      saveToHistory: boolean;
+    },
+  ) => void;
+}
+
+/**
+ * "Save to my account" switch with an info box that opens on hover (desktop)
+ * and on tap (phones have no hover). Off by default: then the idea and the
+ * result are not stored on our servers, only in this browser.
+ */
+function SaveToHistorySwitch({
+  checked,
+  onChange,
+  developer,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  developer: boolean;
+  disabled: boolean;
+}) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const on = developer || checked;
+  return (
+    <div className="border-t border-line px-5 py-4 sm:px-6">
+      <label className="flex items-center gap-3 text-sm font-semibold text-ink">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          disabled={disabled || developer}
+          onChange={(e) => onChange(e.target.checked)}
+          className="h-4 w-4 rounded accent-[var(--c-brand)]"
+        />
+        {t("Geçmişime / hesabıma kaydet", "Save to my account history")}
+        {developer && (
+          <span className="rounded-full bg-tag px-2 py-0.5 text-[11px] font-semibold text-tag-ink">
+            {t("Geliştirici: her zaman kaydedilir", "Developer: always saved")}
+          </span>
+        )}
+      </label>
+      <div className="group mt-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="w-full rounded-ctl border border-line bg-surface-2 px-3 py-2 text-left text-xs leading-5 text-ink-soft"
+        >
+          {on
+            ? t(
+                "Bu araştırma hesabına kaydedilir. Geçmişinden istediğin zaman silebilirsin.",
+                "This research is saved to your account. You can delete it from your history at any time.",
+              )
+            : t(
+                "🔒 Fikrin sunucularımızda saklanmıyor. Sonuçları kaybetmemek için PDF olarak indirebilirsin.",
+                "🔒 Your idea is not stored on our servers. Download the results as a PDF so you don't lose them.",
+              )}
+          {!on && (
+            <span className={`mt-1 block text-ink-faint ${open ? "" : "hidden group-hover:block"}`}>
+              {t(
+                "Bu araştırma yalnızca bu tarayıcıda tutulur; tarayıcı verileri silinince kaybolabilir. Sonuçlar, araştırma için Google Gemini ve Tavily'ye gönderilerek üretilir.",
+                "This research is kept only in this browser and may be lost if browser data is cleared. Results are produced by sending the request to Google Gemini and Tavily for research.",
+              )}
+            </span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
-  const [idea, setIdea] = useState("");
-  const [targetMarket, setTargetMarket] = useState<TargetMarket>("turkiye");
+  const { lang, t } = useLang();
+  const text: SegmentedText = { soon: t("Yakında", "Soon") };
+  const auth = useAuth();
+  // After signing in: the idea typed before (see lib/auth/pending-request.ts).
+  const [idea, setIdea] = useState(() => getPendingRequest()?.idea ?? "");
+  const [targetMarket, setTargetMarket] = useState<TargetMarket>(
+    () => getPendingRequest()?.targetMarket ?? "turkiye",
+  );
   const [analysisType, setAnalysisType] = useState<AnalysisType>("quick");
+  const [mode, setMode] = useState<ResearchMode>("live");
   const [simulateError, setSimulateError] = useState(false);
+  const [simulateAgentError, setSimulateAgentError] = useState<SimulatedAgentError | "">("");
+  const [saveToHistory, setSaveToHistory] = useState(false);
+  const developer = auth.status === "signed-in" && auth.developer === true;
+  const quota = auth.status === "signed-in" ? auth.quota : null;
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
+  // Before hydration a click would make the browser submit the form natively
+  // and put the idea text into the URL. Keep the button off until handlers exist.
+  const hydrated = useHydrated();
 
   const errors = { ...serverFieldErrors, ...clientErrors };
   const ideaLength = idea.trim().length;
 
+  function updateIdea(value: string) {
+    setIdea(value);
+    if (clientErrors.idea) setClientErrors((prev) => ({ ...prev, idea: undefined }));
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { data, fieldErrors } = validateResearchRequest({ idea, targetMarket, analysisType });
+    const { data, fieldErrors } = validateResearchRequest({
+      idea,
+      targetMarket,
+      analysisType,
+      language: lang,
+    });
     setClientErrors(fieldErrors);
-    if (data) onSubmit(data, { simulateError });
+    if (data) {
+      onSubmit(data, {
+        mode,
+        simulateError,
+        simulateAgentError: simulateAgentError || undefined,
+        saveToHistory: developer || saveToHistory,
+      });
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
-      {/* Startup idea */}
-      <div>
-        <label htmlFor="idea" className="block text-sm font-semibold text-slate-900">
-          Girişim fikri
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      aria-labelledby="form-heading"
+      className="@container overflow-hidden rounded-card border-[1.5px] border-line-strong bg-surface shadow-hard-lg"
+    >
+      {/* Startup idea — the main input */}
+      <div className="p-5 sm:p-6">
+        <label
+          id="form-heading"
+          htmlFor="idea"
+          className="block font-display text-2xl font-bold tracking-tight text-ink"
+        >
+          {t("Girişim fikrin", "Your startup idea")}
         </label>
-        <p className="mt-1 text-sm text-slate-500">
-          Ürününüzü, hedef kullanıcılarınızı ve çözdüğü problemi kısaca anlatın.
+        <p className="mt-1 text-sm text-ink-soft">
+          {t(
+            "Ürününü, hedef kullanıcılarını ve çözdüğü problemi kısaca anlat.",
+            "Briefly describe your product, its target users and the problem it solves.",
+          )}
         </p>
         <textarea
           id="idea"
           name="idea"
-          rows={7}
+          rows={5}
           value={idea}
           maxLength={IDEA_MAX_LENGTH}
-          onChange={(e) => {
-            setIdea(e.target.value);
-            if (clientErrors.idea) setClientErrors((prev) => ({ ...prev, idea: undefined }));
-          }}
-          placeholder={IDEA_PLACEHOLDER}
+          onChange={(e) => updateIdea(e.target.value)}
+          placeholder={t(IDEA_PLACEHOLDER.tr, IDEA_PLACEHOLDER.en)}
           aria-invalid={Boolean(errors.idea)}
           aria-describedby="idea-help"
           disabled={isSubmitting}
-          className={`mt-3 block w-full resize-y rounded-lg border bg-white px-4 py-3 text-sm leading-6 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 ${
+          className={`mt-4 block w-full resize-y rounded-ctl border bg-surface-2 px-4 py-3.5 text-base leading-7 text-ink outline-none transition-colors placeholder:text-ink-faint focus:ring-4 disabled:cursor-not-allowed disabled:opacity-70 ${
             errors.idea
-              ? "border-red-400 focus:border-red-500 focus:ring-red-100"
-              : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-100"
+              ? "border-warn focus:ring-warn-soft"
+              : "border-line-strong focus:border-brand focus:ring-brand-soft"
           }`}
         />
         <div id="idea-help" className="mt-2 flex items-start justify-between gap-4 text-xs">
-          <span className={errors.idea ? "font-medium text-red-600" : "text-slate-500"}>
-            {errors.idea ?? `En az ${IDEA_MIN_LENGTH} karakter.`}
+          <span className={errors.idea ? "font-medium text-warn" : "text-ink-faint"}>
+            {errors.idea ??
+              t(`En az ${IDEA_MIN_LENGTH} karakter.`, `At least ${IDEA_MIN_LENGTH} characters.`)}
           </span>
-          <span className="shrink-0 tabular-nums text-slate-400">
+          <span className="shrink-0 font-mono tabular-nums text-ink-faint">
             {ideaLength}/{IDEA_MAX_LENGTH}
           </span>
         </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-ink-faint">{t("Örnekle dene:", "Try an example:")}</span>
+          {EXAMPLE_IDEAS.map((example) => (
+            <button
+              key={example.label.en}
+              type="button"
+              onClick={() => updateIdea(t(example.idea.tr, example.idea.en))}
+              disabled={isSubmitting}
+              className="rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {t(example.label.tr, example.label.en)}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Target market */}
-      <fieldset>
-        <legend className="text-sm font-semibold text-slate-900">Hedef pazar</legend>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {TARGET_MARKETS.map((market) => {
-            const selected = market.value === targetMarket;
-            return (
-              <label
-                key={market.value}
-                className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-200 ${
-                  selected
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"
-                } ${isSubmitting ? "pointer-events-none opacity-60" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="targetMarket"
-                  value={market.value}
-                  checked={selected}
-                  onChange={() => setTargetMarket(market.value)}
-                  disabled={isSubmitting}
-                  className="sr-only"
-                />
-                {market.label}
-              </label>
-            );
-          })}
-        </div>
-        {errors.targetMarket && (
-          <p className="mt-2 text-xs font-medium text-red-600">{errors.targetMarket}</p>
-        )}
-      </fieldset>
+      {/* Research options. One column in narrow containers, three in wide ones. */}
+      <div className="grid gap-5 border-t border-line p-5 sm:px-6 @3xl:grid-cols-3">
+        <Segmented
+          legend={t("Hedef pazar", "Target market")}
+          text={text}
+          name="targetMarket"
+          value={targetMarket}
+          onChange={setTargetMarket}
+          disabled={isSubmitting}
+          error={errors.targetMarket}
+          options={TARGET_MARKETS.map((market) => ({
+            value: market.value,
+            label: t(market.label, market.labelEn),
+            description: t(
+              "Rakipler bu pazara göre aranır.",
+              "Competitors are searched for this market.",
+            ),
+          }))}
+        />
+        <Segmented
+          legend={t("Analiz türü", "Analysis type")}
+          text={text}
+          name="analysisType"
+          value={analysisType}
+          onChange={setAnalysisType}
+          disabled={isSubmitting}
+          error={errors.analysisType}
+          options={ANALYSIS_TYPES.map((option) => ({
+            value: option.value,
+            label: option.label,
+            description: t(option.description, option.descriptionEn),
+            unavailable: !option.available,
+          }))}
+        />
+        {/* Real research vs. clearly labeled demo data */}
+        <Segmented
+          legend={t("Veri kaynağı", "Data source")}
+          text={text}
+          name="mode"
+          value={mode}
+          onChange={setMode}
+          disabled={isSubmitting}
+          options={RESEARCH_MODES.map((option) => ({
+            value: option.value,
+            label: t(option.label, option.labelEn),
+            description: t(option.description, option.descriptionEn),
+          }))}
+        />
+      </div>
 
-      {/* Analysis type */}
-      <fieldset>
-        <legend className="text-sm font-semibold text-slate-900">Analiz türü</legend>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {ANALYSIS_TYPES.map((option) => {
-            const selected = option.value === analysisType;
-            const disabled = !option.available || isSubmitting;
-            return (
-              <label
-                key={option.value}
-                className={`relative flex flex-col rounded-lg border p-4 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-200 ${
-                  !option.available
-                    ? "cursor-not-allowed border-dashed border-slate-300 bg-slate-50"
-                    : selected
-                      ? "cursor-pointer border-indigo-600 bg-indigo-50"
-                      : "cursor-pointer border-slate-300 bg-white hover:border-slate-400"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="analysisType"
-                  value={option.value}
-                  checked={selected}
-                  onChange={() => setAnalysisType(option.value)}
-                  disabled={disabled}
-                  className="sr-only"
-                />
-                <span className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-sm font-semibold ${
-                      option.available ? "text-slate-900" : "text-slate-500"
-                    }`}
-                  >
-                    {option.label}
-                  </span>
-                  {option.available ? (
-                    <span
-                      aria-hidden
-                      className={`h-4 w-4 rounded-full border-2 ${
-                        selected ? "border-indigo-600 bg-indigo-600 ring-2 ring-inset ring-white" : "border-slate-300"
-                      }`}
-                    />
-                  ) : (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800">
-                      Yakında
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`mt-1.5 text-xs leading-5 ${
-                    option.available ? "text-slate-600" : "text-slate-400"
-                  }`}
-                >
-                  {option.description}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-        {errors.analysisType && (
-          <p className="mt-2 text-xs font-medium text-red-600">{errors.analysisType}</p>
-        )}
-      </fieldset>
-
-      {/* Demo-only controls (development builds) */}
-      {process.env.NODE_ENV !== "production" && (
-        <label className="flex items-center gap-2 text-xs text-slate-500">
-          <input
-            type="checkbox"
-            checked={simulateError}
-            onChange={(e) => setSimulateError(e.target.checked)}
-            disabled={isSubmitting}
-            className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600"
-          />
-          Demo: Hata durumunu simüle et
-        </label>
+      {/* Real research needs an account; the demo does not. */}
+      {mode === "live" && auth.status === "signed-out" && (
+        <p className="border-t border-line bg-warn-soft px-5 py-3 text-sm text-ink sm:px-6">
+          {t("Gerçek araştırma için giriş yapmalısın. ", "You need to sign in for real research. ")}
+          <Link href={ROUTES.login} className="font-semibold text-brand underline">
+            {t("Giriş yap", "Sign in")}
+          </Link>
+        </p>
       )}
 
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-indigo-400"
-      >
-        {isSubmitting && (
-          <span
-            aria-hidden
-            className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-          />
-        )}
-        {isSubmitting ? "Araştırılıyor…" : "Araştırmayı Başlat"}
-      </button>
+      {/* Privacy: save to the account only when the user asks for it. */}
+      {mode === "live" && auth.status === "signed-in" && (
+        <SaveToHistorySwitch
+          checked={saveToHistory}
+          onChange={setSaveToHistory}
+          developer={developer}
+          disabled={isSubmitting}
+        />
+      )}
+      {mode === "live" && auth.status === "signed-in" && quota && !quota.unlimited && (
+        <p className="border-t border-line px-5 py-3 text-xs text-ink-soft sm:px-6">
+          {quota.remaining > 0
+            ? t(
+                `Beta: kalan gerçek araştırma hakkın ${quota.remaining}/${quota.limit}. Demo modu sınırsız.`,
+                `Beta: ${quota.remaining} of ${quota.limit} real researches left. Demo mode is unlimited.`,
+              )
+            : t(
+                "Beta sürümünde 2 gerçek araştırma hakkın vardı ve kullandın. Demo modunu kullanmaya devam edebilirsin.",
+                "In the beta you had 2 real researches and you have used them. You can keep using Demo mode.",
+              )}
+        </p>
+      )}
+
+      {/* Submit */}
+      <div className="flex flex-col gap-3 border-t border-line bg-surface-2 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="text-xs text-ink-faint">
+          {/* Demo-only control (development builds) */}
+          {process.env.NODE_ENV !== "production" ? (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={simulateError}
+                  onChange={(e) => setSimulateError(e.target.checked)}
+                  disabled={isSubmitting}
+                  className="h-3.5 w-3.5 rounded accent-[var(--c-brand)]"
+                />
+                {t("Geliştirici: hata durumunu simüle et", "Developer: simulate an error")}
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="shrink-0">
+                  {t(
+                    "Geliştirici: yalnızca bir ajanı başarısız say",
+                    "Developer: fail only one agent",
+                  )}
+                </span>
+                <select
+                  value={simulateAgentError}
+                  onChange={(e) => setSimulateAgentError(e.target.value as SimulatedAgentError | "")}
+                  disabled={isSubmitting}
+                  className="min-w-0 rounded-ctl border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                >
+                  <option value="">{t("Hiçbiri", "None")}</option>
+                  <option value="market">{t("Pazar ajanı", "Market agent")}</option>
+                  <option value="competitor">{t("Rakip ajanı", "Competitor agent")}</option>
+                  <option value="grant">{t("Hibe ajanı", "Grant agent")}</option>
+                </select>
+              </label>
+            </div>
+          ) : (
+            <span>
+              {t(
+                "Sonuçlar bu sayfada, formun altında görünür.",
+                "Results appear on this page, below the form.",
+              )}
+            </span>
+          )}
+        </div>
+        <button
+          type="submit"
+          disabled={isSubmitting || !hydrated}
+          className="flex w-full items-center justify-center gap-2 rounded-ctl border border-line-strong bg-brand px-6 py-3 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 sm:w-auto"
+        >
+          {isSubmitting ? (
+            <>
+              <span
+                aria-hidden
+                className="h-4 w-4 animate-spin rounded-full border-2 border-brand-ink/40 border-t-brand-ink"
+              />
+              {t("Araştırılıyor…", "Researching…")}
+            </>
+          ) : (
+            <>
+              {t("Araştırmayı başlat", "Start research")}
+              <span aria-hidden>↗</span>
+            </>
+          )}
+        </button>
+      </div>
     </form>
   );
 }

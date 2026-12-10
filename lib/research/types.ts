@@ -6,6 +6,8 @@
  * exactly this shape so the frontend does not need to change.
  */
 
+import type { Language } from "../i18n";
+
 export type TargetMarket = "turkiye" | "europe" | "usa" | "global";
 
 export type AnalysisType = "quick" | "deep";
@@ -13,6 +15,11 @@ export type AnalysisType = "quick" | "deep";
 export interface ResearchRequest {
   /** Free-text description of the startup idea. */
   idea: string;
+  /**
+   * Language of the research: the agents search and write in it, and fixed
+   * messages follow it. Missing means Turkish.
+   */
+  language?: Language;
   targetMarket: TargetMarket;
   analysisType: AnalysisType;
 }
@@ -57,6 +64,41 @@ export interface Competitor {
   pricing: PricingInfo | null;
   sources: SourceLink[];
   verification: VerificationStatus;
+  /**
+   * True when none of the cited sources names this product (title, address or
+   * excerpt), so a cited source may be about another company. Optional.
+   */
+  sourceMismatch?: boolean;
+  /**
+   * Revenue lookup (one shared web search for all competitors):
+   *  - object → a figure that a search result states next to this company's
+   *    name and a revenue word;
+   *  - null → searched, nothing reliable found ("Ciro bulunamadı");
+   *  - absent → not searched (lookup off, failed, retry, or an older result).
+   */
+  revenue?: RevenueInfo | null;
+}
+
+/**
+ * "reported": the company or the press states the figure.
+ * "estimate": a third party estimates or projects it (ZoomInfo, "expected to"...).
+ */
+export type RevenueKind = "reported" | "estimate";
+
+/**
+ * One revenue figure exactly as a source writes it. Never computed or
+ * estimated by us or by the model.
+ */
+export interface RevenueInfo {
+  kind: RevenueKind;
+  /** As written in the source, e.g. "$4.5 million ARR". */
+  value: string;
+  /** Year or period the source gives; null → shown as "year not stated". */
+  year: string | null;
+  /** Host of the source that states it, e.g. "zoominfo.com". */
+  sourceHost: string;
+  /** At least one; each states the figure next to the company's name. */
+  sources: SourceLink[];
 }
 
 export interface CompetitorResearchResult {
@@ -66,15 +108,257 @@ export interface CompetitorResearchResult {
   dataOrigin: DataOrigin;
   summary: string;
   competitors: Competitor[];
+  /**
+   * Weaknesses of the competitors that the cited sources state themselves
+   * (reviews, comparisons, product pages): the gaps an idea could fill. Never
+   * the model's own inference. Optional.
+   */
+  gaps?: MarketFinding[];
   /** Information the research could not find (shown to the user). */
   missingData: string[];
   /** ISO 8601 timestamp. */
   generatedAt: string;
+  /** Technical details about how the result was produced (optional, added by the backend). */
+  meta?: ResearchMeta;
+  /** Market Research Agent output. Absent when that agent is off or failed (see `agentErrors`). */
+  market?: MarketResearchResult;
+  /** Grant Research Agent output. Absent when that agent is off or failed (see `agentErrors`). */
+  grant?: GrantResearchResult;
+  /**
+   * Set when one agent failed but the other one succeeded, so its results are
+   * still delivered. When the competitor agent failed, `status` is "failed" and
+   * `competitors` is empty.
+   */
+  agentErrors?: AgentErrors;
+  /**
+   * Id of the saved history entry (`GET /api/history/:id`). Set when the user
+   * is signed in and the result was saved; absent otherwise.
+   */
+  historyId?: string;
+  /**
+   * Set when this result was machine-translated (Gemini, no new web search)
+   * from the language it was researched in. Sources and links are unchanged.
+   */
+  translatedFrom?: Language;
+  /** The signed-in user's credits after this research (absent when signed out or not counted). */
+  quota?: ResearchQuota;
+}
+
+/** A claim from the market research with the sources it rests on. */
+export interface MarketFinding {
+  text: string;
+  /** Empty when no search result supported the claim (shown as "kaynak bulunamadı"). */
+  sources: SourceLink[];
+}
+
+export interface MarketSegment {
+  name: string;
+  description: string;
+  sources: SourceLink[];
+}
+
+/**
+ * One market-size figure exactly as a source states it. Figures with a
+ * different scope or period are separate entries and are never combined.
+ */
+export interface MarketSizeEstimate {
+  /** The figure as written in the source, e.g. "2,1 milyar USD". Never computed by us. */
+  value: string;
+  /** What it covers (region, product category, segment). */
+  scope: string;
+  /** Year or period it refers to. */
+  period: string;
+  /** Growth rate for the same scope, only when the source gives one. */
+  growth: string | null;
+  /** Always at least one: a figure without a source is dropped. */
+  sources: SourceLink[];
+}
+
+export interface MarketResearchResult {
+  status: Exclude<ResearchStatus, "failed">;
+  summary: string;
+  /** Target customer segments. */
+  segments: MarketSegment[];
+  /** Customer needs and unmet problems. */
+  needs: MarketFinding[];
+  trends: MarketFinding[];
+  opportunities: MarketFinding[];
+  /** Barriers to entry: competition, regulation, customer acquisition, ... */
+  barriers: MarketFinding[];
+  /**
+   * Why the idea could fail, as far as the sources say so (demand, regulation,
+   * cost, competition). A counterweight to AI optimism. Optional.
+   */
+  risks?: MarketFinding[];
+  /** Only figures that have a source; empty when none was found. */
+  marketSize: MarketSizeEstimate[];
+  /** Information the market research could not find. */
+  missingData: string[];
+  meta?: ResearchMeta;
+}
+
+/** Kind of support program, as the source describes it. */
+export type GrantKind = "grant" | "accelerator" | "competition" | "loan" | "tax-incentive" | "other";
+
+/**
+ * One grant or support program found by the Grant Research Agent. Every
+ * program has at least one source that names it; amount and deadline are only
+ * shown as the source writes them, never estimated.
+ */
+export interface GrantProgram {
+  /** Program name as the source writes it. */
+  name: string;
+  /** Who runs it (ministry, agency, foundation, company). */
+  provider: string;
+  kind: GrantKind;
+  /** As written in the source, with currency; null when not found or not supported by the source text. */
+  amount: string | null;
+  /** As written in the source ("rolling", "31 March 2027"); null when not found. */
+  deadline: string | null;
+  /** Who can apply, per the source. */
+  eligibility: string;
+  /** Why it fits this idea, based on the source. */
+  fit: string;
+  /** True when the stated deadline or call year is before the research date. */
+  possiblyClosed: boolean;
+  /** Always at least one: a program without a source is dropped. */
+  sources: SourceLink[];
+}
+
+export interface GrantResearchResult {
+  status: Exclude<ResearchStatus, "failed">;
+  summary: string;
+  programs: GrantProgram[];
+  /** Information the grant research could not find. */
+  missingData: string[];
+  meta?: ResearchMeta;
+}
+
+export interface AgentFailure {
+  code: ResearchErrorCode;
+  /** User-facing Turkish message (same text the API uses for whole-request errors). */
+  message: string;
+  retryAfterSeconds?: number;
+  /**
+   * Present when the web search already succeeded and only the model step failed:
+   * lets the client re-run just that agent without searching (and paying) again.
+   * Signed by the server; the client must treat it as an opaque string.
+   */
+  retryToken?: string;
+}
+
+export interface AgentErrors {
+  competitor?: AgentFailure;
+  market?: AgentFailure;
+  grant?: AgentFailure;
+}
+
+/** Which agent a retry token re-runs. */
+export type RetryAgent = "competitor" | "market" | "grant";
+
+/** Response of `POST /api/research?retry=<agent>`: only that agent's fresh result. */
+export interface RetryResponse {
+  agent: RetryAgent;
+  competitor?: CompetitorResearchResult;
+  market?: MarketResearchResult;
+  grant?: GrantResearchResult;
+}
+
+/** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
+export type SimulatedAgentError = "competitor" | "market" | "grant";
+
+/** Machine-readable error codes returned by the research API. */
+export type ResearchErrorCode =
+  | "INVALID_JSON"
+  | "INVALID_REQUEST"
+  | "RATE_LIMITED"
+  | "QUOTA_EXCEEDED"
+  | "CONFIG_MISSING_API_KEY"
+  | "UPSTREAM_TIMEOUT"
+  | "UPSTREAM_ERROR"
+  | "INVALID_AI_RESPONSE"
+  | "LIVE_RESEARCH_DISABLED"
+  | "RETRY_EXPIRED"
+  | "AUTH_REQUIRED"
+  | "INVALID_CREDENTIALS"
+  | "AUTH_UNAVAILABLE"
+  | "NOT_FOUND"
+  | "RESEARCH_LIMIT_REACHED"
+  | "INTERNAL_ERROR";
+
+// --- Accounts and research history (Week 3) --------------------------------
+
+/** The signed-in user as the API exposes it. */
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+/** `GET /api/auth/me` */
+export interface AuthMeResponse {
+  user: AuthUser | null;
+  /** False when the server has no Supabase configuration (accounts are off). */
+  authEnabled: boolean;
+  /** The signed-in user's research credits; null when signed out or unknown. */
+  quota?: ResearchQuota | null;
+  /** True when the signed-in user is a developer (unlimited, research always saved). */
+  developer?: boolean;
+}
+
+/** Per-user research credits (each real research uses one). */
+export interface ResearchQuota {
+  used: number;
+  limit: number;
+  remaining: number;
+  /** True for developer accounts: not counted, no limit (used/limit are then 0). */
+  unlimited?: boolean;
+}
+
+/** One row of `GET /api/history` (newest first). */
+export interface HistoryListItem {
+  id: string;
+  idea: string;
+  targetMarket: TargetMarket;
+  language: "tr" | "en";
+  status: ResearchStatus;
+  competitorCount: number;
+  /** ISO 8601 timestamp. */
+  createdAt: string;
+}
+
+/**
+ * Research mode chosen in the UI and sent as `?mode=` to POST /api/research.
+ *  - "live": real research; fails clearly if the server is not configured.
+ *  - "demo": always the clearly labeled mock provider (no API key needed).
+ * Without `?mode=` the server uses RESEARCH_PROVIDER (backward compatible).
+ */
+export type ResearchMode = "live" | "demo";
+
+/** Technical details about a research run (optional). */
+export interface ResearchMeta {
+  /** Provider name, e.g. "gemini". */
+  provider: string;
+  /** Model name, e.g. "gemini-3.6-flash". */
+  model?: string;
+  /** Web searches the model ran during grounding. */
+  searchQueries?: string[];
+  /** Google search suggestions HTML (grounding terms may require showing it). */
+  searchEntryPointHtml?: string;
+  tokenUsage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number };
+  durationMs?: number;
+  /** True when the result was served from the in-memory cache. */
+  cached?: boolean;
 }
 
 /** Error shape returned by the research API. */
 export interface ResearchApiError {
   error: string;
+  /** Machine-readable error code (optional). */
+  code?: ResearchErrorCode;
+  /** Set on a failed retry when the same agent can be retried again. */
+  retryToken?: string;
+  /** Set with RESEARCH_LIMIT_REACHED: the user's credits. */
+  quota?: ResearchQuota;
   /** Field-level validation messages, keyed by request field. */
   fieldErrors?: Partial<Record<keyof ResearchRequest, string>>;
 }

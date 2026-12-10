@@ -6,7 +6,7 @@
  * a domain reserved for documentation. Replace this module with a real
  * provider (see lib/research/providers) once the AI backend is ready.
  */
-import type { Competitor } from "./types";
+import type { Competitor, GrantResearchResult, MarketFinding, MarketResearchResult } from "./types";
 
 export const MOCK_COMPETITORS: Competitor[] = [
   {
@@ -24,6 +24,13 @@ export const MOCK_COMPETITORS: Competitor[] = [
       { title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" },
     ],
     verification: "unverified",
+    revenue: {
+      kind: "reported",
+      value: "12 milyon TL (örnek)",
+      year: "2025",
+      sourceHost: "example.com",
+      sources: [{ title: "Örnek kaynak — basın haberi", url: "https://example.com/demo-rakip-a/ciro" }],
+    },
   },
   {
     id: "demo-competitor-b",
@@ -41,6 +48,13 @@ export const MOCK_COMPETITORS: Competitor[] = [
       { title: "Örnek kaynak — basın bülteni", url: "https://example.com/demo-rakip-b/basin" },
     ],
     verification: "unverified",
+    revenue: {
+      kind: "estimate",
+      value: "4,5 milyon USD (örnek)",
+      year: null,
+      sourceHost: "example.com",
+      sources: [{ title: "Örnek kaynak — şirket veri sitesi tahmini", url: "https://example.com/demo-rakip-b/tahmin" }],
+    },
   },
   {
     id: "demo-competitor-c",
@@ -53,7 +67,17 @@ export const MOCK_COMPETITORS: Competitor[] = [
       { title: "Örnek kaynak — uygulama mağazası sayfası", url: "https://example.com/demo-rakip-c" },
     ],
     verification: "unverified",
+    revenue: null,
   },
+];
+
+/** Fictional competitor weaknesses (demo). */
+export const MOCK_GAPS: MarketFinding[] = [
+  {
+    text: "Kurgusal örnek: Demo Rakip A internet olmadan çalışmıyor.",
+    sources: [{ title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" }],
+  },
+  { text: "Kurgusal örnek: Hiçbir rakip yerel dil desteği sunmuyor.", sources: [] },
 ];
 
 export const MOCK_MISSING_DATA: string[] = [
@@ -61,3 +85,121 @@ export const MOCK_MISSING_DATA: string[] = [
   "Demo Rakip C için fiyatlandırma bilgisi bulunamadı",
   "Kullanıcı yorumları ve puanları (gerçek araştırma ile eklenecek)",
 ];
+
+/**
+ * Fictional market research for the demo. Every segment, finding and figure is
+ * invented; the two market-size entries deliberately differ in scope and year
+ * to show that such figures are never combined. One finding has no source to
+ * show how a missing source is displayed.
+ */
+const DEMO_REPORT = { title: "Örnek kaynak — pazar raporu", url: "https://example.com/demo-pazar-raporu" };
+const DEMO_SURVEY = { title: "Örnek kaynak — kullanıcı anketi", url: "https://example.com/demo-anket" };
+const DEMO_NEWS = { title: "Örnek kaynak — sektör haberi", url: "https://example.com/demo-haber" };
+
+export const MOCK_MARKET: MarketResearchResult = {
+  status: "partial",
+  summary:
+    "Kurgusal örnek: Bu bölümdeki bilgiler arayüzü göstermek için uydurulmuştur ve gerçek bir pazar araştırması değildir.",
+  segments: [
+    {
+      name: "Demo Segment: küçük ölçekli çiftçiler",
+      description: "Kurgusal örnek: Sınırlı arazide çalışan, akıllı telefon kullanan üreticiler.",
+      sources: [DEMO_SURVEY],
+    },
+    {
+      name: "Demo Segment: tarım kooperatifleri",
+      description: "Kurgusal örnek: Üyeleri adına teknoloji satın alan, toplu karar veren yapılar.",
+      sources: [DEMO_REPORT],
+    },
+  ],
+  needs: [
+    { text: "Kurgusal örnek: Hastalığın erken evrede fark edilmesi.", sources: [DEMO_SURVEY] },
+    { text: "Kurgusal örnek: Yerel dilde ve çevrimdışı kullanılabilen araçlar.", sources: [DEMO_REPORT] },
+  ],
+  trends: [
+    { text: "Kurgusal örnek: Tarımda akıllı telefon kullanımının artması.", sources: [DEMO_NEWS] },
+    { text: "Kurgusal örnek: Kamu destekli dijital tarım programları.", sources: [DEMO_REPORT, DEMO_NEWS] },
+  ],
+  opportunities: [
+    { text: "Kurgusal örnek: Kooperatifler üzerinden toplu satış.", sources: [DEMO_REPORT] },
+  ],
+  barriers: [
+    { text: "Kurgusal örnek: Köylerde zayıf internet bağlantısı.", sources: [DEMO_SURVEY] },
+    { text: "Kurgusal örnek: Müşteri edinme maliyetinin yüksek olması.", sources: [] },
+  ],
+  risks: [
+    { text: "Kurgusal örnek: Çiftçilerin ödeme yapma istekliliği belirsiz.", sources: [DEMO_SURVEY] },
+    { text: "Kurgusal örnek: Güçlü bir rakibin ücretsiz sürüm sunması.", sources: [] },
+  ],
+  marketSize: [
+    {
+      value: "Kurgusal 1,2 milyar ₺",
+      scope: "Demo kapsamı: Türkiye, tarım mobil uygulamaları",
+      period: "2024 (kurgusal)",
+      growth: "Yıllık %9 (kurgusal)",
+      sources: [DEMO_REPORT],
+    },
+    {
+      value: "Kurgusal 480 milyon ₺",
+      scope: "Demo kapsamı: Türkiye, yalnızca bitki sağlığı uygulamaları",
+      period: "2023 (kurgusal)",
+      growth: null,
+      sources: [DEMO_NEWS],
+    },
+  ],
+  missingData: [
+    "1 bulgu için web kaynağı bulunamadı",
+    "Pazar büyüklüğü için güncel (2025) rakam bulunamadı (demo modunda araştırılmadı)",
+  ],
+};
+
+/**
+ * Fictional grant programs for the demo. Names, amounts and dates are invented
+ * (never real program names). One program has no amount and one is marked
+ * "possibly closed" to show how those states are displayed.
+ */
+const DEMO_CALL = { title: "Örnek kaynak — destek programı çağrısı", url: "https://example.com/demo-hibe-cagrisi" };
+const DEMO_ACCELERATOR = { title: "Örnek kaynak — hızlandırıcı programı", url: "https://example.com/demo-hizlandirici" };
+const DEMO_CONTEST = { title: "Örnek kaynak — girişim yarışması", url: "https://example.com/demo-yarisma" };
+
+export const MOCK_GRANT: GrantResearchResult = {
+  status: "completed",
+  summary:
+    "Kurgusal örnek: Bu bölümdeki programlar arayüzü göstermek için uydurulmuştur; gerçek hibe veya destek programı değildir.",
+  programs: [
+    {
+      name: "Demo Girişim Hibesi",
+      provider: "Kurgusal Kalkınma Kurumu",
+      kind: "grant",
+      amount: "Kurgusal 500.000 ₺",
+      deadline: "Sürekli açık (kurgusal)",
+      eligibility: "Kurgusal örnek: Kuruluşunun ilk iki yılındaki teknoloji girişimleri.",
+      fit: "Kurgusal örnek: Fikir, programın desteklediği dijital tarım alanında.",
+      possiblyClosed: false,
+      sources: [DEMO_CALL],
+    },
+    {
+      name: "Demo Öğrenci Hızlandırıcısı",
+      provider: "Kurgusal Üniversite Teknoparkı",
+      kind: "accelerator",
+      amount: null,
+      deadline: "15 Mart 2099 (kurgusal)",
+      eligibility: "Kurgusal örnek: Lisans ve yüksek lisans öğrencilerinden oluşan ekipler.",
+      fit: "Kurgusal örnek: Öğrenci ekiplerinin mobil uygulama fikirlerini destekliyor.",
+      possiblyClosed: false,
+      sources: [DEMO_ACCELERATOR],
+    },
+    {
+      name: "Demo İnovasyon Yarışması",
+      provider: "Kurgusal Teknoloji Vakfı",
+      kind: "competition",
+      amount: "Kurgusal 100.000 ₺ ödül",
+      deadline: "1 Şubat 2020 (kurgusal)",
+      eligibility: "Kurgusal örnek: Erken aşama girişimler.",
+      fit: "Kurgusal örnek: Tarım teknolojisi kategorisi var.",
+      possiblyClosed: true,
+      sources: [DEMO_CONTEST],
+    },
+  ],
+  missingData: ["Demo Öğrenci Hızlandırıcısı için destek tutarı bulunamadı (demo modunda araştırılmadı)"],
+};

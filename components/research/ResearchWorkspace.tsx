@@ -1,90 +1,605 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { ResearchRequestError, startResearch } from "@/lib/research/client";
-import type { CompetitorResearchResult, ResearchRequest } from "@/lib/research/types";
+import { markSignedOut, updateQuota, useAuth } from "@/components/auth/useAuth";
+import { useLang } from "@/components/i18n/Language";
+import { setPendingRequest } from "@/lib/auth/pending-request";
+import { localeFor, type Language } from "@/lib/i18n";
+import {
+  ResearchRequestError,
+  retryAgent,
+  startResearch,
+  translateResearch,
+  type ClientErrorCode,
+} from "@/lib/research/client";
+import { saveLocalHistory } from "@/lib/research/local-history";
+import { mergeRetryResult } from "@/lib/research/merge-retry";
+import { printReport } from "@/lib/research/print-report";
+import type {
+  CompetitorResearchResult,
+  ResearchErrorCode,
+  ResearchMode,
+  ResearchRequest,
+  RetryAgent,
+  SimulatedAgentError,
+} from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
+import { ROUTES } from "@/lib/site";
 
 import { ResearchForm } from "./ResearchForm";
+import { ResearchHistory } from "./ResearchHistory";
 import { ResearchResults } from "./ResearchResults";
-import { EmptyState, ErrorState, LoadingState } from "./ResearchStates";
+import { ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
 
 type ViewState =
   | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "success"; result: CompetitorResearchResult }
-  | { kind: "error"; message: string; request: ResearchRequest };
+  | { kind: "loading"; mode: ResearchMode; startedAt: number }
+  | {
+      kind: "success";
+      result: CompetitorResearchResult;
+      mode: ResearchMode;
+      /** Reopened from the saved history ("account" or "this browser"). */
+      fromHistory?: boolean;
+    }
+  | {
+      kind: "error";
+      message: string;
+      code?: ClientErrorCode;
+      retryAfterSeconds?: number;
+      request: ResearchRequest;
+      mode: ResearchMode;
+    };
+
+const SETUP_CODES = new Set<ClientErrorCode>(["CONFIG_MISSING_API_KEY", "LIVE_RESEARCH_DISABLED"]);
+
+interface ResearchErrorViewProps {
+  message: string;
+  code?: ClientErrorCode;
+  retryAfterSeconds?: number;
+  onRetry: () => void;
+  onUseDemo: () => void;
+  onSignIn: () => void;
+}
+
+/** Picks title, guidance and actions for an error code. */
+function ResearchErrorView({
+  message,
+  code,
+  retryAfterSeconds,
+  onRetry,
+  onUseDemo,
+  onSignIn,
+}: ResearchErrorViewProps) {
+  const { t } = useLang();
+  const retry: ErrorAction = { label: t("Tekrar dene", "Try again"), onClick: onRetry };
+
+  if (code === "AUTH_REQUIRED") {
+    return (
+      <ErrorState
+        title={t("Giriş yapman gerekiyor", "You need to sign in")}
+        message={message}
+        actions={[
+          { label: t("Giriş yap", "Sign in"), onClick: onSignIn },
+          {
+            label: t("Demo verisiyle göster", "Show with demo data"),
+            variant: "secondary",
+            onClick: onUseDemo,
+          },
+        ]}
+      />
+    );
+  }
+
+  if (code === "RESEARCH_LIMIT_REACHED") {
+    return (
+      <ErrorState
+        title={t("Beta araştırma hakkın doldu", "Your beta research credits are used up")}
+        message={message}
+        actions={[{ label: t("Demo verisiyle göster", "Show with demo data"), onClick: onUseDemo }]}
+      />
+    );
+  }
+
+  if (code && SETUP_CODES.has(code)) {
+    return (
+      <ErrorState
+        title={t("Gerçek araştırma kullanılamıyor", "Real research is unavailable")}
+        message={message}
+        hint={
+          <>
+            <p>
+              {t(
+                <>
+                  Gerçek araştırma için sunucuda API anahtarları tanımlı olmalıdır. Bunun yerine demo
+                  verisi <strong>otomatik olarak gösterilmedi</strong>; istersen kurgusal demo
+                  sonuçlarını açabilirsin.
+                </>,
+                <>
+                  Real research needs API keys set on the server. Demo data was{" "}
+                  <strong>not shown automatically</strong> instead; you can open the fictional demo
+                  results if you want.
+                </>,
+              )}
+            </p>
+            {process.env.NODE_ENV !== "production" && (
+              <p className="mt-3 rounded-ctl border border-warn/40 bg-surface/70 px-3 py-2 font-mono text-xs leading-5 text-ink-soft">
+                {t("Geliştirici notu", "Developer note")}: {t("", "set ")}
+                <code>.env.local</code> {t("içinde", "with")}{" "}
+                <code>RESEARCH_PROVIDER=gemini</code>, <code>GEMINI_API_KEY</code>{" "}
+                {t("ve", "and")} <code>TAVILY_API_KEY</code>{" "}
+                {t("tanımlayıp sunucuyu yeniden başlatın.", "and restart the server.")}
+              </p>
+            )}
+          </>
+        }
+        actions={[retry, { label: t("Demo verisiyle göster", "Show with demo data"), variant: "secondary", onClick: onUseDemo }]}
+      />
+    );
+  }
+
+  let hint: ReactNode;
+  if ((code === "RATE_LIMITED" || code === "QUOTA_EXCEEDED") && retryAfterSeconds) {
+    hint = (
+      <p>
+        {t(
+          `Yaklaşık ${retryAfterSeconds} saniye sonra tekrar deneyebilirsin.`,
+          `You can try again in about ${retryAfterSeconds} seconds.`,
+        )}
+      </p>
+    );
+  }
+  return <ErrorState message={message} hint={hint} actions={[retry]} />;
+}
+
+/** Says whether the shown real result is in the user's history. */
+function SaveNote({ result, fromHistory }: { result: CompetitorResearchResult; fromHistory?: boolean }) {
+  const { lang, t } = useLang();
+  const auth = useAuth();
+  if (auth.status !== "signed-in" || result.dataOrigin === "mock") return null;
+
+  let text: string;
+  if (fromHistory) {
+    const date = new Date(result.generatedAt).toLocaleDateString(localeFor(lang));
+    text = t(
+      `Geçmişten açıldı. Bu araştırma ${date} tarihinde yapıldı; kaynaklar o günden sonra değişmiş olabilir.`,
+      `Opened from your history. This research was done on ${date}; the sources may have changed since.`,
+    );
+  } else if (result.historyId) {
+    text = t(
+      "Bu araştırma hesabına kaydedildi. Geçmişinden istediğin zaman silebilirsin.",
+      "This research was saved to your account. You can delete it from your history at any time.",
+    );
+  } else {
+    text = t(
+      "🔒 Bu sonuç sunucularımızda saklanmıyor; yalnızca bu tarayıcıda tutuluyor ve tarayıcı verileri silinince kaybolabilir. Kaybetmemek için PDF olarak indirebilirsin.",
+      "🔒 This result is not stored on our servers; it is kept only in this browser and may be lost if browser data is cleared. Download it as a PDF so you don't lose it.",
+    );
+  }
+  const saved = fromHistory || Boolean(result.historyId);
+  return (
+    <p
+      role="status"
+      className={`mb-6 rounded-card border-[1.5px] px-4 py-3 text-sm ${
+        saved ? "border-line bg-surface text-ink-soft" : "border-dashed border-warn bg-warn-soft text-ink"
+      }`}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** Says that the shown result is being / was translated, or that translating failed. */
+function TranslateNote({
+  status,
+  from,
+  message,
+  onRetry,
+}: {
+  status: "translating" | "translated" | "failed";
+  from: Language;
+  message?: string;
+  onRetry: () => void;
+}) {
+  const { t } = useLang();
+  const fromName = from === "en" ? t("İngilizce", "English") : t("Türkçe", "Turkish");
+  if (status === "failed") {
+    return (
+      <div
+        role="alert"
+        className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border-[1.5px] border-dashed border-warn bg-warn-soft px-4 py-3 text-sm text-ink"
+      >
+        <span>
+          {t(
+            `Bu araştırma ${fromName} yapıldı ve çevrilemedi; aşağıda orijinal hâli var.`,
+            `This research was done in ${fromName} and could not be translated; the original is shown below.`,
+          )}{" "}
+          {message}
+        </span>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-ctl border border-line-strong bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:text-brand"
+        >
+          {t("Tekrar çevir", "Translate again")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <p
+      role="status"
+      className="mb-6 rounded-card border-[1.5px] border-line bg-surface px-4 py-3 text-sm text-ink-soft"
+    >
+      {status === "translating"
+        ? t(
+            `${fromName} yapılan araştırma Türkçeye çevriliyor… (yeni web araması yapılmaz; aşağıda şimdilik orijinali var)`,
+            `Translating this ${fromName} research into English… (no new web search; the original is shown below for now)`,
+          )
+        : t(
+            `${fromName} yapılan araştırmadan yapay zekâyla çevrildi. Kaynaklar ve linkler değişmedi.`,
+            `Translated with AI from research done in ${fromName}. Sources and links are unchanged.`,
+          )}
+    </p>
+  );
+}
+
+/** Real elapsed seconds while `startedAt` is set. */
+function useElapsedSeconds(startedAt: number | null): number {
+  const [now, setNow] = useState(() => startedAt ?? 0);
+  useEffect(() => {
+    if (startedAt === null) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
+}
 
 /**
  * Owns the research flow state (idle → loading → success | error) and
- * connects the form to the results panel. Data access goes through
+ * connects the form to the results area below it. Data access goes through
  * `startResearch`, so the backend can change without touching this file.
+ * A failed real research is never replaced by demo data automatically.
  */
-export function ResearchWorkspace() {
+interface ResearchWorkspaceProps {
+  /** Short text shown above the form. */
+  intro?: ReactNode;
+  /** Shown beside the form on wide screens (e.g. the example report). */
+  aside?: ReactNode;
+  /** Shows the signed-in user's saved research below the results. */
+  showHistory?: boolean;
+  /** Shown between the form/results and the history (e.g. the local business example). */
+  beforeHistory?: ReactNode;
+}
+
+export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: ResearchWorkspaceProps = {}) {
+  const { lang, t } = useLang();
+  const router = useRouter();
+  const auth = useAuth();
+  /** Number of results saved to the history since the page was opened. */
+  const [saveCount, setSaveCount] = useState(0);
   const [view, setView] = useState<ViewState>({ kind: "idle" });
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrors>();
   const abortRef = useRef<AbortController | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
+  const elapsedSeconds = useElapsedSeconds(view.kind === "loading" ? view.startedAt : null);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // A result researched in the other language is shown translated (Gemini on
+  // the server, no new web search). Translations are kept per result object, so
+  // switching the language back and forth does not call the model again.
+  const [translations, setTranslations] = useState<
+    { source: CompetitorResearchResult; lang: Language; result: CompetitorResearchResult }[]
+  >([]);
+  const [translateError, setTranslateError] = useState<{
+    source: CompetitorResearchResult;
+    lang: Language;
+    message: string;
+  } | null>(null);
+  const source = view.kind === "success" ? view.result : null;
+  const sourceLang: Language = source?.request.language ?? "tr";
+  const needsTranslation = source !== null && sourceLang !== lang;
+  const translated = needsTranslation
+    ? translations.find((item) => item.source === source && item.lang === lang)?.result
+    : undefined;
+  const translateFailed =
+    needsTranslation && translateError?.source === source && translateError.lang === lang
+      ? translateError
+      : null;
+  const translating = needsTranslation && !translated && !translateFailed;
 
-  async function runResearch(request: ResearchRequest, simulateError = false) {
+  useEffect(() => {
+    if (!translating || !source) return;
+    const controller = new AbortController();
+    translateResearch(source, lang, { signal: controller.signal })
+      .then((result) =>
+        setTranslations((list) => [...list.filter((item) => item.source !== source || item.lang !== lang), { source, lang, result }].slice(-6)),
+      )
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ResearchRequestError && err.code === "AUTH_REQUIRED") markSignedOut();
+        setTranslateError({
+          source,
+          lang,
+          message: err instanceof Error ? err.message : "",
+        });
+      });
+    return () => controller.abort();
+  }, [translating, source, lang]);
+
+  // A real result that is not in the account is kept in this browser only
+  // (localStorage), also after a retried part was merged in. Results opened
+  // from a history list are already stored.
+  const shownResult = view.kind === "success" && !view.fromHistory ? view.result : null;
+  const userId = auth.status === "signed-in" ? auth.user.id : null;
+  useEffect(() => {
+    if (userId && shownResult && shownResult.dataOrigin !== "mock" && !shownResult.historyId) {
+      saveLocalHistory(shownResult, userId);
+    }
+  }, [shownResult, userId]);
+
+  // Leaving the page stops the run. Next.js keeps the page in memory, so it must
+  // not still show "in progress" when the user comes back.
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      setView((current) => (current.kind === "loading" ? { kind: "idle" } : current));
+    },
+    [],
+  );
+
+  // The results area sits below the form; bring it into view when a run starts.
+  // A "sign in first" error is settled once the user has signed in.
+  const authErrorSettled =
+    view.kind === "error" && view.code === "AUTH_REQUIRED" && auth.status === "signed-in";
+  const isIdle = view.kind === "idle" || authErrorSettled;
+  const runStartedAt = view.kind === "loading" ? view.startedAt : null;
+  useEffect(() => {
+    if (runStartedAt !== null) {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [runStartedAt]);
+
+  async function runResearch(
+    request: ResearchRequest,
+    mode: ResearchMode,
+    simulateError = false,
+    simulateAgentError?: SimulatedAgentError,
+    saveToHistory = false,
+  ) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
+    setPendingRequest(null);
     setServerFieldErrors(undefined);
-    setView({ kind: "loading" });
-    // On small screens the results panel is below the form.
-    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setView({ kind: "loading", mode, startedAt: Date.now() });
 
     try {
-      const result = await startResearch(request, { simulateError, signal: controller.signal });
-      setView({ kind: "success", result });
+      const result = await startResearch(request, {
+        mode,
+        simulateError,
+        simulateAgentError,
+        saveToHistory,
+        signal: controller.signal,
+      });
+      setView({ kind: "success", result, mode });
+      updateQuota(result.quota);
+      if (result.historyId) setSaveCount((n) => n + 1);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (err instanceof ResearchRequestError && err.fieldErrors) {
         setServerFieldErrors(err.fieldErrors);
       }
-      const message =
-        err instanceof Error ? err.message : "Bilinmeyen bir hata oluştu.";
-      setView({ kind: "error", message, request });
+      if (err instanceof ResearchRequestError && err.code === "AUTH_REQUIRED") markSignedOut();
+      if (err instanceof ResearchRequestError && err.code === "RESEARCH_LIMIT_REACHED") {
+        const q = auth.status === "signed-in" ? auth.quota : null;
+        if (q) updateQuota({ ...q, used: q.limit, remaining: 0 });
+      }
+      setView({
+        kind: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : request.language === "en"
+              ? "An unknown error occurred."
+              : "Bilinmeyen bir hata oluştu.",
+        code: err instanceof ResearchRequestError ? err.code : undefined,
+        retryAfterSeconds: err instanceof ResearchRequestError ? err.retryAfterSeconds : undefined,
+        request,
+        mode,
+      });
     }
   }
 
-  const isLoading = view.kind === "loading";
+  /**
+   * Re-runs ONE failed agent from its saved search results (no new web search).
+   * On success only that agent's section changes; on failure its error message
+   * (and a fresh retry token, if another try is possible) is updated.
+   */
+  async function retryFailedAgent(agent: RetryAgent) {
+    if (view.kind !== "success") return;
+    const { result, mode } = view;
+    const token = result.agentErrors?.[agent]?.retryToken;
+    if (!token) return;
+
+    const isCurrent = (current: ViewState): current is Extract<ViewState, { kind: "success" }> =>
+      current.kind === "success" && current.result.id === result.id;
+
+    try {
+      const retried = await retryAgent(agent, token, { mode, language: lang });
+      setView((current) =>
+        isCurrent(current)
+          ? { ...current, result: mergeRetryResult(current.result, retried) }
+          : current,
+      );
+    } catch (err) {
+      const known = err instanceof ResearchRequestError ? err : null;
+      const code: ResearchErrorCode =
+        known?.code && known.code !== "CLIENT_TIMEOUT" && known.code !== "NETWORK_ERROR"
+          ? known.code
+          : "UPSTREAM_ERROR";
+      if (code === "AUTH_REQUIRED") markSignedOut();
+      setView((current) =>
+        isCurrent(current)
+          ? {
+              ...current,
+              result: {
+                ...current.result,
+                agentErrors: {
+                  ...current.result.agentErrors,
+                  [agent]: {
+                    code,
+                    message:
+                      known?.message ?? (lang === "en" ? "The retry failed." : "Tekrar deneme başarısız oldu."),
+                    retryAfterSeconds: known?.retryAfterSeconds,
+                    // Not used up: it still works after signing in again (until it expires).
+                    retryToken: code === "AUTH_REQUIRED" ? token : known?.retryToken,
+                  },
+                },
+              },
+            }
+          : current,
+      );
+    }
+  }
+
+  function cancelResearch() {
+    abortRef.current?.abort();
+    setView({ kind: "idle" });
+  }
+
+  function openFromHistory(result: CompetitorResearchResult) {
+    // A run that started meanwhile keeps the results area.
+    setView((current) =>
+      current.kind === "loading"
+        ? current
+        : { kind: "success", result, mode: "live", fromHistory: true },
+    );
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** A deleted entry (account id or browser entry id) must not stay open. */
+  function closeDeleted(id: string) {
+    setView((current) =>
+      current.kind === "success" &&
+      (current.result.historyId === id || (!current.result.historyId && current.result.id === id))
+        ? { kind: "idle" }
+        : current,
+    );
+  }
+
+  /** Back to the idea field; the current result stays until a new run starts. */
+  function focusIdeaField() {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    formRef.current?.querySelector<HTMLTextAreaElement>("#idea")?.focus({ preventScroll: true });
+  }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
-      <section
-        aria-labelledby="form-heading"
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:sticky lg:top-8"
+    <div>
+      <div
+        id="arastir"
+        className={`scroll-mt-6 grid items-start gap-10 ${
+          aside ? "lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-14" : ""
+        }`}
       >
-        <h2 id="form-heading" className="text-lg font-semibold text-slate-900">
-          Araştırma ayarları
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">Fikrinizi girin ve analiz türünü seçin.</p>
-        <div className="mt-6">
+        <div ref={formRef} className="scroll-mt-6 space-y-6">
+          {intro}
           <ResearchForm
-            isSubmitting={isLoading}
+            isSubmitting={view.kind === "loading"}
             serverFieldErrors={serverFieldErrors}
-            onSubmit={(request, { simulateError }) => runResearch(request, simulateError)}
+            onSubmit={(request, { mode, simulateError, simulateAgentError, saveToHistory }) =>
+              runResearch(request, mode, simulateError, simulateAgentError, saveToHistory)
+            }
           />
         </div>
+        {aside && <div className="min-w-0 lg:pt-2">{aside}</div>}
+      </div>
+
+      <section
+        ref={resultsRef}
+        aria-labelledby={isIdle ? undefined : "results-heading"}
+        className={`scroll-mt-6 ${isIdle ? "" : "mt-14 sm:mt-16"}`}
+      >
+        {!isIdle && (
+          <div className="mb-6 border-t-2 border-line-strong pt-4">
+            <p className="font-mono text-xs tracking-wider text-ink-faint">{t("SONUÇ", "RESULT")}</p>
+            <h2
+              id="results-heading"
+              className="mt-1 font-display text-4xl font-black tracking-tight text-ink sm:text-5xl"
+            >
+              {t("Rakip araştırması", "Competitor research")}
+            </h2>
+          </div>
+        )}
+        {view.kind === "loading" && (
+          <LoadingState
+            mode={view.mode}
+            elapsedSeconds={elapsedSeconds}
+            onCancel={cancelResearch}
+          />
+        )}
+        {view.kind === "error" && !authErrorSettled && (
+          <ResearchErrorView
+            message={view.message}
+            code={view.code}
+            retryAfterSeconds={view.retryAfterSeconds}
+            onRetry={() => runResearch(view.request, view.mode)}
+            onUseDemo={() => runResearch(view.request, "demo")}
+            onSignIn={() => {
+              setPendingRequest(view.request);
+              router.push(ROUTES.login);
+            }}
+          />
+        )}
+        {view.kind === "success" && (
+          <>
+            <SaveNote result={view.result} fromHistory={view.fromHistory} />
+            {auth.status === "signed-in" && (
+              <div className="mb-6 flex justify-end">
+                <button
+                  type="button"
+                  disabled={translating}
+                  onClick={() => printReport(translated ?? view.result, translated ? lang : sourceLang)}
+                  className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:text-brand disabled:opacity-50"
+                >
+                  {t("PDF olarak indir", "Download PDF")}
+                </button>
+              </div>
+            )}
+            {/* Demo data simply exists in both languages: nothing to explain. */}
+            {needsTranslation && (view.result.dataOrigin !== "mock" || translateFailed) && (
+              <TranslateNote
+                status={translateFailed ? "failed" : translated ? "translated" : "translating"}
+                from={sourceLang}
+                message={translateFailed?.message}
+                onRetry={() => setTranslateError(null)}
+              />
+            )}
+            <ResearchResults
+              result={translated ?? view.result}
+              onNewResearch={focusIdeaField}
+              onRetryAgent={retryFailedAgent}
+            />
+          </>
+        )}
       </section>
 
-      <section ref={resultsRef} aria-labelledby="results-heading" className="scroll-mt-6">
-        <h2 id="results-heading" className="mb-4 text-lg font-semibold text-slate-900">
-          Rakip araştırması sonuçları
-        </h2>
-        {view.kind === "idle" && <EmptyState />}
-        {view.kind === "loading" && <LoadingState />}
-        {view.kind === "error" && (
-          <ErrorState message={view.message} onRetry={() => runResearch(view.request)} />
-        )}
-        {view.kind === "success" && <ResearchResults result={view.result} />}
-      </section>
+      {beforeHistory}
+
+      {showHistory && (
+        <ResearchHistory
+          openId={view.kind === "success" ? view.result.historyId : undefined}
+          openLocalId={
+            view.kind === "success" && !view.result.historyId ? view.result.id : undefined
+          }
+          saveCount={saveCount}
+          busy={view.kind === "loading"}
+          onOpen={openFromHistory}
+          onDeleted={closeDeleted}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,69 @@
+import "server-only";
+
+import { getGeminiSearchMode } from "../../ai/gemini/client";
+import { createGeminiResearchModel } from "../../ai/gemini/research-model";
+import { createTavilySearch } from "../../ai/search/tavily";
+import type { AiResearchModel } from "../../ai/types";
+import { runCompetitorResearch } from "../agents/competitor/run";
+import { runGrantResearch } from "../agents/grant/run";
+import { runMarketResearch } from "../agents/market/run";
+import { addRevenueToCompetitors, isRevenueLookupEnabled } from "../agents/revenue/run";
+import { needsEnglishTerms, translateSearchTerms } from "../agents/search-terms";
+import type { ResearchRequest } from "../types";
+import type { ResearchProvider } from "./types";
+
+/**
+ * Real research provider backed by Google Gemini.
+ * Enabled with RESEARCH_PROVIDER=gemini and GEMINI_API_KEY in .env.local.
+ * Web search: Tavily by default (TAVILY_API_KEY), or Gemini's Google Search
+ * grounding with GEMINI_SEARCH=google (paid tier).
+ */
+function createModel() {
+  // Both throw CONFIG_MISSING_API_KEY (503) before any network call.
+  const search = getGeminiSearchMode() === "tavily" ? createTavilySearch() : undefined;
+  return createGeminiResearchModel({ search });
+}
+
+/**
+ * A Turkish idea is turned into English search terms once per request and
+ * shared by all agents (the orchestrator passes the same request object to
+ * each): one extra Gemini call, the same number of Tavily searches. An idea
+ * already in English, and a retry (no new search), make no extra call.
+ */
+const termsByRequest = new WeakMap<ResearchRequest, Promise<string | null>>();
+
+function englishTermsFor(request: ResearchRequest, model: AiResearchModel): Promise<string | null> {
+  if (!needsEnglishTerms(request.idea)) return Promise.resolve(null);
+  let terms = termsByRequest.get(request);
+  if (!terms) {
+    terms = translateSearchTerms(model, request.idea);
+    termsByRequest.set(request, terms);
+  }
+  return terms;
+}
+
+export const geminiProvider: ResearchProvider = {
+  name: "gemini",
+
+  async runCompetitorResearch(request, presetSources) {
+    const model = createModel();
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    const result = await runCompetitorResearch(request, model, presetSources, terms);
+    // One extra search for all competitors' revenue. Skipped on a retry, which
+    // must not search (or spend credits) again.
+    if (presetSources || !isRevenueLookupEnabled()) return result;
+    return addRevenueToCompetitors(result, model);
+  },
+
+  async runMarketResearch(request, presetSources) {
+    const model = createModel();
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    return runMarketResearch(request, model, presetSources, terms);
+  },
+
+  async runGrantResearch(request, presetSources) {
+    const model = createModel();
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    return runGrantResearch(request, model, presetSources, terms);
+  },
+};

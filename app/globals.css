@@ -1,21 +1,202 @@
 @import "tailwindcss";
 
-/* Week 1 prototype uses a light theme only. */
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+/*
+ * Design tokens — "Creative Research" identity.
+ * Editorial serif headings, mono labels, hard offset shadows and a soft
+ * ice-blue → lavender → pink gradient (deep navy → indigo → plum in dark).
+ * Pink is the single brand colour; marigold is only a highlighter.
+ *
+ * Raw values live in `--c-*` variables per theme; Tailwind utilities read them
+ * through the `@theme inline` block, so components never branch on the theme.
+ */
+:root,
+[data-theme="light"] {
   color-scheme: light;
+
+  --c-page: linear-gradient(135deg, #e6f2ff 0%, #ebe6ff 48%, #fde6f1 100%);
+  --c-base: #ebe6ff;
+  /* Calmer inner screens: a translucent veil over the gradient. */
+  --c-veil: rgb(255 255 255 / 0.5);
+
+  --c-surface: #fffdf9;
+  --c-surface-2: #f6f2ec;
+  --c-ink: #1a1533;
+  --c-ink-soft: #3d3759;
+  --c-ink-faint: #5d587a;
+  --c-line: #d9d3e3;
+  --c-line-strong: #1a1533;
+
+  --c-brand: #c9215f;
+  --c-brand-ink: #ffffff;
+  --c-brand-soft: #fde3ec;
+  --c-mark: #ffc94d;
+  --c-tag: #ffe9a8;
+  --c-tag-ink: #5a3d00;
+  --c-warn: #b3311c;
+  --c-warn-soft: #fbe6e0;
+
+  --c-chip: #1a1533;
+  --c-chip-ink: #fffdf9;
+  --c-head: #1a1533;
+  --c-head-ink: #fffdf9;
+
+  --c-shadow-sm: 4px 4px 0 rgb(26 21 51 / 0.12);
+  --c-shadow: 6px 6px 0 rgb(26 21 51 / 0.14);
+  --c-shadow-lg: 10px 10px 0 rgb(26 21 51 / 0.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-page: linear-gradient(135deg, #0b1230 0%, #1a1650 50%, #3b1645 100%);
+  --c-base: #14143c;
+  --c-veil: rgb(11 18 48 / 0.35);
+
+  --c-surface: #17143a;
+  --c-surface-2: #1f1b49;
+  --c-ink: #f7f1e8;
+  --c-ink-soft: #cfc9e0;
+  --c-ink-faint: #a39dc2;
+  --c-line: #332d6b;
+  --c-line-strong: #6a6399;
+
+  --c-brand: #ff6b9a;
+  --c-brand-ink: #3a0518;
+  --c-brand-soft: #4a1b3d;
+  --c-mark: #ffd166;
+  --c-tag: #4a3a12;
+  --c-tag-ink: #ffe19a;
+  --c-warn: #ff9d85;
+  --c-warn-soft: #3a1a2a;
+
+  --c-chip: #f7f1e8;
+  --c-chip-ink: #17143a;
+  --c-head: #2a2560;
+  --c-head-ink: #f7f1e8;
+
+  --c-shadow-sm: 4px 4px 0 rgb(0 0 0 / 0.35);
+  --c-shadow: 6px 6px 0 rgb(0 0 0 / 0.4);
+  --c-shadow-lg: 10px 10px 0 rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
+
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-ink: var(--c-ink);
+  --color-ink-soft: var(--c-ink-soft);
+  --color-ink-faint: var(--c-ink-faint);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+
+  --color-brand: var(--c-brand);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-mark: var(--c-mark);
+  --color-tag: var(--c-tag);
+  --color-tag-ink: var(--c-tag-ink);
+  --color-warn: var(--c-warn);
+  --color-warn-soft: var(--c-warn-soft);
+
+  --color-chip: var(--c-chip);
+  --color-chip-ink: var(--c-chip-ink);
+  --color-head: var(--c-head);
+  --color-head-ink: var(--c-head-ink);
+
+  --shadow-hard-sm: var(--c-shadow-sm);
+  --shadow-hard: var(--c-shadow);
+  --shadow-hard-lg: var(--c-shadow-lg);
+}
+
+@theme {
+  --radius-card: 6px;
+  --radius-ctl: 4px;
+
+  --animate-rise: rise 0.35s ease-out both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background-color: var(--c-base);
+  background-image: var(--c-page);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+}
+
+/* Calmer inner screens (workspace). */
+.calm {
+  background-color: var(--c-veil);
+}
+
+::selection {
+  background: var(--c-mark);
+  color: #1a1533;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-brand);
+  outline-offset: 2px;
+}
+
+/* Theme toggle: show the icon for the theme you would switch to. */
+.when-light {
+  display: flex;
+}
+.when-dark {
+  display: none;
+}
+[data-theme="dark"] .when-light {
+  display: none;
+}
+[data-theme="dark"] .when-dark {
+  display: flex;
+}
+
+/* Landing details */
+.float-card {
+  animation: float-card 7s ease-in-out infinite;
+}
+@keyframes float-card {
+  0%,
+  100% {
+    transform: rotate(-1.2deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-1.2deg) translateY(-6px);
+  }
+}
+
+.draw-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-line 1.2s 0.2s ease-out forwards;
+}
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .draw-line {
+    stroke-dashoffset: 0;
+  }
 }

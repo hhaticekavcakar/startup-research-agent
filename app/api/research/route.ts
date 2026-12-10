@@ -1,30 +1,264 @@
-import { getResearchProvider } from "@/lib/research/providers";
-import type { ResearchApiError } from "@/lib/research/types";
+import { isLanguage, type Language } from "@/lib/i18n";
+import { isGrantAgentEnabled, isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
+import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
+import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
+import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
+import { checkRateLimit, clientKey } from "@/lib/research/server/rate-limit";
+import { verifyRetryToken } from "@/lib/research/server/retry-token";
+import type {
+  CompetitorResearchResult,
+  ResearchApiError,
+  ResearchErrorCode,
+  ResearchMode,
+  RetryAgent,
+  RetryResponse,
+  SimulatedAgentError,
+} from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
+import { saveResearch } from "@/lib/history/store";
+import { UNLIMITED_QUOTA, consumeResearchCredit, refundResearchCredit } from "@/lib/history/quota";
+import { isDeveloperEmail } from "@/lib/auth/developers";
+import type { ResearchQuota } from "@/lib/research/types";
+import type { AuthUser } from "@/lib/research/types";
+import { isAuthEnabled } from "@/lib/supabase/config";
+import { createSupabaseServerClient, getSessionUser } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Real research (AI + search quota) needs a signed-in user when accounts are
+ * on (Supabase configured). Demo data never does. Returns the user and their
+ * Supabase client, or a 401 AUTH_REQUIRED response.
+ */
+async function requireUserForRealResearch(
+  mode: ResearchMode | undefined,
+  language: Language,
+): Promise<
+  | { ok: true; user: AuthUser | null; supabase: SupabaseClient | null }
+  | { ok: false; response: Response }
+> {
+  const real = mode === "live" || (mode === undefined && (process.env.RESEARCH_PROVIDER ?? "mock") !== "mock");
+  if (!real || !isAuthEnabled()) return { ok: true, user: null, supabase: null };
+
+  const supabase = await createSupabaseServerClient();
+  const user = await getSessionUser(supabase);
+  if (!user) {
+    logRequest({ httpStatus: 401, code: "AUTH_REQUIRED" });
+    return { ok: false, response: errorResponse("AUTH_REQUIRED", { language }) };
+  }
+  return { ok: true, user, supabase };
+}
+
+/**
+ * Saves a complete real result to the user's account history and adds
+ * `historyId` (best effort). Privacy: only when the user turned on "save to my
+ * account" (`saveToHistory: true` in the body) or is a developer (our test
+ * history). Otherwise nothing about the research is stored on our servers.
+ */
+async function withHistory(
+  result: CompetitorResearchResult,
+  user: AuthUser | null,
+  supabase: SupabaseClient | null,
+  save: boolean,
+): Promise<CompetitorResearchResult> {
+  // Results with a failed agent are not saved (the client merges a later retry).
+  if (!save || !user || !supabase || result.dataOrigin === "mock" || result.agentErrors) return result;
+  const historyId = await saveResearch(supabase, user, result);
+  return historyId ? { ...result, historyId } : result;
+}
+
+/** Language for messages: the body's `language`, else the `lang` query parameter, else Turkish. */
+function requestLanguage(request: Request, body: unknown): Language {
+  const fromBody = (body as { language?: unknown } | null)?.language;
+  if (isLanguage(fromBody)) return fromBody;
+  const fromQuery = new URL(request.url).searchParams.get("lang");
+  return isLanguage(fromQuery) ? fromQuery : "tr";
+}
+
+function errorResponse(
+  code: ResearchErrorCode,
+  options: {
+    fieldErrors?: ResearchApiError["fieldErrors"];
+    retryAfterSeconds?: number;
+    language?: Language;
+  } = {},
+): Response {
+  const err = new ResearchError(code);
+  const headers = options.retryAfterSeconds
+    ? { "Retry-After": String(options.retryAfterSeconds) }
+    : undefined;
+  return Response.json(errorBody(code, { fieldErrors: options.fieldErrors }, options.language), {
+    status: err.httpStatus,
+    headers,
+  });
+}
+
+/** One summary line per request. Never logs the API key or the idea text. */
+function logRequest(fields: Record<string, string | number | undefined>): void {
+  const line = Object.entries(fields)
+    .filter(([, value]) => value !== undefined && value !== "")
+    .map(([key, value]) => `${key}=${value}`)
+    .join(" ");
+  console.info(`[research] ${line}`);
+}
+
+function resultLogFields(result: CompetitorResearchResult) {
+  const sourceUrls = new Set(result.competitors.flatMap((c) => c.sources.map((s) => s.url)));
+  const market = result.market;
+  const marketTokens = market?.meta?.tokenUsage?.totalTokens;
+  const grantTokens = result.grant?.meta?.tokenUsage?.totalTokens;
+  const competitorTokens = result.meta?.tokenUsage?.totalTokens;
+  return {
+    model: result.meta?.model,
+    resultStatus: result.status,
+    competitors: result.competitors.length,
+    sources: sourceUrls.size,
+    // Total of all agents that ran.
+    tokens:
+      competitorTokens === undefined && marketTokens === undefined && grantTokens === undefined
+        ? undefined
+        : (competitorTokens ?? 0) + (marketTokens ?? 0) + (grantTokens ?? 0),
+    market: market ? market.status : undefined,
+    marketSize: market ? market.marketSize.length : undefined,
+    grantPrograms: result.grant ? result.grant.programs.length : undefined,
+    // e.g. "1/3": competitors with a source-backed revenue figure (absent when not searched).
+    revenueFound: result.competitors.some((c) => c.revenue !== undefined)
+      ? `${result.competitors.filter((c) => c.revenue).length}/${result.competitors.length}`
+      : undefined,
+    agentErrors: result.agentErrors
+      ? Object.entries(result.agentErrors)
+          .map(([agent, failure]) => `${agent}:${failure.code}`)
+          .join(",")
+      : undefined,
+  };
+}
+
+/** Development only: makes one agent fail on purpose so the partial-result UI can be shown. */
+function withSimulatedFailure(
+  provider: ResearchProvider,
+  agent: SimulatedAgentError,
+): ResearchProvider {
+  const fail = async (): Promise<never> => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    throw new ResearchError("UPSTREAM_ERROR", {
+      logNote: `Simulated ${agent} agent failure (development only).`,
+      // A pretend search result, so the retry button can be tried in development.
+      retrySources: [
+        { id: "S1", title: "Örnek kaynak", url: "https://example.com/", domain: "example.com" },
+      ],
+    });
+  };
+  return {
+    ...provider,
+    ...(agent === "market"
+      ? { runMarketResearch: fail }
+      : agent === "grant"
+        ? { runGrantResearch: fail }
+        : { runCompetitorResearch: fail }),
+  };
+}
+
+/**
+ * POST /api/research?retry=competitor|market|grant  Body: { retryToken }
+ * Re-runs ONE agent with the search results of its failed attempt (no new web
+ * search, no search credits). The token is signed, so the results cannot be forged.
+ */
+async function handleRetry(
+  request: Request,
+  body: unknown,
+  agent: RetryAgent,
+  mode: ResearchMode | undefined,
+  startedAt: number,
+): Promise<Response> {
+  const auth = await requireUserForRealResearch(mode, requestLanguage(request, body));
+  if (!auth.ok) return auth.response;
+
+  // Verify first: a valid token can then be handed back on 429, so the
+  // client keeps its "Tekrar dene" button and can retry after the wait.
+  const token = (body as { retryToken?: unknown } | null)?.retryToken;
+  const verified = verifyRetryToken(token, agent);
+  if (!verified) {
+    logRequest({ httpStatus: 410, code: "RETRY_EXPIRED", retry: agent });
+    return errorResponse("RETRY_EXPIRED", { language: requestLanguage(request, body) });
+  }
+
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: agent });
+      return Response.json(
+        errorBody("RATE_LIMITED", { retryToken: token as string }, verified.request.language),
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
+    }
+  }
+
+  try {
+    const provider = getResearchProvider(mode);
+    const response: RetryResponse =
+      agent === "competitor"
+        ? {
+            agent,
+            competitor: await provider.runCompetitorResearch(verified.request, verified.sources),
+          }
+        : agent === "market"
+          ? { agent, market: await provider.runMarketResearch(verified.request, verified.sources) }
+          : { agent, grant: await provider.runGrantResearch(verified.request, verified.sources) };
+    logRequest({
+      provider: provider.name,
+      httpStatus: 200,
+      retry: agent,
+      durationMs: Date.now() - startedAt,
+    });
+    return Response.json(response);
+  } catch (err) {
+    const failure = toFailure(agent, err, verified.request);
+    logRequest({ httpStatus: 502, code: failure.code, retry: agent, durationMs: Date.now() - startedAt });
+    const status = isResearchError(err) ? err.httpStatus : 500;
+    return Response.json(errorBody(failure.code, { retryToken: failure.retryToken }, verified.request.language), {
+      status,
+      headers: failure.retryAfterSeconds
+        ? { "Retry-After": String(failure.retryAfterSeconds) }
+        : undefined,
+    });
+  }
+}
 
 /**
  * POST /api/research
  * Body: ResearchRequest → 200 CompetitorResearchResult | 4xx/5xx ResearchApiError
+ * Error codes and messages: docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.
  */
 export async function POST(request: Request) {
+  const startedAt = Date.now();
+
+  // 1. Parse JSON.
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Geçersiz istek gövdesi." } satisfies ResearchApiError, {
-      status: 400,
-    });
+    return errorResponse("INVALID_JSON");
   }
 
-  const { data, fieldErrors } = validateResearchRequest(body);
-  if (!data) {
-    return Response.json(
-      { error: "Form bilgileri geçersiz.", fieldErrors } satisfies ResearchApiError,
-      { status: 422 },
+  // Retry of one failed agent (see handleRetry).
+  const retryParam = new URL(request.url).searchParams.get("retry");
+  if (retryParam === "competitor" || retryParam === "market" || retryParam === "grant") {
+    const modeValue = new URL(request.url).searchParams.get("mode");
+    return handleRetry(
+      request,
+      body,
+      retryParam,
+      modeValue === "live" || modeValue === "demo" ? modeValue : undefined,
+      startedAt,
     );
   }
 
-  // Demo-only switch so the error state can be shown in presentations.
+  // 2. Validate (shared with the browser; rejects Deep Analysis in Week 1).
+  const { data, fieldErrors } = validateResearchRequest(body);
+  if (!data) {
+    return errorResponse("INVALID_REQUEST", { fieldErrors, language: requestLanguage(request, body) });
+  }
+
+  // 3. Demo-only switch so the error state can be shown in presentations.
   const url = new URL(request.url);
   if (process.env.NODE_ENV !== "production" && url.searchParams.get("simulateError") === "1") {
     await new Promise((resolve) => setTimeout(resolve, 800));
@@ -34,14 +268,139 @@ export async function POST(request: Request) {
     );
   }
 
+  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor|grant).
+  const agentParam = url.searchParams.get("simulateAgentError");
+  const simulatedAgent: SimulatedAgentError | undefined =
+    process.env.NODE_ENV !== "production" && (agentParam === "market" || agentParam === "competitor" || agentParam === "grant")
+      ? agentParam
+      : undefined;
+
+  // Mode chosen in the UI (?mode=live|demo). Missing → RESEARCH_PROVIDER as-is.
+  const modeParam = url.searchParams.get("mode");
+  const mode: ResearchMode | undefined =
+    modeParam === "live" || modeParam === "demo" ? modeParam : undefined;
+
+  // Sign-in check before the rate limit, so signed-out visitors use no quota.
+  const auth = await requireUserForRealResearch(mode, data.language ?? "tr");
+  if (!auth.ok) return auth.response;
+
+  // 4. Per-IP rate limit (protects the AI quota; demo data uses no quota).
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", durationMs: Date.now() - startedAt });
+      return errorResponse("RATE_LIMITED", {
+        retryAfterSeconds: limit.retryAfterSeconds,
+        language: data.language,
+      });
+    }
+  }
+
+  // Developers: unlimited and always saved. Others: saved to the account only
+  // when they turned on "save to my account" (off by default, privacy).
+  const developer = isDeveloperEmail(auth.user?.email);
+  const save = developer || (body as { saveToHistory?: unknown } | null)?.saveToHistory === true;
+  // Set when a credit was used, so it can be refunded if the research fails completely.
+  let usageId: number | null = null;
+
+  let providerName = mode === "demo" ? "mock" : (process.env.RESEARCH_PROVIDER ?? "mock");
   try {
-    const result = await getResearchProvider().runCompetitorResearch(data);
-    return Response.json(result);
-  } catch (err) {
-    console.error("Research provider failed:", err);
-    return Response.json(
-      { error: "Araştırma sırasında beklenmeyen bir hata oluştu." } satisfies ResearchApiError,
-      { status: 500 },
+    const provider = getResearchProvider(mode);
+    providerName = provider.name;
+
+    // 5. Cache: the same request is not sent to the AI again within the TTL.
+    //    Simulated failures always run, so a cached result cannot hide them.
+    const cacheKey = buildCacheKey(provider.name, data);
+    const cached = simulatedAgent ? null : getCachedResult(cacheKey);
+    if (cached) {
+      const result: CompetitorResearchResult = await withHistory(
+        { ...cached, meta: { ...(cached.meta ?? { provider: provider.name }), cached: true } },
+        auth.user,
+        auth.supabase,
+        save,
+      );
+      logRequest({
+        provider: provider.name,
+        httpStatus: 200,
+        cache: "hit",
+        durationMs: Date.now() - startedAt,
+        ...resultLogFields(result),
+      });
+      return Response.json(result);
+    }
+
+    // 5b. Per-user credits: a real research by a signed-in user uses one
+    //     (atomic in the database). Cache hits above and retries use none.
+    //     If the check itself fails, refuse instead of running unlimited.
+    let quota: ResearchQuota | undefined;
+    if (developer && provider.name !== "mock") {
+      quota = UNLIMITED_QUOTA;
+    } else if (auth.user && auth.supabase && provider.name !== "mock") {
+      let credit;
+      try {
+        credit = await consumeResearchCredit(auth.supabase);
+      } catch (err) {
+        console.error("[quota]", err instanceof Error ? err.message : err);
+        logRequest({ httpStatus: 503, code: "AUTH_UNAVAILABLE", note: '"quota check failed (migration 002?)"' });
+        return errorResponse("AUTH_UNAVAILABLE", { language: data.language });
+      }
+      if (!credit.allowed) {
+        logRequest({ httpStatus: 403, code: "RESEARCH_LIMIT_REACHED", used: credit.quota.used, limit: credit.quota.limit });
+        return Response.json(
+          errorBody("RESEARCH_LIMIT_REACHED", { quota: credit.quota }, data.language),
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      quota = credit.quota;
+      usageId = credit.usageId;
+    }
+
+    // 6. Run the research: competitor, market and grant agents in parallel. If one
+    //    fails, the other's results are still returned (see orchestrator).
+    const result = await runResearch(
+      simulatedAgent ? withSimulatedFailure(provider, simulatedAgent) : provider,
+      data,
+      { includeMarket: isMarketAgentEnabled(), includeGrant: isGrantAgentEnabled() },
     );
+
+    // 7. Cache real, complete results only: a result with a failed agent must
+    //    not be served again for the TTL, or a retry could not fix it.
+    if (result.dataOrigin !== "mock" && !result.agentErrors) setCachedResult(cacheKey, result);
+
+    // 8. Signed-in users: save to their history (adds `historyId`).
+    const saved = await withHistory(result, auth.user, auth.supabase, save);
+    logRequest({
+      provider: provider.name,
+      httpStatus: 200,
+      cache: "miss",
+      durationMs: Date.now() - startedAt,
+      saved: saved.historyId ? "yes" : undefined,
+      credits: quota ? (quota.unlimited ? "developer" : `${quota.used}/${quota.limit}`) : undefined,
+      ...resultLogFields(result),
+    });
+    // `quota` is per-request (not saved, not cached): credits left after this research.
+    return Response.json(quota ? { ...saved, quota } : saved);
+  } catch (err) {
+    // 8. Known errors keep their code; everything else is INTERNAL_ERROR.
+    const known = isResearchError(err) ? err : null;
+    const code: ResearchErrorCode = known?.code ?? "INTERNAL_ERROR";
+    // The whole request failed with no result: give the credit back.
+    const refunded = usageId ? await refundResearchCredit(usageId) : false;
+    logRequest({
+      provider: providerName,
+      httpStatus: known?.httpStatus ?? 500,
+      code,
+      durationMs: Date.now() - startedAt,
+      refunded: usageId ? (refunded ? "yes" : "no") : undefined,
+      note: known?.logNote ? `"${known.logNote}"` : undefined,
+    });
+    // Full details (SDK message, stack) go to the server log only.
+    if (!known || code === "INTERNAL_ERROR") console.error("Research provider failed:", err);
+    else if (known.cause) console.warn(`[research] ${code} cause:`, known.cause);
+
+    return errorResponse(code, {
+      retryAfterSeconds: known?.retryAfterSeconds,
+      language: data.language,
+    });
   }
 }
