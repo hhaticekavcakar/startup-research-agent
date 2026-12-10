@@ -2,8 +2,7 @@ import { runLocalBusinessResearch } from "@/lib/research/agents/local/run";
 import { isDeveloperEmail } from "@/lib/auth/developers";
 import { consumeResearchCredit, refundResearchCredit } from "@/lib/history/quota";
 import { pick } from "@/lib/i18n";
-import { validateLocalRequest, type LocalBusinessResult } from "@/lib/research/local-business";
-import { BOSTANLI_DEMO } from "@/lib/research/local-business-demo";
+import { validateLocalRequest } from "@/lib/research/local-business";
 import { createModel } from "@/lib/research/providers/gemini-provider";
 import { errorBody, isResearchError } from "@/lib/research/server/errors";
 import { checkRateLimit, clientKey } from "@/lib/research/server/rate-limit";
@@ -16,8 +15,8 @@ import { createSupabaseServerClient, getSessionUser } from "@/lib/supabase/serve
  *
  * Live (RESEARCH_PROVIDER=gemini, or ?mode=live): 3 web searches + 2 model
  * calls, uses one research credit of a signed-in user (refunded if it fails).
- * Demo (default without a provider, or ?mode=demo): the Bostanlı example, no
- * search, no credit.
+ * Without a live provider (RESEARCH_PROVIDER=mock): LIVE_RESEARCH_DISABLED,
+ * no search, no credit.
  */
 export async function POST(request: Request) {
   const startedAt = Date.now();
@@ -35,14 +34,9 @@ export async function POST(request: Request) {
   }
   const lang = data.language ?? "tr";
 
-  const modeParam = new URL(request.url).searchParams.get("mode");
-  const live = modeParam === "live" || (modeParam !== "demo" && (process.env.RESEARCH_PROVIDER ?? "mock") !== "mock");
-
-  if (!live) {
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    const demo: LocalBusinessResult = { ...BOSTANLI_DEMO, generatedAt: new Date().toISOString() };
-    console.info(`[local] mode=demo status=200 durationMs=${Date.now() - startedAt}`);
-    return Response.json(demo);
+  // No demo data: without a live provider nothing is searched and no credit is used.
+  if ((process.env.RESEARCH_PROVIDER ?? "mock") === "mock") {
+    return Response.json(errorBody("LIVE_RESEARCH_DISABLED", {}, lang), { status: 503 });
   }
 
   // Signed-in users only when accounts are on; one research credit (developers: unlimited).

@@ -51,7 +51,7 @@ function hostOf(url: string) {
 }
 
 /**
- * One local business research: the Bostanlı demo or a live result from
+ * One local business research: a live result from
  * `POST /api/local-business`. Source anchors use `id` so two reports on one
  * page do not clash.
  */
@@ -61,14 +61,13 @@ export function LocalBusinessReport({ result }: { result: LocalBusinessResult })
   const r = result.request;
   const place = [r.neighborhood, r.district, r.city].filter(Boolean).join(", ");
   const date = new Date(result.generatedAt).toLocaleDateString(localeFor(lang), { month: "long", year: "numeric" });
-  const demo = result.dataOrigin === "mock";
   const refNumbers = new Map(result.sources.map((s, i) => [s.url, i + 1]));
 
   return (
     <div className="space-y-10">
       <header className={CARD}>
         <p className={LABEL}>
-          {demo ? t("Örnek araştırma", "Example research") : t("Yerel araştırma", "Local research")} · {place} · {date}
+          {t("Yerel araştırma", "Local research")} · {place} · {date}
         </p>
         <h3 className="mt-1 font-display text-2xl font-bold text-ink">
           {r.businessType} · {r.neighborhood || r.district}

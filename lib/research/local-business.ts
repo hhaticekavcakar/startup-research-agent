@@ -4,7 +4,7 @@
  *
  * Shared contract between the UI and `POST /api/local-business`. Every
  * finding points to the numbered `sources` list with `refs` (1-based), the
- * same way the Bostanlı demo does. Client-safe: no server imports.
+ * same way. Client-safe: no server imports.
  */
 import type { Language } from "../i18n";
 import type { DataOrigin, ResearchMeta, SourceLink, MatrixLevel } from "./types";
@@ -82,7 +82,7 @@ export interface LocalBusinessResult {
   risks: LocalFinding[];
   /** What could not be found; shown as is, never guessed. */
   missingData: string[];
-  /** Absent in the demo and when too few sourced items were left. */
+  /** Absent when too few sourced items were left. */
   swot?: LocalSwot;
   /** Numbered source list; `refs` point here (1-based). */
   sources: SourceLink[];

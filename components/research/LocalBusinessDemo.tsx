@@ -5,7 +5,6 @@ import { useRef, useState, type FormEvent } from "react";
 import { useLang } from "@/components/i18n/Language";
 import { LOCAL_LIMITS, type LocalBusinessRequest, type LocalBusinessResult } from "@/lib/research/local-business";
 import { LocalBusinessRequestError, startLocalBusinessResearch } from "@/lib/research/local-business-client";
-import { BOSTANLI_DEMO } from "@/lib/research/local-business-demo";
 
 import { LocalBusinessReport } from "./LocalBusinessReport";
 
@@ -22,14 +21,12 @@ type View =
 
 /**
  * "Opening a shop?" panel of the workspace: a short form for a live local
- * research (`POST /api/local-business`) and the Bostanlı example, which works
- * without any search.
+ * research (`POST /api/local-business`) and its report.
  */
 export function LocalBusinessDemo() {
   const { lang, t } = useLang();
   const [form, setForm] = useState({ businessType: "", city: "", district: "", neighborhood: "", notes: "" });
   const [view, setView] = useState<View>({ kind: "idle" });
-  const [showExample, setShowExample] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
@@ -50,7 +47,6 @@ export function LocalBusinessDemo() {
       language: lang,
     };
     abortRef.current = new AbortController();
-    setShowExample(false);
     setView({ kind: "loading" });
     try {
       const result = await startLocalBusinessResearch(request, { language: lang, signal: abortRef.current.signal });
@@ -133,22 +129,11 @@ export function LocalBusinessDemo() {
                 {t("İptal", "Cancel")}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowExample((v) => !v)}
-              aria-expanded={showExample}
-              aria-controls="yerel-isletme-ornek"
-              className="text-sm font-semibold text-brand underline-offset-2 hover:underline"
-            >
-              {showExample
-                ? t("Örneği kapat", "Close the example")
-                : t("ya da Bostanlı dondurmacı örneğine bak", "or see the Bostanlı ice cream shop example")}
-            </button>
           </div>
           <p className="text-xs text-ink-faint sm:col-span-2 lg:col-span-4">
             {t(
-              "Gerçek web araması yapar ve bir araştırma hakkı kullanır. Örnek ise arama yapmaz.",
-              "Makes a live web search and uses one research credit. The example makes no search.",
+              "Gerçek web araması yapar ve bir araştırma hakkı kullanır.",
+              "Makes a live web search and uses one research credit.",
             )}
           </p>
         </form>
@@ -165,20 +150,7 @@ export function LocalBusinessDemo() {
         )}
       </div>
 
-      {view.kind === "result" && view.result.dataOrigin === "mock" && (
-        <p role="status" className="rounded-ctl border border-dashed border-warn px-4 py-3 text-sm text-warn">
-          {t(
-            "Bu sunucuda gerçek arama kapalı; yazdığın yer yerine Bostanlı dondurmacı örneği gösteriliyor. Web araması yapılmadı, araştırma hakkın kullanılmadı.",
-            "Live search is off on this server, so the Bostanlı ice cream shop example is shown instead of your place. No web search was made and no research credit was used.",
-          )}
-        </p>
-      )}
       {view.kind === "result" && <LocalBusinessReport result={view.result} />}
-      {showExample && (
-        <div id="yerel-isletme-ornek">
-          <LocalBusinessReport result={BOSTANLI_DEMO} />
-        </div>
-      )}
     </section>
   );
 }
