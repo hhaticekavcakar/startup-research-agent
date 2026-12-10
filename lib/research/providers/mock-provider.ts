@@ -1,6 +1,14 @@
 import { pick } from "../../i18n";
-import { MOCK_COMPETITORS, MOCK_GAPS, MOCK_GRANT, MOCK_MARKET, MOCK_MISSING_DATA } from "../mock-data";
 import {
+  MOCK_ANALYSIS,
+  MOCK_COMPETITORS,
+  MOCK_GAPS,
+  MOCK_GRANT,
+  MOCK_MARKET,
+  MOCK_MISSING_DATA,
+} from "../mock-data";
+import {
+  MOCK_ANALYSIS_EN,
   MOCK_COMPETITORS_EN,
   MOCK_GAPS_EN,
   MOCK_GRANT_EN,
@@ -12,6 +20,7 @@ import type { ResearchProvider } from "./types";
 
 /** Simulated processing time so the loading state is visible in the demo. */
 const MOCK_DELAY_MS = 1500;
+const MOCK_ANALYSIS_DELAY_MS = 500;
 
 export const mockProvider: ResearchProvider = {
   name: "mock",
@@ -50,5 +59,11 @@ export const mockProvider: ResearchProvider = {
   async runGrantResearch(request) {
     await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
     return pick(request.language ?? "tr", MOCK_GRANT, MOCK_GRANT_EN);
+  },
+
+  async runAnalysis(result) {
+    // Short pause: in the real flow this step runs after the agents.
+    await new Promise((resolve) => setTimeout(resolve, MOCK_ANALYSIS_DELAY_MS));
+    return structuredClone(pick(result.request.language ?? "tr", MOCK_ANALYSIS, MOCK_ANALYSIS_EN));
   },
 };

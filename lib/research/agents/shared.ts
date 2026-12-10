@@ -28,6 +28,14 @@ export const aiDisclaimer = (lang: Language) =>
 export const noSourcesMessage = (lang: Language) =>
   pick(lang, NO_SOURCES_MESSAGE, "The web search returned no verifiable sources");
 
+/** Shown in "missing information" when a report has too few sourced findings for a SWOT. */
+export const noAnalysisMessage = (lang: Language) =>
+  pick(
+    lang,
+    "SWOT analizi için yeterli kaynaklı bulgu bulunamadı",
+    "Not enough sourced findings for a SWOT analysis",
+  );
+
 /** The "write in this language" rule of the model prompts. */
 export const outputLanguageRule = (lang: Language) =>
   pick(

@@ -1,5 +1,11 @@
 import { isLanguage, type Language } from "@/lib/i18n";
-import { isGrantAgentEnabled, isMarketAgentEnabled, runResearch, toFailure } from "@/lib/research/orchestrator";
+import {
+  isAnalysisEnabled,
+  isGrantAgentEnabled,
+  isMarketAgentEnabled,
+  runResearch,
+  toFailure,
+} from "@/lib/research/orchestrator";
 import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
@@ -107,16 +113,20 @@ function resultLogFields(result: CompetitorResearchResult) {
   const marketTokens = market?.meta?.tokenUsage?.totalTokens;
   const grantTokens = result.grant?.meta?.tokenUsage?.totalTokens;
   const competitorTokens = result.meta?.tokenUsage?.totalTokens;
+  const analysisTokens = result.analysis?.meta?.tokenUsage?.totalTokens;
   return {
     model: result.meta?.model,
     resultStatus: result.status,
     competitors: result.competitors.length,
     sources: sourceUrls.size,
-    // Total of all agents that ran.
+    // Total of all agents (and the SWOT step) that ran.
     tokens:
-      competitorTokens === undefined && marketTokens === undefined && grantTokens === undefined
+      competitorTokens === undefined &&
+      marketTokens === undefined &&
+      grantTokens === undefined &&
+      analysisTokens === undefined
         ? undefined
-        : (competitorTokens ?? 0) + (marketTokens ?? 0) + (grantTokens ?? 0),
+        : (competitorTokens ?? 0) + (marketTokens ?? 0) + (grantTokens ?? 0) + (analysisTokens ?? 0),
     market: market ? market.status : undefined,
     marketSize: market ? market.marketSize.length : undefined,
     grantPrograms: result.grant ? result.grant.programs.length : undefined,
@@ -124,6 +134,14 @@ function resultLogFields(result: CompetitorResearchResult) {
     revenueFound: result.competitors.some((c) => c.revenue !== undefined)
       ? `${result.competitors.filter((c) => c.revenue).length}/${result.competitors.length}`
       : undefined,
+    // e.g. "2/1/2/2": strengths/weaknesses/opportunities/threats; "error:CODE" when it failed.
+    swot: result.analysis
+      ? [result.analysis.strengths, result.analysis.weaknesses, result.analysis.opportunities, result.analysis.threats]
+          .map((list) => list.length)
+          .join("/")
+      : result.analysisError
+        ? `error:${result.analysisError.code}`
+        : undefined,
     agentErrors: result.agentErrors
       ? Object.entries(result.agentErrors)
           .map(([agent, failure]) => `${agent}:${failure.code}`)
@@ -360,12 +378,18 @@ export async function POST(request: Request) {
     const result = await runResearch(
       simulatedAgent ? withSimulatedFailure(provider, simulatedAgent) : provider,
       data,
-      { includeMarket: isMarketAgentEnabled(), includeGrant: isGrantAgentEnabled() },
+      {
+        includeMarket: isMarketAgentEnabled(),
+        includeGrant: isGrantAgentEnabled(),
+        includeAnalysis: isAnalysisEnabled(),
+      },
     );
 
-    // 7. Cache real, complete results only: a result with a failed agent must
-    //    not be served again for the TTL, or a retry could not fix it.
-    if (result.dataOrigin !== "mock" && !result.agentErrors) setCachedResult(cacheKey, result);
+    // 7. Cache real, complete results only: a result with a failed agent (or a
+    //    failed SWOT step) must not be served again for the TTL.
+    if (result.dataOrigin !== "mock" && !result.agentErrors && !result.analysisError) {
+      setCachedResult(cacheKey, result);
+    }
 
     // 8. Signed-in users: save to their history (adds `historyId`).
     const saved = await withHistory(result, auth.user, auth.supabase, save);

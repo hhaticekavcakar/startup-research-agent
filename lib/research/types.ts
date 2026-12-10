@@ -142,6 +142,63 @@ export interface CompetitorResearchResult {
   translatedFrom?: Language;
   /** The signed-in user's credits after this research (absent when signed out or not counted). */
   quota?: ResearchQuota;
+  /**
+   * SWOT and Opportunity & Risk Matrix (Week 5), built from this report's own
+   * sourced findings with one model call (no new web search). Absent when it
+   * is off, when there were too few sourced findings (then a line is added to
+   * `missingData`), or when it failed (see `analysisError`).
+   */
+  analysis?: SwotAnalysis;
+  /** Set when the SWOT step failed; the rest of the report is still valid. */
+  analysisError?: AgentFailure;
+}
+
+// --- SWOT and Opportunity & Risk Matrix (Week 5) ----------------------------
+
+/** Score used on both axes of the Opportunity & Risk Matrix. */
+export type MatrixLevel = "low" | "medium" | "high";
+
+/**
+ * One SWOT item. It always rests on at least one sourced finding of the same
+ * report and carries those findings' sources; an item without one is dropped.
+ */
+export interface SwotItem {
+  text: string;
+  /** Sources of the report findings this item rests on (at least one). */
+  sources: SourceLink[];
+}
+
+/**
+ * An opportunity or a threat, placed on the Opportunity & Risk Matrix.
+ * The scores are an AI assessment of the findings by fixed criteria
+ * (see `lib/research/analysis-criteria.ts`), not facts.
+ */
+export interface MatrixItem extends SwotItem {
+  /** How much it would change the idea's success if it happens. */
+  impact: MatrixLevel;
+  /** How sure the findings make it that it happens (or already happens). */
+  likelihood: MatrixLevel;
+  /** One sentence: why these scores, based on the findings. May be empty. */
+  reason: string;
+}
+
+/** Report parts a SWOT can be built from. */
+export type AnalysisInput = "competitor" | "market" | "grant";
+
+export interface SwotAnalysis {
+  /** Short overall reading (model-written). */
+  summary: string;
+  /** Strengths of the idea compared with what the findings show. */
+  strengths: SwotItem[];
+  /** Weaknesses of the idea compared with what the findings show. */
+  weaknesses: SwotItem[];
+  /** External opportunities (matrix: green side). */
+  opportunities: MatrixItem[];
+  /** External threats (matrix: red side). */
+  threats: MatrixItem[];
+  /** Report parts it was built from; a failed or disabled agent's part is missing. */
+  basedOn: AnalysisInput[];
+  meta?: ResearchMeta;
 }
 
 /** A claim from the market research with the sources it rests on. */

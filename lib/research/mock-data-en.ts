@@ -3,7 +3,13 @@
  * English version of lib/research/mock-data.ts. Everything here is fictional;
  * all source links point to example.com, a domain reserved for documentation.
  */
-import type { Competitor, GrantResearchResult, MarketFinding, MarketResearchResult } from "./types";
+import type {
+  Competitor,
+  GrantResearchResult,
+  MarketFinding,
+  MarketResearchResult,
+  SwotAnalysis,
+} from "./types";
 
 export const MOCK_COMPETITORS_EN: Competitor[] = [
   {
@@ -175,4 +181,53 @@ export const MOCK_GRANT_EN: GrantResearchResult = {
     },
   ],
   missingData: ["No support amount was found for Demo Student Accelerator (not researched in demo mode)"],
+};
+
+/**
+ * Fictional SWOT + Opportunity & Risk Matrix for the demo (Week 5). Every
+ * item is invented; the sources are the same example.com demo links.
+ */
+export const MOCK_ANALYSIS_EN: SwotAnalysis = {
+  summary:
+    "Fictional example: This SWOT and risk matrix are invented to show the interface; they are not a real analysis.",
+  strengths: [
+    { text: "Fictional example: The idea can offer local-language support that no competitor offers.", sources: [DEMO_SURVEY] },
+    { text: "Fictional example: Working offline is an advantage in villages with weak internet.", sources: [DEMO_REPORT] },
+  ],
+  weaknesses: [
+    { text: "Fictional example: Demo Competitor A is already on the market with more features.", sources: [DEMO_REPORT] },
+  ],
+  opportunities: [
+    {
+      text: "Fictional example: Smartphone use in farming is growing.",
+      sources: [DEMO_NEWS],
+      impact: "high",
+      likelihood: "high",
+      reason: "Fictional example: The source says it is happening now, and it directly affects demand.",
+    },
+    {
+      text: "Fictional example: The idea could apply to public digital farming programs.",
+      sources: [DEMO_CALL],
+      impact: "medium",
+      likelihood: "medium",
+      reason: "Fictional example: Support lowers cost but does not decide the idea on its own.",
+    },
+  ],
+  threats: [
+    {
+      text: "Fictional example: Weak internet in villages may limit use.",
+      sources: [DEMO_SURVEY],
+      impact: "high",
+      likelihood: "medium",
+      reason: "Fictional example: The survey describes it as a common problem.",
+    },
+    {
+      text: "Fictional example: It is unclear whether farmers will pay.",
+      sources: [DEMO_SURVEY],
+      impact: "medium",
+      likelihood: "low",
+      reason: "Fictional example: The source only mentions it as a possibility.",
+    },
+  ],
+  basedOn: ["competitor", "market", "grant"],
 };
