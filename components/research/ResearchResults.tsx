@@ -22,6 +22,7 @@ import {
   VerificationBadge,
   sourceHost,
 } from "./CompetitorCard";
+import { AnalysisSection } from "./AnalysisSection";
 import { GrantSection } from "./GrantSection";
 import { FindingList, MarketSection } from "./MarketSection";
 
@@ -207,6 +208,9 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
       : []),
     ...(grant || grantFailure
       ? [{ href: "#grants-heading", label: t("Hibeler", "Grants") }]
+      : []),
+    ...(result.analysis || result.analysisError
+      ? [{ href: "#analysis-heading", label: "SWOT" }]
       : []),
     ...(sources.length > 0 ? [{ href: "#sources-heading", label: t("Kaynakça", "Sources") }] : []),
   ];
@@ -511,6 +515,13 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
             failure={grantFailure}
             refNumbers={refNumbers}
             onRetryAgent={onRetryAgent}
+          />
+
+          {/* SWOT and opportunity & risk matrix (built from the sourced findings above) */}
+          <AnalysisSection
+            analysis={result.analysis}
+            failure={result.analysisError}
+            refNumbers={refNumbers}
           />
         </div>
 
