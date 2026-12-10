@@ -1,8 +1,17 @@
 # Android uygulaması (APK)
 
-Rivalfolio'nun Android uygulaması, siteyi tam ekran açan bir **Trusted Web Activity (TWA)**.
-Uygulama `https://www.rivalfolio.com/calisma-alani` adresini açar; arayüz sitedekiyle aynıdır.
-Siteye eklenen her şey uygulamada da görünür, uygulamayı yeniden derlemek gerekmez.
+Rivalfolio'nun Android uygulaması siteyi **kendi içindeki bir WebView'da** açar
+(`android/app/src/main/java/com/rivalfolio/app/LauncherActivity.java`). Başlangıç adresi
+`https://www.rivalfolio.com/calisma-alani`. Telefonun varsayılan tarayıcısı (Chrome, Brave...) ne olursa olsun
+uygulama kendi penceresinde açılır. Arayüz sitedekiyle aynıdır; siteye eklenen her şey uygulamada da görünür,
+uygulamayı yeniden derlemek gerekmez.
+
+- `www.rivalfolio.com` sayfaları uygulamada kalır; diğer linkler (ör. kaynaklar) telefonun tarayıcısında açılır.
+- Geri tuşu bir önceki sayfaya döner. Giriş çerezi uygulama kapanınca da korunur.
+- "PDF indir": `window.print()` WebView'da çalışmadığı için site `window.RivalfolioAndroid.printHtml(...)` köprüsünü
+  çağırır, uygulama Android'in yazdırma ekranını ("PDF olarak kaydet") açar (`lib/research/print-report.ts`).
+- Proje ilk olarak Bubblewrap (TWA) ile üretildi, sonra WebView'a çevrildi. **`bubblewrap update` çalıştırmayın**:
+  `LauncherActivity.java` ve `AndroidManifest.xml` dosyalarını TWA haline geri yazar.
 
 ## Parçalar
 
@@ -10,7 +19,7 @@ Siteye eklenen her şey uygulamada da görünür, uygulamayı yeniden derlemek g
 |---|---|
 | `app/manifest.ts` | Web manifest (`/manifest.webmanifest`): ad, renkler, ikonlar |
 | `public/icons/*`, `app/apple-icon.png` | `LogoMark`'tan üretilmiş uygulama ikonları |
-| `public/.well-known/assetlinks.json` | Siteyle uygulamayı eşleştirir. Bu dosya canlıda yoksa uygulamada üstte adres çubuğu görünür |
+| `public/.well-known/assetlinks.json` | Siteyle uygulamanın imza anahtarını eşleştirir (uygulama bağlantıları; WebView için zorunlu değil) |
 | `android/` | Bubblewrap ile üretilmiş Android projesi (`twa-manifest.json` ayarlar) |
 | `android/build-apk.ps1` | APK'yı derler ve imzalar |
 
@@ -41,5 +50,5 @@ Uygulama Play Store'da değildir; Play Store için ayrıca bir geliştirici hesa
 
 ## Sürüm güncelleme
 
-Yalnızca ikon, ad veya renk değişirse gerekir. Bunun için `android/twa-manifest.json` içinde
-`appVersionCode` değeri bir artırılır, ardından `bubblewrap update` ve `.\build-apk.ps1` çalıştırılır.
+`android/app/build.gradle` içinde `versionCode` bir artırılır (ve `versionName` güncellenir), sonra
+`android` klasöründe `.\build-apk.ps1` çalıştırılır. Yeni APK eskisinin üstüne kurulur (aynı imza anahtarı gerekir).
