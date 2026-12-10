@@ -8,7 +8,6 @@ import { register } from "node:module";
 register("./ts-hooks.mjs", import.meta.url);
 
 const { validateLocalRequest } = await import("../lib/research/local-business.ts");
-const { BOSTANLI_DEMO } = await import("../lib/research/local-business-demo.ts");
 const { buildLocalSearchQueries, buildLocalResearchPrompt } = await import("../lib/research/agents/local/prompts.ts");
 const { normalizeLocalResult, priceBacked, numbersIn } = await import("../lib/research/agents/local/normalize.ts");
 const { runLocalBusinessResearch } = await import("../lib/research/agents/local/run.ts");
@@ -167,11 +166,6 @@ await check("run: 1 grounded search call, structuring retried once on invalid JS
   const r = await runLocalBusinessResearch(request, model);
   assert(grounded === 1 && structured === 2, `grounded=${grounded} structured=${structured}`);
   assert(r.dataOrigin === "ai-generated" && r.meta.searchQueries.length === 3, "meta");
-});
-
-await check("demo: the Bostanlı example has valid refs", () => {
-  const items = [...BOSTANLI_DEMO.rivals, ...BOSTANLI_DEMO.steps, ...BOSTANLI_DEMO.supports, ...BOSTANLI_DEMO.market, ...BOSTANLI_DEMO.risks];
-  assert(items.every((x) => x.refs.length > 0 && x.refs.every((n) => n >= 1 && n <= BOSTANLI_DEMO.sources.length)), "refs in range");
 });
 
 if (failed > 0) {

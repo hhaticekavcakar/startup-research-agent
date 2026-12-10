@@ -41,15 +41,6 @@ export async function startLocalBusinessResearch(
     );
   }
 
-  if (response.status === 404) {
-    throw new LocalBusinessRequestError(
-      pick(
-        lang,
-        "Gerçek yerel araştırma henüz açılmadı. Şimdilik Bostanlı örneğine bakabilirsin.",
-        "Live local research is not open yet. For now you can look at the Bostanlı example.",
-      ),
-    );
-  }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as LocalBusinessApiError | null;
     throw new LocalBusinessRequestError(
