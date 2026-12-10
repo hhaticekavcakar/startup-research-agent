@@ -15,6 +15,8 @@ export interface Evidence {
   part: AnalysisInput;
   /** One line for the prompt, e.g. "Trend: …". */
   text: string;
+  /** The finding as the report shows it (no English label): shown to users. */
+  display: string;
   sources: SourceLink[];
 }
 
@@ -39,12 +41,16 @@ function uniqueSources(...lists: (SourceLink[] | undefined)[]): SourceLink[] {
 /** Builds the numbered evidence list. Pure. */
 export function buildEvidence(result: CompetitorResearchResult): Evidence[] {
   const items: Omit<Evidence, "id">[] = [];
-  const add = (part: AnalysisInput, text: string, sources: SourceLink[]) => {
+  const add = (part: AnalysisInput, text: string, sources: SourceLink[], display: string) => {
     const clean = cleanText(text, MAX_TEXT);
-    if (clean && sources.length > 0) items.push({ part, text: clean, sources });
+    if (clean && sources.length > 0) {
+      // Quotes belong to the finding they were picked for, not to SWOT items or questions.
+      const plain = sources.map(({ title, url }) => ({ title, url }));
+      items.push({ part, text: clean, display: cleanText(display, MAX_TEXT) || clean, sources: plain });
+    }
   };
   const findings = (part: AnalysisInput, label: string, list: MarketFinding[] | undefined) => {
-    for (const finding of list ?? []) add(part, `${label}: ${finding.text}`, finding.sources);
+    for (const finding of list ?? []) add(part, `${label}: ${finding.text}`, finding.sources, finding.text);
   };
 
   // Competitors (the competitor part counts only when that agent delivered).
@@ -56,13 +62,13 @@ export function buildEvidence(result: CompetitorResearchResult): Evidence[] {
       ? ` Revenue (${c.revenue.kind}): ${c.revenue.value}${c.revenue.year ? `, ${c.revenue.year}` : ""}.`
       : "";
     const features = c.mainFeatures.length > 0 ? ` Features: ${c.mainFeatures.slice(0, 3).join("; ")}.` : "";
-    add("competitor", `Competitor ${c.name}: ${c.description}${features}${pricing}${revenue}`, uniqueSources(c.sources, c.revenue?.sources));
+    add("competitor", `Competitor ${c.name}: ${c.description}${features}${pricing}${revenue}`, uniqueSources(c.sources, c.revenue?.sources), `${c.name}: ${c.description}`);
   }
   findings("competitor", "Competitor weakness", result.gaps);
 
   const m = result.market;
   if (m) {
-    for (const s of m.segments) add("market", `Customer segment: ${s.name}: ${s.description}`, s.sources);
+    for (const s of m.segments) add("market", `Customer segment: ${s.name}: ${s.description}`, s.sources, `${s.name}: ${s.description}`);
     findings("market", "Customer need", m.needs);
     findings("market", "Trend", m.trends);
     findings("market", "Market opportunity", m.opportunities);
@@ -73,6 +79,7 @@ export function buildEvidence(result: CompetitorResearchResult): Evidence[] {
         "market",
         `Market size: ${size.value} (${size.scope}, ${size.period})${size.growth ? `, growth ${size.growth}` : ""}`,
         size.sources,
+        `${size.value} (${size.scope}, ${size.period})`,
       );
     }
   }
@@ -87,6 +94,7 @@ export function buildEvidence(result: CompetitorResearchResult): Evidence[] {
           p.possiblyClosed ? " [deadline may have passed]" : ""
         }. ${p.fit}`,
         p.sources,
+        `${p.name} (${p.provider})`,
       );
     }
   }

@@ -29,10 +29,10 @@ export const ANALYSIS_TYPES: AnalysisTypeOption[] = [
     value: "deep",
     label: "Deep Analysis",
     description:
-      "Dört araştırma ajanı ile pazar, rakip, patent ve hibe araştırması, PDF rapor.",
+      "Quick'teki her şey, artı her bulgu için kaynaktan kelimesi kelimesine alıntı ve bulgulara dayalı müşteri görüşme soruları.",
     descriptionEn:
-      "Market, competitor, patent and grant research with four research agents, plus a PDF report.",
-    available: false,
+      "Everything in Quick, plus a word-for-word quote from the source for each finding and customer interview questions based on the findings.",
+    available: true,
   },
 ];
 

@@ -39,6 +39,13 @@ export type VerificationStatus = "unverified" | "verified" | "conflicting";
 export interface SourceLink {
   title: string;
   url: string;
+  /**
+   * Deep Analysis only: a short passage copied word for word from this source's
+   * search result text, the one the finding rests on ("Where did this come
+   * from?"). Picked by the backend, never written by the model. Absent when no
+   * matching passage was found.
+   */
+  quote?: string;
 }
 
 export type PricingModel =
@@ -151,6 +158,28 @@ export interface CompetitorResearchResult {
   analysis?: SwotAnalysis;
   /** Set when the SWOT step failed; the rest of the report is still valid. */
   analysisError?: AgentFailure;
+  /**
+   * Deep Analysis only: 5–8 customer interview questions built from the
+   * sourced findings (one model call, no web search). Absent in Quick, when the
+   * report has too few sourced findings (see `missingData`) or when it failed.
+   */
+  interviewQuestions?: InterviewQuestion[];
+  /** Set when the interview step failed; the rest of the report is still valid. */
+  interviewError?: AgentFailure;
+  /** Technical details of the interview step (model, tokens, duration). */
+  interviewMeta?: ResearchMeta;
+}
+
+/**
+ * A customer interview question about past behaviour ("How do you solve this
+ * today?"), never a leading or hypothetical one ("Would you use…?").
+ */
+export interface InterviewQuestion {
+  question: string;
+  /** The report finding the question comes from, as the report shows it. */
+  basedOn: string;
+  /** Sources of that finding (at least one). */
+  sources: SourceLink[];
 }
 
 // --- SWOT and Opportunity & Risk Matrix (Week 5) ----------------------------

@@ -5,7 +5,9 @@ import {
   isMarketAgentEnabled,
   runResearch,
   toFailure,
+  withPartQuotes,
 } from "@/lib/research/orchestrator";
+import { countQuotes } from "@/lib/research/agents/quotes";
 import { getResearchProvider, type ResearchProvider } from "@/lib/research/providers";
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
@@ -114,6 +116,7 @@ function resultLogFields(result: CompetitorResearchResult) {
   const grantTokens = result.grant?.meta?.tokenUsage?.totalTokens;
   const competitorTokens = result.meta?.tokenUsage?.totalTokens;
   const analysisTokens = result.analysis?.meta?.tokenUsage?.totalTokens;
+  const interviewTokens = result.interviewMeta?.tokenUsage?.totalTokens;
   return {
     model: result.meta?.model,
     resultStatus: result.status,
@@ -124,9 +127,14 @@ function resultLogFields(result: CompetitorResearchResult) {
       competitorTokens === undefined &&
       marketTokens === undefined &&
       grantTokens === undefined &&
-      analysisTokens === undefined
+      analysisTokens === undefined &&
+      interviewTokens === undefined
         ? undefined
-        : (competitorTokens ?? 0) + (marketTokens ?? 0) + (grantTokens ?? 0) + (analysisTokens ?? 0),
+        : (competitorTokens ?? 0) +
+          (marketTokens ?? 0) +
+          (grantTokens ?? 0) +
+          (analysisTokens ?? 0) +
+          (interviewTokens ?? 0),
     market: market ? market.status : undefined,
     marketSize: market ? market.marketSize.length : undefined,
     grantPrograms: result.grant ? result.grant.programs.length : undefined,
@@ -141,6 +149,13 @@ function resultLogFields(result: CompetitorResearchResult) {
           .join("/")
       : result.analysisError
         ? `error:${result.analysisError.code}`
+        : undefined,
+    // Deep Analysis: sources with a verbatim quote, and interview questions (or "error:CODE").
+    quotes: result.request.analysisType === "deep" ? countQuotes(result) : undefined,
+    interview: result.interviewQuestions
+      ? result.interviewQuestions.length
+      : result.interviewError
+        ? `error:${result.interviewError.code}`
         : undefined,
     agentErrors: result.agentErrors
       ? Object.entries(result.agentErrors)
@@ -216,11 +231,32 @@ async function handleRetry(
       agent === "competitor"
         ? {
             agent,
-            competitor: await provider.runCompetitorResearch(verified.request, verified.sources),
+            competitor: withPartQuotes(
+              provider,
+              verified.request,
+              agent,
+              await provider.runCompetitorResearch(verified.request, verified.sources),
+            ),
           }
         : agent === "market"
-          ? { agent, market: await provider.runMarketResearch(verified.request, verified.sources) }
-          : { agent, grant: await provider.runGrantResearch(verified.request, verified.sources) };
+          ? {
+              agent,
+              market: withPartQuotes(
+                provider,
+                verified.request,
+                agent,
+                await provider.runMarketResearch(verified.request, verified.sources),
+              ),
+            }
+          : {
+              agent,
+              grant: withPartQuotes(
+                provider,
+                verified.request,
+                agent,
+                await provider.runGrantResearch(verified.request, verified.sources),
+              ),
+            };
     logRequest({
       provider: provider.name,
       httpStatus: 200,
@@ -270,7 +306,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Validate (shared with the browser; rejects Deep Analysis in Week 1).
+  // 2. Validate (shared with the browser). Deep Analysis adds quotes and interview questions.
   const { data, fieldErrors } = validateResearchRequest(body);
   if (!data) {
     return errorResponse("INVALID_REQUEST", { fieldErrors, language: requestLanguage(request, body) });
@@ -386,8 +422,13 @@ export async function POST(request: Request) {
     );
 
     // 7. Cache real, complete results only: a result with a failed agent (or a
-    //    failed SWOT step) must not be served again for the TTL.
-    if (result.dataOrigin !== "mock" && !result.agentErrors && !result.analysisError) {
+    //    failed SWOT or interview step) must not be served again for the TTL.
+    if (
+      result.dataOrigin !== "mock" &&
+      !result.agentErrors &&
+      !result.analysisError &&
+      !result.interviewError
+    ) {
       setCachedResult(cacheKey, result);
     }
 

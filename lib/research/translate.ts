@@ -4,12 +4,20 @@ import { Type, type Schema } from "@google/genai";
 
 import type { AiResearchModel } from "../ai/types";
 import type { Language } from "../i18n";
-import { aiDisclaimer, cleanText, isRecord, noAnalysisMessage, noSourcesMessage } from "./agents/shared";
+import {
+  aiDisclaimer,
+  cleanText,
+  isRecord,
+  noAnalysisMessage,
+  noInterviewMessage,
+  noSourcesMessage,
+} from "./agents/shared";
 import { errorMessage } from "./server/errors";
 import type {
   AgentErrors,
   CompetitorResearchResult,
   GrantResearchResult,
+  InterviewQuestion,
   MarketFinding,
   MarketResearchResult,
   SwotAnalysis,
@@ -63,6 +71,7 @@ export function acceptTranslation(original: string, translated: unknown): string
 function fixedText(text: string, from: Language, to: Language): string | null {
   if (text === noSourcesMessage(from)) return noSourcesMessage(to);
   if (text === noAnalysisMessage(from)) return noAnalysisMessage(to);
+  if (text === noInterviewMessage(from)) return noInterviewMessage(to);
   return null;
 }
 
@@ -125,6 +134,17 @@ function collectAnalysis(slots: Slot[], analysis: SwotAnalysis) {
 }
 
 /**
+ * Interview questions and the finding each rests on. Source quotes are never
+ * translated: they are word for word what the source says.
+ */
+function collectInterview(slots: Slot[], questions: InterviewQuestion[]) {
+  for (const q of questions) {
+    slots.push({ text: q.question, set: (v) => (q.question = v) });
+    slots.push({ text: q.basedOn, set: (v) => (q.basedOn = v) });
+  }
+}
+
+/**
  * Every text of the result that the model wrote, in a fixed order. The
  * summary's fixed AI disclaimer is replaced by the one in the target language.
  */
@@ -153,6 +173,7 @@ function collectSlots(result: CompetitorResearchResult, from: Language, to: Lang
   if (result.market) collectMarket(slots, result.market, from, to);
   if (result.grant) collectGrant(slots, result.grant, from, to);
   if (result.analysis) collectAnalysis(slots, result.analysis);
+  if (result.interviewQuestions) collectInterview(slots, result.interviewQuestions);
 
   return slots.filter((slot) => slot.text.trim() !== "");
 }
@@ -239,6 +260,9 @@ export async function translateResult(
     agentErrors: translateErrors(copy.agentErrors, to),
     ...(copy.analysisError
       ? { analysisError: { ...copy.analysisError, message: errorMessage(copy.analysisError.code, to) } }
+      : {}),
+    ...(copy.interviewError
+      ? { interviewError: { ...copy.interviewError, message: errorMessage(copy.interviewError.code, to) } }
       : {}),
     translatedFrom: result.translatedFrom ?? from,
   };

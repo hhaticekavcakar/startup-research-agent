@@ -2,7 +2,8 @@ import "server-only";
 
 import type { ResearchProvider } from "./providers/types";
 import { pick } from "../i18n";
-import { addMissing, noAnalysisMessage } from "./agents/shared";
+import { addQuotes, quoteCompetitorPart, quoteGrant, quoteMarket } from "./agents/quotes";
+import { addMissing, noAnalysisMessage, noInterviewMessage } from "./agents/shared";
 import { errorMessage, isResearchError } from "./server/errors";
 import { issueRetryToken } from "./server/retry-token";
 import type {
@@ -121,6 +122,81 @@ export async function addAnalysis(
   }
 }
 
+/** Deep Analysis adds verbatim source quotes and customer interview questions. */
+export function isDeep(request: ResearchRequest): boolean {
+  return request.analysisType === "deep";
+}
+
+/** Deep only: quotes from the search text this request's agents read (never searches). */
+export function withQuotes(
+  provider: ResearchProvider,
+  result: CompetitorResearchResult,
+): CompetitorResearchResult {
+  if (!isDeep(result.request) || typeof provider.snippetsFor !== "function") return result;
+  return addQuotes(result, provider.snippetsFor(result.request));
+}
+
+/** Deep only: quotes for one retried agent's result (retry route). */
+export function withPartQuotes<T extends CompetitorResearchResult | MarketResearchResult | GrantResearchResult>(
+  provider: ResearchProvider,
+  request: ResearchRequest,
+  agent: AgentName,
+  part: T,
+): T {
+  if (!isDeep(request) || typeof provider.snippetsFor !== "function") return part;
+  const snippets = provider.snippetsFor(request);
+  if (snippets.size === 0) return part;
+  if (agent === "market") return quoteMarket(part as MarketResearchResult, snippets) as T;
+  if (agent === "grant") return quoteGrant(part as GrantResearchResult, snippets) as T;
+  return quoteCompetitorPart(part as CompetitorResearchResult, snippets) as T;
+}
+
+type InterviewStep = Pick<CompetitorResearchResult, "interviewQuestions" | "interviewError" | "interviewMeta"> & {
+  missing?: string;
+};
+
+/**
+ * Deep only: customer interview questions. Never throws: a failure becomes
+ * `interviewError` and the report stays as it is.
+ */
+export async function runInterviewStep(
+  provider: ResearchProvider,
+  result: CompetitorResearchResult,
+): Promise<InterviewStep> {
+  const request = result.request;
+  if (typeof provider.runInterview !== "function") return {};
+  const startedAt = Date.now();
+  try {
+    const outcome = await provider.runInterview(result);
+    if (!outcome) return { missing: noInterviewMessage(request.language ?? "tr") };
+    return {
+      interviewQuestions: outcome.questions,
+      interviewMeta: {
+        provider: provider.name,
+        tokenUsage: outcome.usage,
+        durationMs: Date.now() - startedAt,
+        cached: false,
+      },
+    };
+  } catch (err) {
+    if (isResearchError(err)) {
+      const note = err.logNote ? ` note="${err.logNote}"` : "";
+      console.warn(`[research] step=interview failed code=${err.code}${note}`);
+      return {
+        interviewError: {
+          code: err.code,
+          message: errorMessage(err.code, request.language),
+          retryAfterSeconds: err.retryAfterSeconds,
+        },
+      };
+    }
+    console.error('Research step "interview" failed:', err);
+    return {
+      interviewError: { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) },
+    };
+  }
+}
+
 /** Runs an agent so that a synchronous throw also becomes a rejected promise. */
 async function attempt<T>(run: () => Promise<T>): Promise<T> {
   return run();
@@ -186,5 +262,17 @@ export async function runResearch(
     ...(grant ? { grant } : {}),
     ...(agentErrors.competitor || agentErrors.market || agentErrors.grant ? { agentErrors } : {}),
   };
-  return includeAnalysis ? addAnalysis(provider, combined) : combined;
+  // Deep Analysis: quotes first (no model call), then the SWOT and interview
+  // steps in parallel. Both read the same finished report; neither searches.
+  const deep = isDeep(request);
+  const quoted = deep ? withQuotes(provider, combined) : combined;
+  const [analyzed, interview] = await Promise.all([
+    includeAnalysis ? addAnalysis(provider, quoted) : Promise.resolve(quoted),
+    deep ? runInterviewStep(provider, quoted) : Promise.resolve<InterviewStep>({}),
+  ]);
+  const { missing, ...interviewFields } = interview;
+  if (!missing && Object.keys(interviewFields).length === 0) return analyzed;
+  const missingData = [...analyzed.missingData];
+  if (missing) addMissing(missingData, missing);
+  return { ...analyzed, ...interviewFields, missingData };
 }

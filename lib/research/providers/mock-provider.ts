@@ -2,6 +2,8 @@ import { pick } from "../../i18n";
 import {
   MOCK_ANALYSIS,
   MOCK_COMPETITORS,
+  MOCK_INTERVIEW,
+  MOCK_SNIPPETS,
   MOCK_GAPS,
   MOCK_GRANT,
   MOCK_MARKET,
@@ -10,6 +12,8 @@ import {
 import {
   MOCK_ANALYSIS_EN,
   MOCK_COMPETITORS_EN,
+  MOCK_INTERVIEW_EN,
+  MOCK_SNIPPETS_EN,
   MOCK_GAPS_EN,
   MOCK_GRANT_EN,
   MOCK_MARKET_EN,
@@ -65,5 +69,16 @@ export const mockProvider: ResearchProvider = {
     // Short pause: in the real flow this step runs after the agents.
     await new Promise((resolve) => setTimeout(resolve, MOCK_ANALYSIS_DELAY_MS));
     return structuredClone(pick(result.request.language ?? "tr", MOCK_ANALYSIS, MOCK_ANALYSIS_EN));
+  },
+
+  async runInterview(result) {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_ANALYSIS_DELAY_MS));
+    return {
+      questions: structuredClone(pick(result.request.language ?? "tr", MOCK_INTERVIEW, MOCK_INTERVIEW_EN)),
+    };
+  },
+
+  snippetsFor(request) {
+    return new Map(Object.entries(pick(request.language ?? "tr", MOCK_SNIPPETS, MOCK_SNIPPETS_EN)));
   },
 };
