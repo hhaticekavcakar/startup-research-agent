@@ -4,7 +4,7 @@ import { Type, type Schema } from "@google/genai";
 
 import type { AiResearchModel } from "../ai/types";
 import type { Language } from "../i18n";
-import { aiDisclaimer, cleanText, isRecord, noSourcesMessage } from "./agents/shared";
+import { aiDisclaimer, cleanText, isRecord, noAnalysisMessage, noSourcesMessage } from "./agents/shared";
 import { errorMessage } from "./server/errors";
 import type {
   AgentErrors,
@@ -12,6 +12,7 @@ import type {
   GrantResearchResult,
   MarketFinding,
   MarketResearchResult,
+  SwotAnalysis,
 } from "./types";
 
 /**
@@ -61,6 +62,7 @@ export function acceptTranslation(original: string, translated: unknown): string
 /** Fixed texts written by our code (not the model) are swapped, not translated. */
 function fixedText(text: string, from: Language, to: Language): string | null {
   if (text === noSourcesMessage(from)) return noSourcesMessage(to);
+  if (text === noAnalysisMessage(from)) return noAnalysisMessage(to);
   return null;
 }
 
@@ -110,6 +112,18 @@ function collectGrant(slots: Slot[], grant: GrantResearchResult, from: Language,
   collectList(slots, grant.missingData, from, to);
 }
 
+/** SWOT texts; the scores (low/medium/high) and sources stay as they are. */
+function collectAnalysis(slots: Slot[], analysis: SwotAnalysis) {
+  slots.push({ text: analysis.summary, set: (v) => (analysis.summary = v) });
+  for (const item of [...analysis.strengths, ...analysis.weaknesses]) {
+    slots.push({ text: item.text, set: (v) => (item.text = v) });
+  }
+  for (const item of [...analysis.opportunities, ...analysis.threats]) {
+    slots.push({ text: item.text, set: (v) => (item.text = v) });
+    slots.push({ text: item.reason, set: (v) => (item.reason = v) });
+  }
+}
+
 /**
  * Every text of the result that the model wrote, in a fixed order. The
  * summary's fixed AI disclaimer is replaced by the one in the target language.
@@ -138,6 +152,7 @@ function collectSlots(result: CompetitorResearchResult, from: Language, to: Lang
   collectList(slots, result.missingData, from, to);
   if (result.market) collectMarket(slots, result.market, from, to);
   if (result.grant) collectGrant(slots, result.grant, from, to);
+  if (result.analysis) collectAnalysis(slots, result.analysis);
 
   return slots.filter((slot) => slot.text.trim() !== "");
 }
@@ -222,6 +237,9 @@ export async function translateResult(
     ...copy,
     request: { ...copy.request, language: to },
     agentErrors: translateErrors(copy.agentErrors, to),
+    ...(copy.analysisError
+      ? { analysisError: { ...copy.analysisError, message: errorMessage(copy.analysisError.code, to) } }
+      : {}),
     translatedFrom: result.translatedFrom ?? from,
   };
 }

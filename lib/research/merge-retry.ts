@@ -27,6 +27,9 @@ export function mergeRetryResult(
       ...competitor,
       ...(current.market ? { market: current.market } : {}),
       ...(current.grant ? { grant: current.grant } : {}),
+      // The SWOT was built before the retry; it stays (its `basedOn` says from what).
+      ...(current.analysis ? { analysis: current.analysis } : {}),
+      ...(current.analysisError ? { analysisError: current.analysisError } : {}),
     };
   } else {
     return current;

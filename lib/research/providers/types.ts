@@ -4,6 +4,7 @@ import type {
   GrantResearchResult,
   MarketResearchResult,
   ResearchRequest,
+  SwotAnalysis,
 } from "../types";
 
 /**
@@ -30,4 +31,9 @@ export interface ResearchProvider {
     request: ResearchRequest,
     presetSources?: GroundedSource[],
   ): Promise<GrantResearchResult>;
+  /**
+   * SWOT + Opportunity & Risk Matrix from the finished agents' results (no web
+   * search). Null when there are too few sourced findings for one.
+   */
+  runAnalysis(result: CompetitorResearchResult): Promise<SwotAnalysis | null>;
 }

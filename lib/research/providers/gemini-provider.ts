@@ -4,6 +4,7 @@ import { getGeminiSearchMode } from "../../ai/gemini/client";
 import { createGeminiResearchModel } from "../../ai/gemini/research-model";
 import { createTavilySearch } from "../../ai/search/tavily";
 import type { AiResearchModel } from "../../ai/types";
+import { runSwotAnalysis } from "../agents/analysis/run";
 import { runCompetitorResearch } from "../agents/competitor/run";
 import { runGrantResearch } from "../agents/grant/run";
 import { runMarketResearch } from "../agents/market/run";
@@ -65,5 +66,10 @@ export const geminiProvider: ResearchProvider = {
     const model = createModel();
     const terms = presetSources ? null : await englishTermsFor(request, model);
     return runGrantResearch(request, model, presetSources, terms);
+  },
+
+  async runAnalysis(result) {
+    // Model only: the step reads the agents' results and never searches.
+    return runSwotAnalysis(result, createGeminiResearchModel());
   },
 };

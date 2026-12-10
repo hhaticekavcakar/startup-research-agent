@@ -5,13 +5,23 @@
  * and Turkish characters render with the system fonts.
  */
 import type { Language } from "../i18n";
+import {
+  IMPACT_CRITERIA,
+  LIKELIHOOD_CRITERIA,
+  MATRIX_NOTE,
+  levelLabel,
+  matrixPriority,
+} from "./analysis-criteria";
 import { getMarketLabel } from "./options";
 import type {
   CompetitorResearchResult,
   GrantKind,
   MarketFinding,
+  MatrixItem,
+  MatrixLevel,
   PricingModel,
   SourceLink,
+  SwotItem,
 } from "./types";
 
 const DISCLAIMER_TR =
@@ -153,6 +163,86 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
       </section>`
     : "";
 
+  // SWOT (2×2) and the Opportunity & Risk Matrix (3×3 grid + scored list).
+  const a = result.analysis;
+  let swot = "";
+  if (a) {
+    const quadrant = (title: string, cls: string, items: SwotItem[]) =>
+      `<td class="q ${cls}"><p class="label">${esc(title)}</p>${
+        items.length > 0
+          ? `<ul>${items.map((i) => `<li>${esc(i.text)}${cite(i.sources)}</li>`).join("")}</ul>`
+          : `<p class="muted">${esc(t("Kaynaklı madde yok.", "No sourced item."))}</p>`
+      }</td>`;
+    // Labels O1, T1… link the grid cells to the list below.
+    const scored = [
+      ...a.opportunities.map((item, i) => ({ item, label: `${t("F", "O")}${i + 1}`, threat: false })),
+      ...a.threats.map((item, i) => ({ item, label: `T${i + 1}`, threat: true })),
+    ];
+    const levels: MatrixLevel[] = ["low", "medium", "high"];
+    const cell = (impact: MatrixLevel, likelihood: MatrixLevel) =>
+      scored
+        .filter((s) => s.item.impact === impact && s.item.likelihood === likelihood)
+        .map((s) => `<span class="tag ${s.threat ? "threat" : "opp"}">${s.label}</span>`)
+        .join(" ");
+    const grid = `<table class="grid">
+        <tr><th class="blank"></th><th class="blank"></th>${levels
+          .map((l) => `<th>${esc(levelLabel(l, lang))}</th>`)
+          .join("")}</tr>
+        ${(["high", "medium", "low"] as const)
+          .map(
+            (impact, i) =>
+              `<tr>${i === 0 ? `<th rowspan="3" class="axis">${esc(t("Etki", "Impact"))} ↑</th>` : ""}<th>${esc(
+                levelLabel(impact, lang),
+              )}</th>${levels.map((likelihood) => `<td>${cell(impact, likelihood)}</td>`).join("")}</tr>`,
+          )
+          .join("")}
+        <tr><th class="blank"></th><th class="blank"></th><th colspan="3" class="axis">${esc(
+          t("Olasılık", "Likelihood"),
+        )} →</th></tr>
+      </table>`;
+    const row = (s: { item: MatrixItem; label: string; threat: boolean }) =>
+      `<li><span class="tag ${s.threat ? "threat" : "opp"}">${s.label}</span> ${esc(s.item.text)}${cite(
+        s.item.sources,
+      )}<br><span class="muted">${esc(t("Etki", "Impact"))}: ${esc(levelLabel(s.item.impact, lang))} · ${esc(
+        t("Olasılık", "Likelihood"),
+      )}: ${esc(levelLabel(s.item.likelihood, lang))}${s.item.reason ? ` · ${esc(s.item.reason)}` : ""}</span></li>`;
+    const criteria = (title: string, c: typeof IMPACT_CRITERIA) =>
+      `<p><span class="label">${esc(title)}:</span> ${(["high", "medium", "low"] as const)
+        .map((l) => `${esc(levelLabel(l, lang))}: ${esc(c[l][lang])}`)
+        .join(" · ")}</p>`;
+    swot = `<section class="keep"><h2>${esc(t("SWOT analizi", "SWOT analysis"))}</h2>
+        ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}
+        <table class="swot"><tr>${quadrant(t("Güçlü yönler", "Strengths"), "s", a.strengths)}${quadrant(
+          t("Zayıf yönler", "Weaknesses"),
+          "w",
+          a.weaknesses,
+        )}</tr><tr>${quadrant(t("Fırsatlar", "Opportunities"), "o", a.opportunities)}${quadrant(
+          t("Tehditler", "Threats"),
+          "t",
+          a.threats,
+        )}</tr></table>
+      </section>
+      ${
+        scored.length > 0
+          ? `<section><h2>${esc(t("Fırsat ve risk matrisi", "Opportunity and risk matrix"))}</h2>
+        ${grid}
+        <ul class="plain">${[...scored]
+          .sort((x, y) => matrixPriority(y.item) - matrixPriority(x.item))
+          .map(row)
+          .join("")}</ul>
+        <div class="criteria">${criteria(t("Etki", "Impact"), IMPACT_CRITERIA)}${criteria(
+          t("Olasılık", "Likelihood"),
+          LIKELIHOOD_CRITERIA,
+        )}<p class="muted">${esc(MATRIX_NOTE[lang])}</p></div>
+      </section>`
+          : ""
+      }`;
+  } else if (result.analysisError) {
+    swot = `<section><h2>${esc(t("SWOT analizi", "SWOT analysis"))}</h2><p class="muted">${esc(
+      result.analysisError.message,
+    )}</p></section>`;
+  }
+
   const gaps =
     result.gaps && result.gaps.length > 0
       ? `<section><h2>${esc(t("Rakiplerin eksikleri", "Competitor gaps"))}</h2><ul>${result.gaps
@@ -198,6 +288,19 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   .disclaimer { margin-top: 14pt; padding: 6pt 9pt; border: 0.8pt solid #a12a12; font-weight: 600; }
   li { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
+  table.swot { width: 100%; border-collapse: collapse; break-inside: avoid; }
+  table.swot td.q { width: 50%; vertical-align: top; border: 0.8pt solid #bbb; padding: 5pt 8pt; }
+  td.s { border-top: 3pt solid #2e7d4f !important; } td.w { border-top: 3pt solid #b26a00 !important; }
+  td.o { border-top: 3pt solid #1f5fae !important; } td.t { border-top: 3pt solid #a12a12 !important; }
+  table.grid { border-collapse: collapse; margin: 6pt 0; break-inside: avoid; }
+  table.grid th, table.grid td { border: 0.8pt solid #bbb; padding: 4pt 8pt; text-align: center; font-size: 9pt; }
+  table.grid td { width: 30mm; height: 12mm; }
+  table.grid th.axis, table.grid th.blank { border: 0; color: #444; }
+  section.keep { break-inside: avoid; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 0 3pt; border-radius: 2pt; color: #fff; }
+  .tag.opp { background: #1f5fae; } .tag.threat { background: #a12a12; }
+  ul.plain { list-style: none; padding-left: 0; }
+  .criteria { font-size: 9pt; border-top: 0.8pt solid #ddd; margin-top: 6pt; padding-top: 4pt; }
 </style>
 </head>
 <body>
@@ -212,6 +315,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   ${gaps}
   ${market}
   ${grants}
+  ${swot}
   ${missing.length > 0 ? `<section><h2>${esc(t("Eksik / bulunamayan bilgiler", "Missing information"))}</h2><ul>${missing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
   <section><h2>${esc(t("Kaynakça", "Sources"))} (${list.length})</h2><ol class="sources" style="list-style:none;padding-left:0">${sources}</ol></section>
   <p class="disclaimer">${esc(lang === "en" ? DISCLAIMER_EN : DISCLAIMER_TR)}</p>

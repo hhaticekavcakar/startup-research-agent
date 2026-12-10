@@ -6,7 +6,13 @@
  * a domain reserved for documentation. Replace this module with a real
  * provider (see lib/research/providers) once the AI backend is ready.
  */
-import type { Competitor, GrantResearchResult, MarketFinding, MarketResearchResult } from "./types";
+import type {
+  Competitor,
+  GrantResearchResult,
+  MarketFinding,
+  MarketResearchResult,
+  SwotAnalysis,
+} from "./types";
 
 export const MOCK_COMPETITORS: Competitor[] = [
   {
@@ -202,4 +208,53 @@ export const MOCK_GRANT: GrantResearchResult = {
     },
   ],
   missingData: ["Demo Öğrenci Hızlandırıcısı için destek tutarı bulunamadı (demo modunda araştırılmadı)"],
+};
+
+/**
+ * Fictional SWOT + Opportunity & Risk Matrix for the demo (Week 5). Every
+ * item is invented; the sources are the same example.com demo links.
+ */
+export const MOCK_ANALYSIS: SwotAnalysis = {
+  summary:
+    "Kurgusal örnek: Bu SWOT ve risk matrisi arayüzü göstermek için uydurulmuştur; gerçek bir analiz değildir.",
+  strengths: [
+    { text: "Kurgusal örnek: Fikir, rakiplerin sunmadığı yerel dil desteğini sunabilir.", sources: [DEMO_SURVEY] },
+    { text: "Kurgusal örnek: Çevrimdışı çalışması, internetin zayıf olduğu köylerde avantaj sağlar.", sources: [DEMO_REPORT] },
+  ],
+  weaknesses: [
+    { text: "Kurgusal örnek: Demo Rakip A daha geniş bir özellik setiyle pazarda zaten var.", sources: [DEMO_REPORT] },
+  ],
+  opportunities: [
+    {
+      text: "Kurgusal örnek: Tarımda akıllı telefon kullanımı artıyor.",
+      sources: [DEMO_NEWS],
+      impact: "high",
+      likelihood: "high",
+      reason: "Kurgusal örnek: Kaynak bunun şu an yaşandığını söylüyor ve talebi doğrudan etkiler.",
+    },
+    {
+      text: "Kurgusal örnek: Kamu destekli dijital tarım programlarına başvurulabilir.",
+      sources: [DEMO_CALL],
+      impact: "medium",
+      likelihood: "medium",
+      reason: "Kurgusal örnek: Destek maliyeti azaltır ama fikri tek başına belirlemez.",
+    },
+  ],
+  threats: [
+    {
+      text: "Kurgusal örnek: Köylerdeki zayıf internet bağlantısı kullanımı sınırlayabilir.",
+      sources: [DEMO_SURVEY],
+      impact: "high",
+      likelihood: "medium",
+      reason: "Kurgusal örnek: Anket bunu yaygın bir sorun olarak anlatıyor.",
+    },
+    {
+      text: "Kurgusal örnek: Çiftçilerin ödeme yapma isteği belirsiz.",
+      sources: [DEMO_SURVEY],
+      impact: "medium",
+      likelihood: "low",
+      reason: "Kurgusal örnek: Kaynak yalnızca bir olasılık olarak anıyor.",
+    },
+  ],
+  basedOn: ["competitor", "market", "grant"],
 };
