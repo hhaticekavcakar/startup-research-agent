@@ -53,6 +53,16 @@ const raw = {
   market: [{ text: "Rekabet yoğun.", sourceIds: ["S1"] }],
   risks: [{ text: "Kış satışları düşük.", sourceIds: [] }],
   missingData: ["Kira bedelleri"],
+  swot: {
+    summary: "Rekabet yoğun ama destek var.",
+    strengths: [{ text: "Rakiplerde olmayan vegan çeşitler.", sourceIds: ["S1"] }, { text: "Kaynaksız güç.", sourceIds: [] }],
+    weaknesses: [{ text: "Yoğun rekabet.", sourceIds: ["S1"] }, { text: "Kira 99.000 TL.", sourceIds: ["S1"] }],
+    opportunities: [
+      { text: "KOSGEB desteği 2.250.000 TL'ye kadar.", sourceIds: ["S3"], impact: "high", likelihood: "medium", reason: "Kaynakta yazıyor." },
+      { text: "Puansız fırsat.", sourceIds: ["S3"], impact: "huge", likelihood: "low", reason: "" },
+    ],
+    threats: [{ text: "Bravo Patisserie çok bilinen.", sourceIds: ["S1"], impact: "medium", likelihood: "high", reason: "" }],
+  },
 };
 
 await check("validation: required fields, trims, defaults country and language", () => {
@@ -111,6 +121,21 @@ await check("sources: one numbered list, only cited sources, refs are 1-based", 
   assert(result.rivals[0].refs[0] === 1 && result.steps[0].refs[0] === 2 && result.supports[0].refs[0] === 3, "refs");
   const all = [...result.rivals, ...result.steps, ...result.supports, ...result.market].flatMap((x) => x.refs);
   assert(all.every((n) => n >= 1 && n <= result.sources.length), "refs in range");
+});
+
+await check("swot: unsourced items, unbacked numbers and bad scores are dropped", () => {
+  const sw = result.swot;
+  assert(sw, "swot present");
+  assert(sw.strengths.length === 1 && sw.weaknesses.length === 1, "unsourced strength and unbacked rent dropped");
+  assert(sw.opportunities.length === 1 && sw.opportunities[0].impact === "high", "bad score dropped, backed number kept");
+  assert(sw.threats.length === 1 && sw.threats[0].refs[0] === 1, "threat refs point to the shared list");
+});
+
+await check("swot: fewer than 2 sourced items → no SWOT", () => {
+  const thin = normalizeLocalResult({ raw: { ...raw, swot: { summary: "", strengths: [{ text: "Tek.", sourceIds: ["S1"] }], weaknesses: [], opportunities: [], threats: [] } }, sources, request });
+  assert(thin.swot === undefined, "no swot");
+  const none = normalizeLocalResult({ raw: { ...raw, swot: undefined }, sources, request });
+  assert(none.swot === undefined, "missing swot ok");
 });
 
 await check("normalize: non-object JSON is INVALID_AI_RESPONSE", () => {

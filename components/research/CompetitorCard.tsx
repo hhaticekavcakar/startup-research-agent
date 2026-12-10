@@ -59,11 +59,11 @@ export function sourceHost(url: string): string {
 }
 
 /** Reference marker such as [3], linking to the entry in the source list. */
-export function SourceRef({ number }: { number: number }) {
+export function SourceRef({ number, prefix = "kaynak" }: { number: number; prefix?: string }) {
   const { t } = useLang();
   return (
     <a
-      href={`#kaynak-${number}`}
+      href={`#${prefix}-${number}`}
       className="rounded font-mono text-xs font-medium text-brand underline-offset-2 hover:underline"
       aria-label={t(`Kaynak ${number}`, `Source ${number}`)}
     >

@@ -9,6 +9,13 @@ const FINDING: Schema = {
   required: ["text", "sourceIds"],
 };
 
+const LEVEL: Schema = { type: Type.STRING, enum: ["low", "medium", "high"] };
+const MATRIX_ITEM: Schema = {
+  type: Type.OBJECT,
+  properties: { text: { type: Type.STRING }, sourceIds: IDS, impact: LEVEL, likelihood: LEVEL, reason: { type: Type.STRING } },
+  required: ["text", "sourceIds", "impact", "likelihood", "reason"],
+};
+
 /** JSON schema of the local business structuring step. The model never writes URLs. */
 export const LOCAL_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
@@ -59,6 +66,17 @@ export const LOCAL_RESPONSE_SCHEMA: Schema = {
     market: { type: Type.ARRAY, maxItems: "4", items: FINDING },
     risks: { type: Type.ARRAY, maxItems: "4", items: FINDING },
     missingData: { type: Type.ARRAY, items: { type: Type.STRING } },
+    swot: {
+      type: Type.OBJECT,
+      properties: {
+        summary: { type: Type.STRING },
+        strengths: { type: Type.ARRAY, maxItems: "4", items: FINDING },
+        weaknesses: { type: Type.ARRAY, maxItems: "4", items: FINDING },
+        opportunities: { type: Type.ARRAY, maxItems: "4", items: MATRIX_ITEM },
+        threats: { type: Type.ARRAY, maxItems: "4", items: MATRIX_ITEM },
+      },
+      required: ["summary", "strengths", "weaknesses", "opportunities", "threats"],
+    },
   },
-  required: ["summary", "rivals", "steps", "supports", "market", "risks", "missingData"],
+  required: ["summary", "rivals", "steps", "supports", "market", "risks", "missingData", "swot"],
 };
