@@ -4,3 +4,6 @@
 .vercel
 .next
 node_modules
+
+# Android project: build output and the signing key must never be uploaded.
+android
