@@ -25,8 +25,8 @@ const CARD = "rounded-card border border-line-strong bg-surface p-5 shadow-hard-
 
 /** Opportunities and threats keep the same colours as in the PDF report (blue / red). */
 const KIND = {
-  opportunity: { chip: "bg-sky-700 text-white", text: "text-sky-700 dark:text-sky-300" },
-  threat: { chip: "bg-rose-600 text-white", text: "text-rose-600 dark:text-rose-300" },
+  opportunity: { chip: "bg-sky-700 text-white", text: "text-sky-700 in-data-[theme=dark]:text-sky-300" },
+  threat: { chip: "bg-rose-600 text-white", text: "text-rose-600 in-data-[theme=dark]:text-rose-300" },
 } as const;
 type Kind = keyof typeof KIND;
 
