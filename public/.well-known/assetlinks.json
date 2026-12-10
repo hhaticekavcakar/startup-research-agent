@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.rivalfolio.app",
+      "sha256_cert_fingerprints": ["9E:4D:A1:D4:88:FF:6C:AA:7D:B7:B0:F9:73:86:A8:92:1C:2F:20:97:04:19:99:A2:C6:BD:52:22:BF:89:B4:8E"]
+    }
+  }
+]

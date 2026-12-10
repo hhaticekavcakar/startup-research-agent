@@ -1,0 +1,12 @@
+# Signing key and its passwords: never commit. Keep a private backup;
+# app updates must be signed with the same key.
+*.keystore
+*.jks
+# Build output
+*.apk
+*.aab
+*.idsig
+.gradle/
+build/
+app/build/
+local.properties

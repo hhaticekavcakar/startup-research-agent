@@ -1,0 +1,49 @@
+{
+  "packageId": "com.rivalfolio.app",
+  "host": "www.rivalfolio.com",
+  "name": "Rivalfolio",
+  "launcherName": "Rivalfolio",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#1A1533",
+  "themeColorDark": "#1A1533",
+  "navigationColor": "#1A1533",
+  "navigationColorDark": "#1A1533",
+  "navigationDividerColor": "#1A1533",
+  "navigationDividerColorDark": "#1A1533",
+  "backgroundColor": "#EBE6FF",
+  "enableNotifications": false,
+  "startUrl": "/calisma-alani",
+  "iconUrl": "https://www.rivalfolio.com/icons/icon-512.png",
+  "maskableIconUrl": "https://www.rivalfolio.com/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://www.rivalfolio.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://www.rivalfolio.com/",
+  "minSdkVersion": 24,
+  "fingerprints": [
+    {
+      "name": "release",
+      "value": "9E:4D:A1:D4:88:FF:6C:AA:7D:B7:B0:F9:73:86:A8:92:1C:2F:20:97:04:19:99:A2:C6:BD:52:22:BF:89:B4:8E"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0",
+  "serviceAccountJsonFile": ""
+}
