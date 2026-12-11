@@ -101,6 +101,15 @@ export async function fetchHistoryEntry(
   return (await send(`/api/history/${encodeURIComponent(id)}`, lang)).json();
 }
 
+/** Saves the user's note on a saved research ("" clears it); returns the stored note. */
+export async function saveHistoryNote(id: string, note: string, lang: Language): Promise<string> {
+  const response = await send(`/api/history/${encodeURIComponent(id)}`, lang, {
+    method: "PATCH",
+    body: { note },
+  });
+  return ((await response.json()) as { note: string }).note;
+}
+
 export async function deleteHistoryEntry(id: string, lang: Language): Promise<void> {
   await send(`/api/history/${encodeURIComponent(id)}`, lang, { method: "DELETE" });
 }

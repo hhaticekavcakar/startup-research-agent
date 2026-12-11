@@ -28,6 +28,7 @@ import type {
 import type { FieldErrors } from "@/lib/research/validation";
 import { ROUTES } from "@/lib/site";
 
+import { HistoryNote } from "./HistoryNote";
 import { ResearchForm } from "./ResearchForm";
 import { ResearchHistory } from "./ResearchHistory";
 import { ResearchResults } from "./ResearchResults";
@@ -556,6 +557,21 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
         {view.kind === "success" && (
           <>
             <SaveNote result={view.result} fromHistory={view.fromHistory} />
+            {auth.status === "signed-in" && view.result.historyId && view.result.dataOrigin !== "mock" && (
+              <HistoryNote
+                key={view.result.historyId}
+                historyId={view.result.historyId}
+                initialNote={view.result.historyNote ?? ""}
+                onSaved={(note) => {
+                  setView((current) =>
+                    current.kind === "success" && current.result.historyId === view.result.historyId
+                      ? { ...current, result: { ...current.result, historyNote: note } }
+                      : current,
+                  );
+                  setSaveCount((n) => n + 1); // refreshes the note preview in the history list
+                }}
+              />
+            )}
             {auth.status === "signed-in" && (
               <div className="mb-6 flex justify-end">
                 <button

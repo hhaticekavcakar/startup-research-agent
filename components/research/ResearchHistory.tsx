@@ -337,6 +337,11 @@ function HistoryList({ openId, saveCount, busy, onOpen, onDeleted }: ResearchHis
               >
                 <span className="line-clamp-3">{item.idea}</span>
               </button>
+              {item.note && (
+                <p className="line-clamp-2 text-xs italic leading-5 text-ink-soft [overflow-wrap:anywhere]">
+                  📝 {item.note}
+                </p>
+              )}
               <p className="flex flex-wrap items-center gap-2 text-xs text-ink-faint">
                 <span>
                   {t(

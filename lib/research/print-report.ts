@@ -351,6 +351,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
     · ${esc(t("Tarih", "Date"))}: ${esc(date)}
     · ${esc(result.dataOrigin === "mock" ? t("Demo verisi (gerçek araştırma değil)", "Demo data (not real research)") : t("Yapay zekâ + web araması", "AI + web search"))}</p>
   <div class="idea"><p class="label">${esc(t("Araştırılan fikir", "Researched idea"))}</p><p>${esc(req.idea)}</p></div>
+  ${result.historyNote ? `<div class="idea"><p class="label">${esc(t("Notlarım", "My notes"))}</p><p style="white-space:pre-wrap">${esc(result.historyNote)}</p></div>` : ""}
 
   <section><h2>${esc(t("Özet", "Summary"))}</h2><p>${esc(result.summary)}</p></section>
   <section><h2>${esc(t("Rakipler", "Competitors"))} (${result.competitors.length})</h2>${competitors || `<p class="muted">${esc(t("Rakip bulunamadı.", "No competitors found."))}</p>`}</section>
