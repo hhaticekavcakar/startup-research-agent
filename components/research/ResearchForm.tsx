@@ -353,6 +353,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         </div>
         <IdeaHelper
           disabled={isSubmitting}
+          ideaEmpty={!idea.trim()}
           onUse={(text) => updateIdea(idea.trim() ? `${idea.trim()} ${text}` : text)}
         />
       </div>

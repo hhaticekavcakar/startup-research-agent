@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { useLang } from "@/components/i18n/Language";
 
@@ -24,6 +24,30 @@ const WHO: Tr[] = [
 
 const UNSURE: Tr = { tr: "Emin değilim", en: "Not sure" };
 
+/** Open by default until the visitor closes it once (then it stays a link). */
+const CLOSED_KEY = "rivalfolio:idea-helper-closed";
+const closedListeners = new Set<() => void>();
+function readClosed(): boolean {
+  try {
+    return window.localStorage.getItem(CLOSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeClosed(closed: boolean) {
+  try {
+    if (closed) window.localStorage.setItem(CLOSED_KEY, "1");
+    else window.localStorage.removeItem(CLOSED_KEY);
+  } catch {
+    /* storage blocked */
+  }
+  closedListeners.forEach((l) => l());
+}
+function subscribeClosed(l: () => void) {
+  closedListeners.add(l);
+  return () => closedListeners.delete(l);
+}
+
 const CHIP =
   "rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -32,9 +56,24 @@ const CHIP =
  * turned into one sentence for the idea box. Every answer may be "not sure";
  * the report then shows possible customer groups (market tab).
  */
-export function IdeaHelper({ disabled, onUse }: { disabled: boolean; onUse: (text: string) => void }) {
+export function IdeaHelper({
+  disabled,
+  ideaEmpty,
+  onUse,
+}: {
+  disabled: boolean;
+  /** The helper starts open only while the idea box is empty. */
+  ideaEmpty: boolean;
+  onUse: (text: string) => void;
+}) {
   const { lang, t } = useLang();
-  const [open, setOpen] = useState(false);
+  const closed = useSyncExternalStore(subscribeClosed, readClosed, () => true);
+  const [manual, setManual] = useState<boolean | null>(null);
+  const open = manual ?? (!closed && ideaEmpty);
+  const setOpen = (value: boolean) => {
+    setManual(value);
+    writeClosed(!value);
+  };
   const [what, setWhat] = useState("");
   const [who, setWho] = useState("");
   const [problem, setProblem] = useState("");
@@ -147,7 +186,7 @@ export function IdeaHelper({ disabled, onUse }: { disabled: boolean; onUse: (tex
             disabled={disabled}
             onClick={() => {
               onUse(sentence);
-              setOpen(false);
+              setManual(false);
             }}
             className="mt-3 rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5"
           >

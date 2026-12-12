@@ -278,8 +278,8 @@ function SignupForm() {
           <li>
             <strong className="text-ink">{done.confirmEmail ? "2. " : "1. "}</strong>
             {t(
-              "Ekibimiz hesabını inceleyip onaylayacak. Onaylanınca giriş yapıp gerçek araştırma yapabilirsin.",
-              "Our team will review and approve your account. Once approved, sign in and run real research.",
+              "Ekibimiz hesabını inceleyip onaylayacak. Onaylayınca sana e-posta atarız; sonra giriş yapıp gerçek araştırma yapabilirsin.",
+              "Our team will review and approve your account. We'll email you when it's approved; then sign in and run real research.",
             )}
           </li>
           <li>

@@ -62,7 +62,17 @@ export function AnalyticsConsent() {
     if (CLARITY_ID && choice === "yes") loadClarity(CLARITY_ID);
   }, [choice]);
 
-  if (!CLARITY_ID || choice !== null) return null;
+  const showing = Boolean(CLARITY_ID) && choice === null;
+  // While the banner is up, floating buttons (Notlarım) move above it.
+  useEffect(() => {
+    if (!showing) return;
+    document.documentElement.dataset.consent = "open";
+    return () => {
+      delete document.documentElement.dataset.consent;
+    };
+  }, [showing]);
+
+  if (!showing) return null;
 
   return (
     <div

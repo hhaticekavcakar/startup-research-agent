@@ -97,7 +97,7 @@ export function NotesPanel({ reportId }: { reportId: string }) {
         type="button"
         onClick={show}
         aria-label={t("Notlarım", "My notes")}
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border-[1.5px] border-line-strong bg-mark p-3 text-sm font-bold text-ink shadow-hard transition-transform hover:-translate-y-0.5 sm:bottom-5 sm:right-5 sm:px-4 sm:py-2.5"
+        className="fixed bottom-4 right-4 z-40 in-data-[consent=open]:bottom-52 sm:in-data-[consent=open]:bottom-44 flex items-center gap-2 rounded-full border-[1.5px] border-line-strong bg-mark p-3 text-sm font-bold text-ink shadow-hard transition-transform hover:-translate-y-0.5 sm:bottom-5 sm:right-5 sm:px-4 sm:py-2.5"
       >
         <span aria-hidden className="text-base leading-none sm:text-sm">✎</span>
         {/* Phones: icon only, so the button covers less of the report. */}

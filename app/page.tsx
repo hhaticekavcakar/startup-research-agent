@@ -125,19 +125,23 @@ export default function Home() {
                   <L
                     tr={
                       <>
-                        Aklındaki fikri yaz. Benzer ürünleri, fiyatlarını ve farklarını{" "}
-                        <strong className="font-semibold text-ink">kaynaklarıyla birlikte</strong>{" "}
-                        bulalım.
+                        Fikrini yaz; rakipleri <strong className="font-semibold text-ink">kaynaklarıyla</strong>{" "}
+                        bulalım. Başvurunun pazar ve rakip bölümü de{" "}
+                        <strong className="font-semibold text-ink">hazır gelsin</strong>.
                       </>
                     }
                     en={
                       <>
-                        Write down your idea. We will find similar products, their prices and the
-                        differences{" "}
-                        <strong className="font-semibold text-ink">with their sources</strong>.
+                        Write your idea; we find the competitors{" "}
+                        <strong className="font-semibold text-ink">with sources</strong>. The market and
+                        competitor part of your application comes{" "}
+                        <strong className="font-semibold text-ink">ready too</strong>.
                       </>
                     }
                   />
+                  <span className="mt-2 block font-mono text-xs tracking-wider text-ink-faint">
+                    TÜBİTAK BiGG · KOSGEB · <L tr="YARIŞMALAR" en="COMPETITIONS" />
+                  </span>
                 </p>
               }
               aside={<ExampleReport />}

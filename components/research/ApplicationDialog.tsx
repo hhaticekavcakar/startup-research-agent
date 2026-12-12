@@ -6,8 +6,12 @@ import { useLang } from "@/components/i18n/Language";
 import type { Language } from "@/lib/i18n";
 import { buildApplicationText } from "@/lib/research/application-text";
 import type { CompetitorResearchResult } from "@/lib/research/types";
+import { track } from "@/lib/track";
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+/** Window event that opens the dialog from anywhere in the report. */
+export const OPEN_APPLICATION_EVENT = "rivalfolio:open-application";
+
+function CopyButton({ text, label, event }: { text: string; label: string; event: string }) {
   const { t } = useLang();
   const [done, setDone] = useState(false);
   return (
@@ -16,6 +20,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
+          track(event);
           setDone(true);
           setTimeout(() => setDone(false), 1500);
         } catch {
@@ -44,6 +49,7 @@ export function ApplicationDialog({
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    track("application_open");
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
@@ -85,7 +91,7 @@ export function ApplicationDialog({
                 <h3 id={`app-${section.id}`} className="text-sm font-bold uppercase tracking-wide text-ink">
                   {section.title}
                 </h3>
-                <CopyButton text={section.body} label={t("Kopyala", "Copy")} />
+                <CopyButton text={section.body} label={t("Kopyala", "Copy")} event="application_copy_section" />
               </div>
               <p className="mt-2 whitespace-pre-line rounded-ctl border border-line bg-surface-2 p-3 text-sm leading-6 text-ink-soft [overflow-wrap:anywhere]">
                 {section.body}
@@ -101,7 +107,7 @@ export function ApplicationDialog({
               "Check the program's rules: some ask you to declare AI use. Figures come from the sources; open them before you submit.",
             )}
           </p>
-          <CopyButton text={text.all} label={t("Tümünü kopyala", "Copy all")} />
+          <CopyButton text={text.all} label={t("Tümünü kopyala", "Copy all")} event="application_copy_all" />
         </footer>
       </div>
     </dialog>

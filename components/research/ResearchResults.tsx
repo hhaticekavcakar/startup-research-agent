@@ -32,6 +32,8 @@ import { InterviewSection } from "./InterviewSection";
 import { GrantSection } from "./GrantSection";
 import { FindingList, MarketSection } from "./MarketSection";
 import { ReportTabs, type ReportTab } from "./ReportTabs";
+import { OPEN_APPLICATION_EVENT } from "./ApplicationDialog";
+import { track } from "@/lib/track";
 
 const STATUS_STYLES: Record<ResearchStatus, { label: string; labelEn: string; className: string }> = {
   completed: { label: "Tamamlandı", labelEn: "Completed", className: "bg-tag text-tag-ink" },
@@ -280,6 +282,11 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
               show: result.competitors.length > 0,
             },
             {
+              text: t("Başvuru metnini hazırla: pazar ve rakip bölümü kopyalanmaya hazır.", "Prepare the application text: the market and competitor part, ready to copy."),
+              tab: "application",
+              show: result.competitors.length > 0 || Boolean(result.market),
+            },
+            {
               text: t("Risk matrisinde \u201cÖnce ilgilen\u201d kutusuna bak: ilk işin bunlar.", "Check the \u201cAct first\u201d cell of the risk matrix: these come first."),
               tab: "swot",
               show: Boolean(analysis),
@@ -311,7 +318,11 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                 {step.tab ? (
                   <button
                     type="button"
-                    onClick={() => go(step.tab)}
+                    onClick={() =>
+                      step.tab === "application"
+                        ? window.dispatchEvent(new Event(OPEN_APPLICATION_EVENT))
+                        : go(step.tab)
+                    }
                     className="pt-0.5 text-left text-sm font-semibold leading-6 underline decoration-current/30 underline-offset-4 hover:decoration-current"
                   >
                     {step.text} <span aria-hidden>→</span>
@@ -790,7 +801,10 @@ function DeepCompare({
         {!isDeep && onDeep && (
           <button
             type="button"
-            onClick={onDeep}
+            onClick={() => {
+              track("deep_upsell_click");
+              onDeep?.();
+            }}
             className="rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5"
           >
             {t("Deep ile yeniden araştır", "Research again with Deep")} →

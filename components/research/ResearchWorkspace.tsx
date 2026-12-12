@@ -21,6 +21,7 @@ import { mergeRetryResult } from "@/lib/research/merge-retry";
 import { readNotes } from "@/lib/research/notes";
 import { printReport } from "@/lib/research/print-report";
 import { shareReportCard } from "@/lib/research/share-card";
+import { track } from "@/lib/track";
 import type {
   CompetitorResearchResult,
   ResearchErrorCode,
@@ -32,7 +33,7 @@ import type {
 import type { FieldErrors } from "@/lib/research/validation";
 import { ROUTES } from "@/lib/site";
 
-import { ApplicationDialog } from "./ApplicationDialog";
+import { ApplicationDialog, OPEN_APPLICATION_EVENT } from "./ApplicationDialog";
 import { ResearchForm } from "./ResearchForm";
 import { NotesPanel } from "./NotesPanel";
 import { ResearchHistory } from "./ResearchHistory";
@@ -394,6 +395,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
     setServerFieldErrors(undefined);
     setEditing(false);
     setView({ kind: "loading", mode, startedAt: Date.now() });
+    if (mode === "live") track(request.analysisType === "deep" ? "research_start_deep" : "research_start_quick");
 
     try {
       const result = await startResearch(request, {
@@ -685,23 +687,19 @@ function PdfButton({
   const [asked, setAsked] = useState(false);
   const [application, setApplication] = useState(false);
   const [sharing, setSharing] = useState(false);
+  // "Sırada ne var?" in the report can open the application text too.
+  useEffect(() => {
+    const open = () => setApplication(true);
+    window.addEventListener(OPEN_APPLICATION_EVENT, open);
+    return () => window.removeEventListener(OPEN_APPLICATION_EVENT, open);
+  }, []);
   return (
     <div className="mb-6 flex flex-col items-end gap-2">
-      <div className="flex flex-wrap justify-end gap-2">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setApplication(true)}
-        className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 hover:text-brand disabled:opacity-50"
-      >
-        {t("Başvuru metni", "Application text")} <span aria-hidden>✎</span>
-      </button>
-      {application && (
-        <ApplicationDialog result={applicationResult} lang={applicationLang} onClose={() => setApplication(false)} />
-      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
       <button
         type="button"
         disabled={disabled || sharing}
+        title={t("Hikâye olarak paylaş (fikrin gizli kalır)", "Share as a story (your idea stays hidden)")}
         onClick={async () => {
           setSharing(true);
           try {
@@ -710,18 +708,33 @@ function PdfButton({
             setSharing(false);
           }
         }}
-        className="rounded-ctl border border-line-strong bg-mark px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+        className="rounded-ctl px-3 py-2 text-sm font-semibold text-ink-soft underline-offset-4 hover:text-brand hover:underline disabled:opacity-50"
       >
-        {sharing ? t("Hazırlanıyor…", "Preparing…") : t("Hikâye olarak paylaş", "Share as a story")} <span aria-hidden>↗</span>
+        {sharing ? t("Hazırlanıyor…", "Preparing…") : t("Paylaş", "Share")} <span aria-hidden>↗</span>
       </button>
       <button
         type="button"
         disabled={disabled}
-        onClick={() => (signedOut ? setAsked(true) : onPrint())}
+        onClick={() => {
+          track("pdf_download");
+          if (signedOut) setAsked(true);
+          else onPrint();
+        }}
         className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 hover:text-brand disabled:opacity-50"
       >
-        {t("PDF olarak indir", "Download PDF")} <span aria-hidden>↓</span>
+        {t("PDF indir", "Download PDF")} <span aria-hidden>↓</span>
       </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setApplication(true)}
+        className="rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+      >
+        {t("Başvuru metnini hazırla", "Prepare application text")} <span aria-hidden>✎</span>
+      </button>
+      {application && (
+        <ApplicationDialog result={applicationResult} lang={applicationLang} onClose={() => setApplication(false)} />
+      )}
       </div>
       {asked && (
         <p role="status" className="max-w-sm rounded-ctl border border-line bg-surface px-3 py-2 text-right text-xs leading-5 text-ink-soft">
