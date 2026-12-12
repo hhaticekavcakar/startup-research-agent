@@ -67,9 +67,9 @@ const PLANS = [
  * set separately for each market, not converted from each other.
  */
 const PACKS = [
-  { credits: 3, tr: "Deneme", en: "Starter", tl: "99 TL", usd: "$3.99", featured: false },
-  { credits: 10, tr: "Girişimci", en: "Founder", tl: "249 TL", usd: "$8.99", featured: true },
-  { credits: 30, tr: "Ekip", en: "Team", tl: "599 TL", usd: "$19.99", featured: false },
+  { credits: 3, tr: "Deneme", en: "Starter", tl: "69 TL", usd: "$3.99", featured: false },
+  { credits: 10, tr: "Girişimci", en: "Founder", tl: "199 TL", usd: "$8.99", featured: true },
+  { credits: 30, tr: "Ekip", en: "Team", tl: "499 TL", usd: "$19.99", featured: false },
 ];
 
 /** Landing sections: how it differs from a chatbot, and Quick vs Deep. */
