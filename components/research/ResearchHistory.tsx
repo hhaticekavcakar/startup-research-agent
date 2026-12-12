@@ -71,8 +71,8 @@ export function ResearchHistory(props: ResearchHistoryProps) {
         <p className={BOX}>
           {auth.status === "off"
             ? t(
-                "Bu sunucuda hesap sistemi kapalı olduğu için araştırma geçmişi tutulmuyor.",
-                "Accounts are off on this server, so no research history is kept.",
+                "Burada geçmiş tutulmuyor; sonuçların bu sekmede kalır. Kaybetmemek için raporu PDF olarak indir.",
+                "No history is kept here; your results stay in this tab. Download the report as a PDF to keep it.",
               )
             : auth.status === "unknown"
               ? t(
@@ -120,8 +120,8 @@ function BrowserHistoryList({
       {items.length === 0 ? (
         <p className={BOX}>
           {t(
-            "Bu tarayıcıda tutulan araştırma yok. Hesabına kaydetmediğin araştırmalar burada görünür; tarayıcı verileri silinince kaybolabilir.",
-            "No research is kept in this browser. Research you did not save to your account shows here; it may be lost if browser data is cleared.",
+            "Henüz araştırma yok. İlk fikrini yukarıda araştır, burada görünsün. (Bu liste yalnızca bu tarayıcıda durur.)",
+            "No research yet. Research your first idea above and it shows up here. (This list stays in this browser only.)",
           )}
         </p>
       ) : (
@@ -293,8 +293,8 @@ function HistoryList({ openId, saveCount, busy, onOpen, onDeleted }: ResearchHis
     return (
       <p className={BOX}>
         {t(
-          "Hesabına kayıtlı araştırman yok. \"Geçmişime / hesabıma kaydet\" açıkken yapılan araştırmalar burada listelenir.",
-          "You have no research saved to your account. Research done with \"Save to my account history\" on is listed here.",
+          "Henüz hesabına kayıtlı araştırma yok. Araştırırken \"hesabıma kaydet\"i açarsan burada görünür.",
+          "Nothing saved to your account yet. Turn on \"save to my account\" when you research and it shows up here.",
         )}
       </p>
     );

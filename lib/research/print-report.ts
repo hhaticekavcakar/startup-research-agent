@@ -56,7 +56,7 @@ function esc(value: unknown): string {
 }
 
 /** Builds the report HTML. Pure (exported for tests). */
-export function buildReportHtml(result: CompetitorResearchResult, lang: Language): string {
+export function buildReportHtml(result: CompetitorResearchResult, lang: Language, notes = ""): string {
   const t = (tr: string, en: string) => (lang === "en" ? en : tr);
   const pair = (p: [string, string]) => (lang === "en" ? p[1] : p[0]);
 
@@ -120,7 +120,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
         <h3>${esc(c.name)}${cite(c.sources)}</h3>
         ${c.sourceMismatch ? `<p class="warn">${esc(t("Kaynak ürünle eşleşmedi.", "The source does not name the product."))}</p>` : ""}
         <p>${esc(c.description)}</p>${quotes(c.sources)}
-        ${c.mainFeatures.length > 0 ? `<p class="label">${esc(t("Özellikler", "Features"))}</p><ul>${c.mainFeatures.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+        ${c.mainFeatures.length > 0 ? `<p><span class="label">${esc(t("Özellikler", "Features"))}:</span> ${c.mainFeatures.map((f) => esc(f)).join(" · ")}</p>` : ""}
         <p><span class="label">${esc(t("Fiyat", "Pricing"))}:</span> ${pricing}</p>
         ${revenue ? `<p><span class="label">${esc(t("Ciro", "Revenue"))}:</span> ${revenue}</p>` : ""}
       </div>`;
@@ -297,6 +297,32 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
     ...(g?.missingData ?? []),
   ].filter((item, i, all) => all.indexOf(item) === i);
 
+  // Page 1: the answer at a glance. Plain text, no source marks (they follow in the details).
+  const topOf = (items: MatrixItem[] | undefined) =>
+    items && items.length > 0 ? [...items].sort((a, b) => matrixPriority(b) - matrixPriority(a))[0] : undefined;
+  const opportunity = topOf(result.analysis?.opportunities);
+  const threat = topOf(result.analysis?.threats);
+  const openGrant = g?.programs.find((p) => !p.possiblyClosed);
+  const glanceRow = (label: string, value: string) =>
+    value ? `<tr><th>${esc(label)}</th><td>${value}</td></tr>` : "";
+  const nextSteps = [
+    opportunity && t("En büyük fırsatı küçük bir denemeyle test et (tek sayfalık site, anket ya da 5 görüşme).", "Test the biggest opportunity with a small trial (a one-page site, a survey or 5 interviews)."),
+    threat && t("En büyük risk için bir B planı yaz.", "Write a plan B for the biggest risk."),
+    openGrant && t(`${openGrant.name} için son tarihi ve şartları kontrol et.`, `Check the deadline and rules for ${openGrant.name}.`),
+    t("En yakın 2 rakibin ürününü dene; nerede eksik kaldıklarını not al.", "Try the 2 closest competitors' products; note where they fall short."),
+  ].filter(Boolean) as string[];
+  const glance = `<section class="glance"><h2>${esc(t("Bir bakışta", "At a glance"))}</h2>
+    <table class="glance">
+      ${glanceRow(t("En yakın rakipler", "Closest competitors"), result.competitors.slice(0, 3).map((c) => esc(c.name)).join(", ") || esc(t("Bulunamadı", "None found")))}
+      ${glanceRow(t("En büyük fırsat", "Biggest opportunity"), opportunity ? esc(opportunity.text) : "")}
+      ${glanceRow(t("En büyük risk", "Biggest risk"), threat ? esc(threat.text) : "")}
+      ${glanceRow(t("Başvurabileceğin destek", "Support you could apply for"), openGrant ? esc(openGrant.name) : "")}
+    </table>
+    <h3>${esc(t("Sıradaki adımların", "Your next steps"))}</h3>
+    <ol>${nextSteps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${notes.trim() ? `<h3>${esc(t("Notlarım", "My notes"))}</h3><p class="notes">${esc(notes.trim())}</p>` : ""}
+  </section>`;
+
   // Sources are numbered while the sections above are built, so this comes last.
   const sources = list
     .map((s, i) => `<li><span class="num">[${i + 1}]</span> ${esc(s.title)}<br><span class="url">${esc(s.url)}</span></li>`)
@@ -329,6 +355,13 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   .url { color: #333; font-size: 8.5pt; word-break: break-all; }
   .disclaimer { margin-top: 14pt; padding: 6pt 9pt; border: 0.8pt solid #a12a12; font-weight: 600; }
   li { break-inside: avoid; }
+  .glance { break-after: page; }
+  table.glance { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; }
+  table.glance th { width: 34%; text-align: left; vertical-align: top; padding: 6pt 8pt 6pt 0; color: #444; font-weight: 600; border-bottom: 0.8pt solid #ddd; }
+  table.glance td { padding: 6pt 0; border-bottom: 0.8pt solid #ddd; font-size: 11pt; }
+  .notes { white-space: pre-wrap; background: #fff8dc; padding: 6pt 9pt; border-radius: 3pt; }
+  .appendix { break-before: page; }
+  .details-title { font-size: 9pt; letter-spacing: 0.08em; color: #888; margin: 0 0 4pt; }
   h2, h3 { break-after: avoid; }
   table.swot { width: 100%; border-collapse: collapse; break-inside: avoid; }
   table.swot td.q { width: 50%; vertical-align: top; border: 0.8pt solid #bbb; padding: 5pt 8pt; }
@@ -353,6 +386,8 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   <div class="idea"><p class="label">${esc(t("Araştırılan fikir", "Researched idea"))}</p><p>${esc(req.idea)}</p></div>
 
   <section><h2>${esc(t("Özet", "Summary"))}</h2><p>${esc(result.summary)}</p></section>
+  ${glance}
+  <p class="details-title">${esc(t("AYRINTILAR", "DETAILS"))}</p>
   <section><h2>${esc(t("Rakipler", "Competitors"))} (${result.competitors.length})</h2>${competitors || `<p class="muted">${esc(t("Rakip bulunamadı.", "No competitors found."))}</p>`}</section>
   ${gaps}
   ${market}
@@ -360,7 +395,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   ${swot}
   ${interview}
   ${missing.length > 0 ? `<section><h2>${esc(t("Eksik / bulunamayan bilgiler", "Missing information"))}</h2><ul>${missing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
-  <section><h2>${esc(t("Kaynakça", "Sources"))} (${list.length})</h2><ol class="sources" style="list-style:none;padding-left:0">${sources}</ol></section>
+  <section class="appendix"><h2>${esc(t("Ek: Kaynakça", "Appendix: Sources"))} (${list.length})</h2><ol class="sources" style="list-style:none;padding-left:0">${sources}</ol></section>
   <p class="disclaimer">${esc(lang === "en" ? DISCLAIMER_EN : DISCLAIMER_TR)}</p>
 </body>
 </html>`;
@@ -375,12 +410,12 @@ type AndroidWindow = Window & {
  * Opens the print dialog for the report (the user saves it as PDF). Uses a
  * hidden iframe, so no pop-up is needed and the current page stays as it is.
  */
-export function printReport(result: CompetitorResearchResult, lang: Language): void {
+export function printReport(result: CompetitorResearchResult, lang: Language, notes = ""): void {
   // Inside the Android app (WebView) window.print() does nothing; the app exposes
   // its own bridge that opens Android's print screen ("Save as PDF").
   const android = (window as AndroidWindow).RivalfolioAndroid;
   if (android && typeof android.printHtml === "function") {
-    android.printHtml(buildReportHtml(result, lang), "Rivalfolio");
+    android.printHtml(buildReportHtml(result, lang, notes), "Rivalfolio");
     return;
   }
   const frame = document.createElement("iframe");
@@ -394,7 +429,7 @@ export function printReport(result: CompetitorResearchResult, lang: Language): v
     return;
   }
   doc.open();
-  doc.write(buildReportHtml(result, lang));
+  doc.write(buildReportHtml(result, lang, notes));
   doc.close();
   const cleanup = () => setTimeout(() => frame.remove(), 1000);
   win.addEventListener("afterprint", cleanup, { once: true });

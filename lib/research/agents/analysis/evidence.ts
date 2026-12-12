@@ -22,7 +22,7 @@ export interface Evidence {
 
 /** Upper limits (they keep the prompt small: one cheap model call). */
 export const MAX_EVIDENCE = 40;
-const MAX_COMPETITORS = 6;
+const MAX_COMPETITORS = 8;
 const MAX_TEXT = 300;
 
 function uniqueSources(...lists: (SourceLink[] | undefined)[]): SourceLink[] {

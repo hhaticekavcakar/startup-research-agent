@@ -36,7 +36,14 @@ export { AI_DISCLAIMER, NO_SOURCES_MESSAGE };
  * Rules: docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 8.5 and 9.3–9.4.
  */
 
-export const MAX_COMPETITORS = 3;
+/** Quick shows a first look; Deep goes wider (same number of web searches). */
+export const MAX_COMPETITORS_QUICK = 5;
+export const MAX_COMPETITORS_DEEP = 8;
+/** Fewer than this many real competitors marks the result as partial. */
+export const MIN_COMPETITORS = 3;
+export function maxCompetitors(analysisType: string | undefined): number {
+  return analysisType === "deep" ? MAX_COMPETITORS_DEEP : MAX_COMPETITORS_QUICK;
+}
 const MAX_FEATURES = 6;
 const MAX_NAME_CHARS = 120;
 const MAX_DESCRIPTION_CHARS = 400;
@@ -93,6 +100,7 @@ function normalizePricing(value: unknown, lang: Language): PricingInfo | null {
 export function normalizeCompetitorResult(input: NormalizeInput): CompetitorResearchResult {
   const { raw, request } = input;
   const lang = langOf(request);
+  const MAX_COMPETITORS = maxCompetitors(request.analysisType);
 
   // Rule 1: required top-level fields must exist with the right types.
   if (
@@ -201,7 +209,7 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
         "No verifiable competitor similar to this idea was found",
       ),
     );
-  } else if (competitors.length < MAX_COMPETITORS) {
+  } else if (competitors.length < MIN_COMPETITORS) {
     addMissing(
       missingData,
       pick(
@@ -215,7 +223,7 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
   // Rule 9: status.
   const allHaveSources = competitors.every((c) => c.sources.length > 0);
   const status =
-    competitors.length === MAX_COMPETITORS && allHaveSources && input.sources.length > 0
+    competitors.length >= MIN_COMPETITORS && allHaveSources && input.sources.length > 0
       ? "completed"
       : "partial";
 
@@ -239,7 +247,7 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
     summary,
     competitors,
     gaps,
-    missingData: missingData.slice(0, MAX_MISSING_ITEMS + MAX_COMPETITORS * 2),
+    missingData: missingData.slice(0, MAX_MISSING_ITEMS + MAX_COMPETITORS_DEEP * 2),
     generatedAt: (input.now ?? new Date()).toISOString(),
     ...(input.meta ? { meta: input.meta } : {}),
   };

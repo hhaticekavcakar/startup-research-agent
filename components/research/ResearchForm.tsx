@@ -209,8 +209,8 @@ function SaveToHistorySwitch({
         >
           {on
             ? t(
-                "Bu araştırma hesabına kaydedilir. Geçmişinden istediğin zaman silebilirsin.",
-                "This research is saved to your account. You can delete it from your history at any time.",
+                "Bu araştırma hesabına kaydedilir. Kaydedilmesini istemiyorsan kutuyu kapat; sonra da geçmişinden silebilirsin.",
+                "This research is saved to your account. Turn the switch off if you don't want that; you can also delete it from your history later.",
               )
             : t(
                 "🔒 Fikrin sunucularımızda saklanmıyor. Sonuçları kaybetmemek için PDF olarak indirebilirsin.",
@@ -230,6 +230,9 @@ function SaveToHistorySwitch({
   );
 }
 
+/** Developer-only controls (demo/real switch, simulated errors) stay out of production. */
+const SHOW_DEV_CONTROLS = process.env.NODE_ENV !== "production";
+
 export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
   const { lang, t } = useLang();
   const text: SegmentedText = { soon: t("Yakında", "Soon") };
@@ -243,7 +246,8 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
   const [mode, setMode] = useState<ResearchMode>("live");
   const [simulateError, setSimulateError] = useState(false);
   const [simulateAgentError, setSimulateAgentError] = useState<SimulatedAgentError | "">("");
-  const [saveToHistory, setSaveToHistory] = useState(false);
+  // Signed-in users keep their research by default; they can turn it off per research.
+  const [saveToHistory, setSaveToHistory] = useState(true);
   const developer = auth.status === "signed-in" && auth.developer === true;
   const quota = auth.status === "signed-in" ? auth.quota : null;
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
@@ -261,6 +265,9 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The quiet "see a sample report" button submits with the demo mode.
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+    const chosenMode = (submitter?.dataset.mode as ResearchMode | undefined) ?? mode;
     const { data, fieldErrors } = validateResearchRequest({
       idea,
       targetMarket,
@@ -270,7 +277,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
     setClientErrors(fieldErrors);
     if (data) {
       onSubmit(data, {
-        mode,
+        mode: chosenMode,
         simulateError,
         simulateAgentError: simulateAgentError || undefined,
         saveToHistory: developer || saveToHistory,
@@ -283,7 +290,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
       onSubmit={handleSubmit}
       noValidate
       aria-labelledby="form-heading"
-      className="@container overflow-hidden rounded-card border-[1.5px] border-line-strong bg-surface shadow-hard-lg"
+      className="group/form @container overflow-clip rounded-card border-[1.5px] border-line-strong bg-surface shadow-hard-lg"
     >
       {/* Startup idea — the main input */}
       <div className="p-5 sm:p-6">
@@ -362,23 +369,73 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
             ),
           }))}
         />
-        <Segmented
-          legend={t("Analiz türü", "Analysis type")}
-          text={text}
-          name="analysisType"
-          value={analysisType}
-          onChange={setAnalysisType}
-          disabled={isSubmitting}
-          error={errors.analysisType}
-          options={ANALYSIS_TYPES.map((option) => ({
-            value: option.value,
-            label: option.label,
-            description: t(option.description, option.descriptionEn),
-            unavailable: !option.available,
-          }))}
-        />
-        {/* Real research vs. clearly labeled demo data */}
-        <Segmented
+        {/* Quick vs Deep as two cards, so the difference is visible before choosing. */}
+        <fieldset className="min-w-0 @3xl:col-span-3">
+          <legend className="text-xs font-semibold text-ink">{t("Analiz türü", "Analysis type")}</legend>
+          <div className="mt-2 grid gap-2 @md:grid-cols-2">
+            {ANALYSIS_TYPES.map((option) => {
+              const isSelected = option.value === analysisType;
+              const deep = option.value === "deep";
+              return (
+                <label
+                  key={option.value}
+                  className={`relative flex cursor-pointer gap-3 rounded-ctl border-[1.5px] p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+                    isSelected ? "border-brand bg-brand-soft" : "border-line bg-surface-2 hover:border-line-strong"
+                  } ${isSubmitting ? "pointer-events-none opacity-60" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="analysisType"
+                    value={option.value}
+                    checked={isSelected}
+                    onChange={() => setAnalysisType(option.value)}
+                    disabled={isSubmitting || !option.available}
+                    className="sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] ${
+                      isSelected ? "border-brand" : "border-ink-faint"
+                    }`}
+                  >
+                    {isSelected && <span className="size-2 rounded-full bg-brand" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2 text-sm font-bold text-ink">
+                      {deep ? "Deep" : "Quick"}
+                      <span className="font-normal text-ink-soft">
+                        · {deep ? t("Derin analiz", "In depth") : t("Hızlı bakış", "Quick look")}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-5 text-ink-soft">
+                      {deep
+                        ? t("8'e kadar rakip, kaynak cümleleri, görüşme soruları", "Up to 8 competitors, source sentences, interview questions")
+                        : t("Rakipler, pazar, hibeler, SWOT · ~30 sn", "Competitors, market, grants, SWOT · ~30 s")}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <details className="group mt-2 text-xs">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-semibold text-ink-soft hover:text-brand [&::-webkit-details-marker]:hidden">
+              <span aria-hidden className="grid size-4 place-items-center rounded-full border border-current text-[10px] font-bold">i</span>
+              {t("Farkı ne?", "What's the difference?")}
+            </summary>
+            <div className="mt-2 grid gap-2 rounded-ctl border border-line bg-surface-2 p-3 leading-5 text-ink-soft @md:grid-cols-2">
+              {ANALYSIS_TYPES.map((option) => (
+                <p key={option.value}>
+                  <strong className="text-ink">{option.value === "deep" ? "Deep" : "Quick"}:</strong>{" "}
+                  {t(option.description, option.descriptionEn)}
+                  {option.value === "deep" && t(" En fazla 8 rakip (Quick'te 5).", " Up to 8 competitors (5 in Quick).")}
+                </p>
+              ))}
+            </div>
+          </details>
+          {errors.analysisType && <p className="mt-2 text-xs font-medium text-warn">{errors.analysisType}</p>}
+        </fieldset>
+        {/* Real research vs. demo data: a developer choice; users get a quiet sample button instead. */}
+        {SHOW_DEV_CONTROLS && <Segmented
           legend={t("Veri kaynağı", "Data source")}
           text={text}
           name="mode"
@@ -390,7 +447,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
             label: t(option.label, option.labelEn),
             description: t(option.description, option.descriptionEn),
           }))}
-        />
+        />}
       </div>
 
       {/* Real research needs an account; the demo does not. */}
@@ -403,7 +460,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         </p>
       )}
 
-      {/* Privacy: save to the account only when the user asks for it. */}
+      {/* Saved to the account by default; the user can turn it off for this research. */}
       {mode === "live" && auth.status === "signed-in" && (
         <SaveToHistorySwitch
           checked={saveToHistory}
@@ -416,21 +473,24 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
         <p className="border-t border-line px-5 py-3 text-xs text-ink-soft sm:px-6">
           {quota.remaining > 0
             ? t(
-                `Beta: kalan gerçek araştırma hakkın ${quota.remaining}/${quota.limit}. Demo modu sınırsız.`,
-                `Beta: ${quota.remaining} of ${quota.limit} real researches left. Demo mode is unlimited.`,
+                `Beta: kalan gerçek araştırma hakkın ${quota.remaining}/${quota.limit}. Örnek raporlar sınırsız.`,
+                `Beta: ${quota.remaining} of ${quota.limit} real researches left. Sample reports are unlimited.`,
               )
             : t(
-                "Beta sürümünde 2 gerçek araştırma hakkın vardı ve kullandın. Demo modunu kullanmaya devam edebilirsin.",
-                "In the beta you had 2 real researches and you have used them. You can keep using Demo mode.",
+                "Beta sürümünde 2 gerçek araştırma hakkın vardı ve kullandın. Örnek raporlara bakmaya devam edebilirsin.",
+                "In the beta you had 2 real researches and you have used them. You can keep viewing sample reports.",
               )}
         </p>
       )}
 
       {/* Submit */}
-      <div className="flex flex-col gap-3 border-t border-line bg-surface-2 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      {/* Phones: the button sticks to the screen bottom only once there is text and the idea box is not being typed in, so it never covers the box. */}
+      <div
+        className={`${idea.trim() ? "sticky bottom-0 z-10 group-has-[#idea:focus]/form:static" : ""} flex flex-col-reverse gap-3 border-t border-line bg-surface-2 p-5 sm:static sm:flex-row sm:items-center sm:justify-between sm:px-6`}
+      >
         <div className="text-xs text-ink-faint">
           {/* Demo-only control (development builds) */}
-          {process.env.NODE_ENV !== "production" ? (
+          {SHOW_DEV_CONTROLS ? (
             <div className="space-y-2">
               <label className="flex items-center gap-2">
                 <input
@@ -464,10 +524,15 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
             </div>
           ) : (
             <span>
-              {t(
-                "Sonuçlar bu sayfada, formun altında görünür.",
-                "Results appear on this page, below the form.",
-              )}
+              <button
+                type="submit"
+                data-mode="demo"
+                disabled={isSubmitting || !hydrated}
+                className="font-semibold text-ink-soft underline decoration-ink-faint underline-offset-4 hover:text-brand disabled:opacity-50"
+              >
+                {t("Önce örnek bir rapor gör", "See a sample report first")}
+              </button>
+              <span className="ml-1">{t("(kurgusal, hak harcamaz)", "(fictional, uses no credit)")}</span>
             </span>
           )}
         </div>

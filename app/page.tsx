@@ -3,7 +3,8 @@ import { ExampleReport } from "@/components/research/ExampleReport";
 import { ResearchWorkspace } from "@/components/research/ResearchWorkspace";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
-import { COVERAGE } from "@/lib/site";
+import { LandingNav } from "@/components/site/LandingNav";
+import { WhyRivalfolio } from "@/components/site/WhyRivalfolio";
 
 const STEPS = [
   {
@@ -25,11 +26,11 @@ const STEPS = [
     ),
   },
   {
-    title: <L tr="Rakipler ve pazar düzenlenir" en="Competitors and market are organized" />,
+    title: <L tr="Raporun ve ilk adımların hazır" en="Your report and first steps are ready" />,
     body: (
       <L
-        tr="Yapay zekâ bu kaynakları okur; rakipleri, pazar bulgularını ve hibe programlarını kaynak bağlantılarıyla listeler."
-        en="AI reads these sources and lists competitors, market findings and grant programs with source links."
+        tr="Yapay zekâ bu kaynakları okur; rakipleri, pazarı, hibeleri, SWOT ve risk matrisini kaynaklarıyla rapora dizer ve ilk adımlarını önerir."
+        en="AI reads these sources and builds your report — competitors, market, grants, SWOT and risk matrix, with sources — and suggests your first steps."
       />
     ),
   },
@@ -49,8 +50,8 @@ const PRINCIPLES = [
     title: <L tr="Belirsizlik gizlenmez" en="Uncertainty is not hidden" />,
     body: (
       <L
-        tr="Bağımsız olarak doğrulanmamış bulgular “Doğrulanmadı” etiketiyle gösterilir, bulunamayan bilgiler ayrıca listelenir."
-        en="Findings that are not independently verified are labeled “Not verified”, and missing information is listed separately."
+        tr="Bağımsız olarak doğrulanmamış bulgular “Kaynaktan” etiketiyle gösterilir, bulunamayan bilgiler ayrıca listelenir."
+        en="Findings that are not independently verified are labeled “From sources”, and missing information is listed separately."
       />
     ),
   },
@@ -92,11 +93,18 @@ export default function Home() {
     <div className="flex flex-1 flex-col">
       <SiteHeader />
 
-      <main id="top" className="flex-1">
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      {/* Contents on the left (wide screens) or a strip on top (phones). */}
+      <div className="flex-1 xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-2 xl:pl-4">
+      <aside className="contents xl:block">
+        <div className="contents xl:sticky xl:top-6 xl:block xl:pt-10">
+          <LandingNav />
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1">
+        <section id="top" className="mx-auto max-w-6xl scroll-mt-16 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 xl:scroll-mt-6">
           <p className="flex items-center gap-3.5 font-mono text-xs tracking-wider text-ink-soft">
             <span aria-hidden className="h-0.5 w-10 bg-brand" />
-            <L tr="NO. 01 — RAKİP ARAŞTIRMASI DOSYASI" en="NO. 01 — COMPETITOR RESEARCH FILE" />
+            <L tr="İLK GİRİŞİMİN İÇİN YAPAY ZEKÂ ARAŞTIRMA ASİSTANI" en="AN AI RESEARCH ASSISTANT FOR YOUR FIRST STARTUP" />
           </p>
           <h1 className="mt-4 font-display text-[clamp(2.75rem,9.5vw,6.75rem)] font-black leading-[0.98] tracking-[-0.04em] text-ink">
             <L tr="Fikrini anlat." en="Describe your idea." />
@@ -137,13 +145,15 @@ export default function Home() {
           </div>
         </section>
 
+        <WhyRivalfolio />
+
         {/* How it works */}
         <section
           id="nasil-calisir"
           aria-labelledby="how-heading"
-          className="scroll-mt-6 border-t border-line-strong/30 bg-surface/40"
+          className="scroll-mt-16 border-t border-line-strong/30 bg-surface/40 xl:scroll-mt-6"
         >
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
             <h2 id="how-heading" className="font-display text-3xl font-bold tracking-tight text-ink">
               <L tr="Nasıl çalışır" en="How it works" />
             </h2>
@@ -160,67 +170,26 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-          </div>
-        </section>
 
-        {/* Principles + coverage */}
-        <section id="kapsam" className="scroll-mt-6 border-t border-line-strong/30">
-          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-2 lg:gap-16">
-            <div>
-              <h2 className="font-display text-3xl font-bold tracking-tight text-ink">
-                <L tr="Sonuçlara ne kadar güvenebilirsin?" en="How far can you trust the results?" />
-              </h2>
-              <dl className="mt-6 space-y-6">
-                {PRINCIPLES.map((item, index) => (
-                  <div key={index} className="border-l-2 border-brand pl-4">
+            {/* Trust: titles on phones, details from md up (keeps the page short). */}
+            <h3 className="mt-12 font-display text-2xl font-bold tracking-tight text-ink">
+              <L tr="Sonuçlara ne kadar güvenebilirsin?" en="How far can you trust the results?" />
+            </h3>
+            <dl className="mt-4 grid gap-3 md:grid-cols-3 md:gap-6">
+              {PRINCIPLES.map((item, index) => (
+                <div key={index} className="flex gap-2 md:block md:border-l-2 md:border-brand md:pl-4">
+                  <span aria-hidden className="font-bold text-brand md:hidden">✓</span>
+                  <div>
                     <dt className="text-[15px] font-semibold text-ink">{item.title}</dt>
-                    <dd className="mt-1 text-sm leading-6 text-ink-soft">{item.body}</dd>
+                    <dd className="mt-1 hidden text-sm leading-6 text-ink-soft md:block">{item.body}</dd>
                   </div>
-                ))}
-              </dl>
-            </div>
-
-            <div>
-              <h2 className="font-display text-3xl font-bold tracking-tight text-ink">
-                <L tr="Bugün neleri araştırıyor?" en="What does it research today?" />
-              </h2>
-              <p className="mt-3 text-sm leading-6 text-ink-soft">
-                <L
-                  tr="Platform adım adım geliştiriliyor. Şu an rakip, pazar ve hibe araştırması çalışıyor; diğer başlıklar yol haritasında."
-                  en="The platform is being built step by step. Competitor, market and grant research work today; the other topics are on the roadmap."
-                />
-              </p>
-              <ul className="mt-5 divide-y divide-line border-y border-line-strong/40">
-                {COVERAGE.map((item) => (
-                  <li key={item.name.en} className="flex items-center justify-between gap-4 py-3">
-                    <div className="min-w-0">
-                      <p className={`text-sm font-medium ${item.available ? "text-ink" : "text-ink-soft"}`}>
-                        <L tr={item.name.tr} en={item.name.en} />
-                      </p>
-                      <p className="text-xs text-ink-faint">
-                        <L tr={item.note.tr} en={item.note.en} />
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        item.available
-                          ? "bg-tag text-tag-ink"
-                          : "border border-dashed border-line-strong text-ink-faint"
-                      }`}
-                    >
-                      {item.available ? (
-                        <L tr="Kullanılabilir" en="Available" />
-                      ) : (
-                        <L tr="Planlanıyor" en="Planned" />
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
       </main>
+      </div>
 
       <SiteFooter />
     </div>

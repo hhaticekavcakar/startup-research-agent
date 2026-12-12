@@ -15,8 +15,11 @@ import {
   type ClientErrorCode,
 } from "@/lib/research/client";
 import { saveLocalHistory } from "@/lib/research/local-history";
+import { getMarketLabel } from "@/lib/research/options";
 import { mergeRetryResult } from "@/lib/research/merge-retry";
+import { readNotes } from "@/lib/research/notes";
 import { printReport } from "@/lib/research/print-report";
+import { shareReportCard } from "@/lib/research/share-card";
 import type {
   CompetitorResearchResult,
   ResearchErrorCode,
@@ -26,9 +29,10 @@ import type {
   SimulatedAgentError,
 } from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
-import { ROUTES } from "@/lib/site";
+import { ROUTES, INSTAGRAM_URL } from "@/lib/site";
 
 import { ResearchForm } from "./ResearchForm";
+import { NotesPanel } from "./NotesPanel";
 import { ResearchHistory } from "./ResearchHistory";
 import { ResearchResults } from "./ResearchResults";
 import { ErrorState, LoadingState, type ErrorAction } from "./ResearchStates";
@@ -280,6 +284,8 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
   /** Number of results saved to the history since the page was opened. */
   const [saveCount, setSaveCount] = useState(0);
   const [view, setView] = useState<ViewState>({ kind: "idle" });
+  /** While a report is open the form folds into a one-line summary; this reopens it. */
+  const [editing, setEditing] = useState(false);
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrors>();
   const abortRef = useRef<AbortController | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
@@ -374,6 +380,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
 
     setPendingRequest(null);
     setServerFieldErrors(undefined);
+    setEditing(false);
     setView({ kind: "loading", mode, startedAt: Date.now() });
 
     try {
@@ -492,9 +499,26 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
 
   /** Back to the idea field; the current result stays until a new run starts. */
   function focusIdeaField() {
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    formRef.current?.querySelector<HTMLTextAreaElement>("#idea")?.focus({ preventScroll: true });
+    setEditing(true);
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      formRef.current?.querySelector<HTMLTextAreaElement>("#idea")?.focus({ preventScroll: true });
+    });
   }
+
+
+  const folded = !aside && view.kind === "success" && !editing;
+
+  // Lets the page around the workspace make room for an open report
+  // (WorkspaceIntro hides, the sidebar becomes a top bar).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (folded) root.dataset.report = "open";
+    else delete root.dataset.report;
+    return () => {
+      delete root.dataset.report;
+    };
+  }, [folded]);
 
   return (
     <div>
@@ -504,7 +528,29 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
           aside ? "lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-14" : ""
         }`}
       >
-        <div ref={formRef} className="scroll-mt-6 space-y-6">
+        <div ref={formRef} className="min-w-0 scroll-mt-6 space-y-6">
+          {folded && view.kind === "success" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border-[1.5px] border-line-strong bg-surface px-4 py-3 shadow-hard-sm sm:px-5">
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase">
+                  {t("Araştırılan fikir", "Researched idea")}
+                </p>
+                <p className="mt-0.5 truncate text-sm font-semibold text-ink">{view.result.request.idea}</p>
+                <p className="text-xs text-ink-soft">
+                  {getMarketLabel(view.result.request.targetMarket, lang)} ·{" "}
+                  {view.result.request.analysisType === "deep" ? "Deep" : "Quick"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={focusIdeaField}
+                className="shrink-0 rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5"
+              >
+                {t("Yeni araştırma", "New research")}
+              </button>
+            </div>
+          )}
+          <div hidden={folded} className="space-y-6">
           {intro}
           <ResearchForm
             isSubmitting={view.kind === "loading"}
@@ -513,23 +559,26 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
               runResearch(request, mode, simulateError, simulateAgentError, saveToHistory)
             }
           />
+          </div>
         </div>
-        {aside && <div className="min-w-0 lg:pt-2">{aside}</div>}
+        {/* The sample report is left out on phones to keep the page short; the demo button shows a full one. */}
+        {aside && <div className="hidden min-w-0 sm:block lg:pt-2">{aside}</div>}
       </div>
 
       <section
         ref={resultsRef}
         aria-labelledby={isIdle ? undefined : "results-heading"}
-        className={`scroll-mt-6 ${isIdle ? "" : "mt-14 sm:mt-16"}`}
+        className={`scroll-mt-6 ${isIdle ? "" : folded ? "mt-6" : "mt-14 sm:mt-16"}`}
       >
         {!isIdle && (
-          <div className="mb-6 border-t-2 border-line-strong pt-4">
+          // With the form folded, the idea card above already heads the report.
+          <div className={folded ? "sr-only" : "mb-6 border-t-2 border-line-strong pt-4"}>
             <p className="font-mono text-xs tracking-wider text-ink-faint">{t("SONUÇ", "RESULT")}</p>
             <h2
               id="results-heading"
               className="mt-1 font-display text-4xl font-black tracking-tight text-ink sm:text-5xl"
             >
-              {t("Rakip araştırması", "Competitor research")}
+              {t("Araştırma raporu", "Research report")}
             </h2>
           </div>
         )}
@@ -556,18 +605,14 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
         {view.kind === "success" && (
           <>
             <SaveNote result={view.result} fromHistory={view.fromHistory} />
-            {auth.status === "signed-in" && (
-              <div className="mb-6 flex justify-end">
-                <button
-                  type="button"
-                  disabled={translating}
-                  onClick={() => printReport(translated ?? view.result, translated ? lang : sourceLang)}
-                  className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:text-brand disabled:opacity-50"
-                >
-                  {t("PDF olarak indir", "Download PDF")}
-                </button>
-              </div>
-            )}
+            <PdfButton
+              onShare={() => shareReportCard(translated ?? view.result, translated ? lang : sourceLang)}
+              signedOut={auth.status === "signed-out"}
+              disabled={translating}
+              onPrint={() =>
+                printReport(translated ?? view.result, translated ? lang : sourceLang, readNotes(view.result.id))
+              }
+            />
             {/* Demo data simply exists in both languages: nothing to explain. */}
             {needsTranslation && (view.result.dataOrigin !== "mock" || translateFailed) && (
               <TranslateNote
@@ -577,6 +622,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
                 onRetry={() => setTranslateError(null)}
               />
             )}
+            <NotesPanel key={view.result.id} reportId={view.result.id} />
             <ResearchResults
               result={translated ?? view.result}
               onNewResearch={focusIdeaField}
@@ -599,6 +645,59 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
           onOpen={openFromHistory}
           onDeleted={closeDeleted}
         />
+      )}
+    </div>
+  );
+}
+
+/** PDF download for everyone; guests are told how to get an account (beta: on request). */
+function PdfButton({
+  signedOut,
+  disabled,
+  onPrint,
+  onShare,
+}: {
+  signedOut: boolean;
+  disabled: boolean;
+  onPrint: () => void;
+  onShare: () => Promise<void>;
+}) {
+  const { t } = useLang();
+  const [asked, setAsked] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  return (
+    <div className="mb-6 flex flex-col items-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        disabled={disabled || sharing}
+        onClick={async () => {
+          setSharing(true);
+          try {
+            await onShare();
+          } finally {
+            setSharing(false);
+          }
+        }}
+        className="rounded-ctl border border-line-strong bg-mark px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+      >
+        {sharing ? t("Hazırlanıyor…", "Preparing…") : t("Hikâye olarak paylaş", "Share as a story")} <span aria-hidden>↗</span>
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => (signedOut ? setAsked(true) : onPrint())}
+        className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 hover:text-brand disabled:opacity-50"
+      >
+        {t("PDF olarak indir", "Download PDF")} <span aria-hidden>↓</span>
+      </button>
+      </div>
+      {asked && (
+        <p role="status" className="max-w-sm rounded-ctl border border-line bg-surface px-3 py-2 text-right text-xs leading-5 text-ink-soft">
+          {t("PDF için giriş yapman gerekir. Beta sürecinde hesap almak için ", "You need to sign in for the PDF. During the beta, to get an account write to ")}
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">@rivalfolio</a>
+          {t(" hesabına yaz.", " on Instagram.")}
+        </p>
       )}
     </div>
   );

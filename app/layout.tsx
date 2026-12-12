@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Mono, Fraunces, Instrument_Sans } from "next/font/google";
 
-import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
@@ -27,8 +27,17 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: `${SITE_NAME} — Girişim fikrin için kaynaklı rakip araştırması`,
+  metadataBase: new URL(SITE_URL),
+  title: `${SITE_NAME} — İlk girişimin için yapay zekâ araştırması`,
   description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "tr_TR",
+    title: `${SITE_NAME} — Fikrini anlat, rakiplerini tanı`,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

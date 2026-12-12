@@ -8,7 +8,6 @@ import { LocalBusinessRequestError, startLocalBusinessResearch } from "@/lib/res
 
 import { LocalBusinessReport } from "./LocalBusinessReport";
 
-const LABEL = "font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase";
 const CARD = "rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm";
 const INPUT =
   "mt-1 block w-full rounded-ctl border border-line bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-brand disabled:opacity-70";
@@ -66,19 +65,9 @@ export function LocalBusinessDemo() {
   return (
     <section aria-labelledby="yerel-isletme-heading" className="space-y-8">
       <div className={CARD}>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className={LABEL}>{t("Yerel işletme araştırması", "Local business research")}</p>
-          <span className="rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">{t("Yeni", "New")}</span>
-        </div>
-        <h2 id="yerel-isletme-heading" className="mt-1 font-display text-xl font-bold text-ink">
-          {t("Mahallende bir dükkân mı açacaksın?", "Opening a shop in your neighbourhood?")}
+        <h2 id="yerel-isletme-heading" className="font-display text-xl font-bold text-ink">
+          {t("Dükkânını anlat", "Tell us about your shop")}
         </h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          {t(
-            "İşletme türünü ve yerini yaz; yakındaki rakipleri, fiyatlarını, gerekli izinleri ve başvurabileceğin destekleri kaynaklarıyla bulalım.",
-            "Write the type of business and where; we find nearby competitors, their prices, the permits you need and the support you can apply for, with sources.",
-          )}
-        </p>
 
         <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm font-semibold text-ink">

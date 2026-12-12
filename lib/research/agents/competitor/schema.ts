@@ -13,7 +13,7 @@ export const COMPETITOR_RESPONSE_SCHEMA: Schema = {
     summary: { type: Type.STRING },
     competitors: {
       type: Type.ARRAY,
-      maxItems: "3",
+      maxItems: "8",
       items: {
         type: Type.OBJECT,
         properties: {

@@ -21,17 +21,17 @@ export const ANALYSIS_TYPES: AnalysisTypeOption[] = [
   {
     value: "quick",
     label: "Quick Analysis",
-    description: "Hızlı rakip taraması, kısa pazar özeti ve uygun hibe programları. Daha az API kullanımı.",
-    descriptionEn: "Fast competitor scan, a short market summary and matching grant programs. Uses fewer API calls.",
+    description: "Rakipler, kısa pazar özeti, uygun hibeler ve SWOT. Yaklaşık 15–40 saniye.",
+    descriptionEn: "Competitors, a short market summary, matching grants and a SWOT. About 15–40 seconds.",
     available: true,
   },
   {
     value: "deep",
     label: "Deep Analysis",
     description:
-      "Quick'teki her şey, artı her bulgu için kaynaktan kelimesi kelimesine alıntı ve bulgulara dayalı müşteri görüşme soruları.",
+      "Quick'teki her şey, artı her bulgunun kaynakta yazan cümlesi ve müşterilerine sorabileceğin görüşme soruları.",
     descriptionEn:
-      "Everything in Quick, plus a word-for-word quote from the source for each finding and customer interview questions based on the findings.",
+      "Everything in Quick, plus the exact sentence behind each finding and interview questions to ask your customers.",
     available: true,
   },
 ];
@@ -47,15 +47,15 @@ export const RESEARCH_MODES: {
     value: "live",
     label: "Gerçek araştırma",
     labelEn: "Real research",
-    description: "Yapay zekâ + web araması. 15–40 sn sürer, API anahtarları gerekir.",
-    descriptionEn: "AI + web search. Takes 15–40 s and needs API keys.",
+    description: "Yapay zekâ + web araması.",
+    descriptionEn: "AI + web search.",
   },
   {
     value: "demo",
     label: "Demo verisi",
     labelEn: "Demo data",
-    description: "Kurgusal örnek sonuçlar. Anahtar gerekmez, gerçek araştırma değildir.",
-    descriptionEn: "Fictional sample results. No keys needed; this is not real research.",
+    description: "Kurgusal örnek sonuçlar; gerçek araştırma değildir.",
+    descriptionEn: "Fictional sample results; not real research.",
   },
 ];
 

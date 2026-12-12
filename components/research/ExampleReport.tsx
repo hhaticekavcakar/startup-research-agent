@@ -48,38 +48,50 @@ export function ExampleReport() {
         </span>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line pt-4">
-        <span className="font-display text-5xl font-black leading-none tracking-tight text-ink">3</span>
-        <span className="text-base font-semibold text-ink">
-          <L tr="rakip bulundu" en="competitors found" />
-        </span>
-        <span className="text-sm text-ink-faint sm:ml-auto">
-          <L tr="4 kaynak · 2/3 fiyat bulundu" en="4 sources · pricing found for 2/3" />
-        </span>
+      {/* Same order as a real report: the short verdict first, then the closest competitors. */}
+      <div className="mt-5 rounded-ctl border border-line bg-surface-2 p-3.5">
+        <p className="font-mono text-[11px] font-medium tracking-wider text-ink-faint">
+          <L tr="KISA HÜKÜM" en="IN SHORT" />
+        </p>
+        <p className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-ink">
+          <span aria-hidden className="size-2.5 rounded-full bg-mark" />
+          <L tr="Rekabet orta düzeyde" en="Moderate competition" />
+          <span className="font-sans text-sm font-medium text-ink-soft">
+            · <L tr="5 rakip" en="5 competitors" />
+          </span>
+        </p>
+        <p className="mt-1 text-[13px] leading-5 text-ink-soft">
+          <L
+            tr="Fırsatın: çevrimdışı çalışan, Türkçe bir uygulama henüz yok."
+            en="Your opening: no offline app in Turkish yet."
+          />
+        </p>
       </div>
 
-      <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+      <ul className="mt-4 divide-y divide-line rounded-ctl border border-line">
         {SAMPLE.map((item) => (
-          <li key={item.name} className="flex flex-col gap-2 rounded-ctl border border-line bg-surface-2 p-3.5">
-            <span className="font-display text-lg font-bold leading-tight text-ink">{item.name}</span>
-            <span className="text-[13px] leading-5 text-ink-soft sm:min-h-[3.75rem]">
-              <L tr={item.desc.tr} en={item.desc.en} />
-            </span>
+          <li key={item.name} className="flex items-start justify-between gap-3 px-3.5 py-3">
+            <div className="min-w-0">
+              <p className="font-display text-base font-bold leading-tight text-ink">{item.name}</p>
+              <p className="mt-0.5 text-[13px] leading-5 text-ink-soft">
+                <L tr={item.desc.tr} en={item.desc.en} />{" "}
+                <span className="font-mono text-xs text-brand">{item.refs}</span>
+              </p>
+            </div>
             {item.price ? (
-              <span className="self-start rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
+              <span className="shrink-0 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
                 <L tr={item.price.tr} en={item.price.en} />
               </span>
             ) : (
-              <span className="self-start rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
-                <L tr="Fiyat bulunamadı" en="Price not found" />
+              <span className="shrink-0 rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
+                <L tr="Fiyat yok" en="No price" />
               </span>
             )}
-            <span className="text-xs text-ink-faint">
-              <L tr="Doğrulanmadı" en="Not verified" /> ·{" "}
-              <span className="font-mono text-brand">{item.refs}</span>
-            </span>
           </li>
         ))}
+        <li className="px-3.5 py-2 text-xs font-semibold text-ink-faint">
+          <L tr="+ 2 rakip daha · Deep'te 8'e kadar" en="+ 2 more · up to 8 in Deep" />
+        </li>
       </ul>
 
       <p className="mt-4 text-xs text-ink-faint">

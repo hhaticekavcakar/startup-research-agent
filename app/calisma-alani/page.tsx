@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { L } from "@/components/i18n/Language";
-import { LocalBusinessDemo } from "@/components/research/LocalBusinessDemo";
 import { ResearchWorkspace } from "@/components/research/ResearchWorkspace";
 import { WorkspaceIntro } from "@/components/workspace/WorkspaceIntro";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
@@ -15,11 +14,11 @@ export const metadata: Metadata = {
 export default function WorkspacePage() {
   return (
     <div className="flex flex-1 flex-col">
-      <WorkspaceShell>
+      <WorkspaceShell active="workspace">
         <div className="space-y-12">
           <WorkspaceIntro />
 
-          <ResearchWorkspace showHistory beforeHistory={<div className="mt-10"><LocalBusinessDemo /></div>} />
+          <ResearchWorkspace showHistory />
 
           <section className="rounded-card bg-tag px-5 py-4 text-tag-ink">
             <p className="font-mono text-[11px] font-medium tracking-wider"><L tr="YOL HARİTASINDA" en="ON THE ROADMAP" /></p>

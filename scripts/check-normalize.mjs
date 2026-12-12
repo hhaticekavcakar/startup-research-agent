@@ -129,13 +129,15 @@ check("T11: wrong field types → safe defaults", () => {
         { name: "ağaç doktoru", description: "duplicate" },
         { name: "B" },
         { name: "C" },
-        { name: "D (4th, must be cut)" },
+        { name: "D" },
+        { name: "E" },
+        { name: "F (6th in Quick, must be cut)" },
       ],
       missingData: ["  ", 7, "Pazar payı verisi bulunamadı"],
     },
   });
   const c = result.competitors;
-  assert(c.length === 3, `expected 3 competitors, got ${c.length}`);
+  assert(c.length === 5, `expected 5 competitors (Quick), got ${c.length}`);
   assert(c[0].name === "Ağaç Doktoru" && c[0].id === "agac-doktoru-1", `bad id/name: ${c[0].id}`);
   assert(c[0].description === "Açıklama bulunamadı.", "non-string description → default");
   assert(Array.isArray(c[0].mainFeatures) && c[0].mainFeatures.length === 0, "non-array features → []");
