@@ -195,9 +195,12 @@ export function WhyRivalfolio() {
           <p className="mt-4 rounded-ctl border border-dashed border-line-strong px-4 py-3 text-sm text-ink-soft">
             <strong className="text-ink">Beta.</strong>{" "}
             <L
-              tr="Fiyatlar taslaktır ve ödeme henüz açık değil. Beta erişimi için Instagram'da @rivalfolio hesabına yaz."
-              en="Prices are a draft and payments are not open yet. For beta access, message @rivalfolio on Instagram."
-            />
+              tr="Fiyatlar taslaktır ve ödeme henüz açık değil. Erken erişim için kayıt ol; hesabını onaylayınca araştırmaya başlarsın."
+              en="Prices are a draft and payments are not open yet. Sign up for early access; you can start once we approve your account."
+            />{" "}
+            <Link href={`${ROUTES.login}?kayit=1`} className="font-semibold text-brand underline underline-offset-4">
+              <L tr="Kayıt ol →" en="Sign up →" />
+            </Link>
           </p>
         </div>
       </section>

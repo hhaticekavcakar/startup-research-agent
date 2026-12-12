@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -29,8 +30,9 @@ import type {
   SimulatedAgentError,
 } from "@/lib/research/types";
 import type { FieldErrors } from "@/lib/research/validation";
-import { ROUTES, INSTAGRAM_URL } from "@/lib/site";
+import { ROUTES } from "@/lib/site";
 
+import { ApplicationDialog } from "./ApplicationDialog";
 import { ResearchForm } from "./ResearchForm";
 import { NotesPanel } from "./NotesPanel";
 import { ResearchHistory } from "./ResearchHistory";
@@ -92,6 +94,16 @@ function ResearchErrorView({
             onClick: onUseDemo,
           },
         ]}
+      />
+    );
+  }
+
+  if (code === "ACCOUNT_PENDING") {
+    return (
+      <ErrorState
+        title={t("Hesabın onay bekliyor", "Your account is waiting for approval")}
+        message={message}
+        actions={[{ label: t("Örnek raporu göster", "Show a sample report"), onClick: onUseDemo }]}
       />
     );
   }
@@ -603,9 +615,12 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
           />
         )}
         {view.kind === "success" && (
-          <>
+          // Clarity (if allowed) never records report contents.
+          <div data-clarity-mask="true" className="contents">
             <SaveNote result={view.result} fromHistory={view.fromHistory} />
             <PdfButton
+              applicationResult={translated ?? view.result}
+              applicationLang={translated ? lang : sourceLang}
               onShare={() => shareReportCard(translated ?? view.result, translated ? lang : sourceLang)}
               signedOut={auth.status === "signed-out"}
               disabled={translating}
@@ -628,7 +643,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
               onNewResearch={focusIdeaField}
               onRetryAgent={retryFailedAgent}
             />
-          </>
+          </div>
         )}
       </section>
 
@@ -656,18 +671,34 @@ function PdfButton({
   disabled,
   onPrint,
   onShare,
+  applicationResult,
+  applicationLang,
 }: {
   signedOut: boolean;
   disabled: boolean;
   onPrint: () => void;
   onShare: () => Promise<void>;
+  applicationResult: CompetitorResearchResult;
+  applicationLang: Language;
 }) {
   const { t } = useLang();
   const [asked, setAsked] = useState(false);
+  const [application, setApplication] = useState(false);
   const [sharing, setSharing] = useState(false);
   return (
     <div className="mb-6 flex flex-col items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setApplication(true)}
+        className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 hover:text-brand disabled:opacity-50"
+      >
+        {t("Başvuru metni", "Application text")} <span aria-hidden>✎</span>
+      </button>
+      {application && (
+        <ApplicationDialog result={applicationResult} lang={applicationLang} onClose={() => setApplication(false)} />
+      )}
       <button
         type="button"
         disabled={disabled || sharing}
@@ -694,9 +725,11 @@ function PdfButton({
       </div>
       {asked && (
         <p role="status" className="max-w-sm rounded-ctl border border-line bg-surface px-3 py-2 text-right text-xs leading-5 text-ink-soft">
-          {t("PDF için giriş yapman gerekir. Beta sürecinde hesap almak için ", "You need to sign in for the PDF. During the beta, to get an account write to ")}
-          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">@rivalfolio</a>
-          {t(" hesabına yaz.", " on Instagram.")}
+          {t("PDF için giriş yapman gerekir. Hesabın yoksa ", "You need to sign in for the PDF. No account yet? ")}
+          <Link href={`${ROUTES.login}?kayit=1`} className="font-semibold text-brand underline underline-offset-4">
+            {t("erken erişim için kayıt ol", "sign up for early access")}
+          </Link>
+          .
         </p>
       )}
     </div>

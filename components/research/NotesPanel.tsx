@@ -154,6 +154,7 @@ export function NotesPanel({ reportId }: { reportId: string }) {
         {t("Bu rapor için notların", "Your notes for this report")}
       </label>
       <textarea
+        data-clarity-mask="true"
         id="report-notes"
         ref={areaRef}
         value={text}

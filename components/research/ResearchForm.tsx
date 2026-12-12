@@ -23,6 +23,8 @@ import {
 import { ROUTES } from "@/lib/site";
 import { useHydrated } from "@/lib/use-hydrated";
 
+import { IdeaHelper } from "./IdeaHelper";
+
 const IDEA_PLACEHOLDER = {
   tr: "Örn: Yapay zekâ kullanarak bitki hastalıklarını tespit eden bir mobil uygulama geliştirmek istiyorum.",
   en: "E.g. I want to build a mobile app that uses AI to detect plant diseases.",
@@ -308,6 +310,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           )}
         </p>
         <textarea
+          data-clarity-mask="true"
           id="idea"
           name="idea"
           rows={5}
@@ -348,6 +351,10 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
             </button>
           ))}
         </div>
+        <IdeaHelper
+          disabled={isSubmitting}
+          onUse={(text) => updateIdea(idea.trim() ? `${idea.trim()} ${text}` : text)}
+        />
       </div>
 
       {/* Research options. One column in narrow containers, three in wide ones. */}
@@ -471,7 +478,12 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
       )}
       {mode === "live" && auth.status === "signed-in" && quota && !quota.unlimited && (
         <p className="border-t border-line px-5 py-3 text-xs text-ink-soft sm:px-6">
-          {quota.remaining > 0
+          {quota.limit === 0
+            ? t(
+                "Hesabın onay bekliyor. Onaylanınca gerçek araştırma yapabilirsin; bu sırada örnek raporlara bakabilirsin.",
+                "Your account is waiting for approval. Once approved you can run real research; meanwhile you can view sample reports.",
+              )
+            : quota.remaining > 0
             ? t(
                 `Beta: kalan gerçek araştırma hakkın ${quota.remaining}/${quota.limit}. Örnek raporlar sınırsız.`,
                 `Beta: ${quota.remaining} of ${quota.limit} real researches left. Sample reports are unlimited.`,

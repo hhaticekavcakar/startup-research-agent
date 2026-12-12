@@ -52,14 +52,14 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <L
-                  tr="Hesabın varsa e-posta adresin ve oturumunu açık tutan güvenli bir çerez."
-                  en="If you have an account: your email address and a secure cookie that keeps you signed in."
+                  tr="Hesabın varsa e-posta adresin ve oturumunu açık tutan güvenli bir çerez. Erken erişime kayıt olurken yazdığın ad ve kullanım amacı, yalnızca hesabını onaylamak için kullanılır."
+                  en="If you have an account: your email address and a secure cookie that keeps you signed in. The name and purpose you give when signing up for early access are used only to approve your account."
                 />
               </li>
               <li>
                 <L
-                  tr="Tema ve dil tercihin ile (hesabın yoksa) son araştırmaların; bunlar yalnızca kendi tarayıcında durur."
-                  en="Your theme and language choice and, without an account, your recent research; these stay in your own browser only."
+                  tr="Tema ve dil tercihin ile (hesabın yoksa) son araştırmaların; bunlar yalnızca kendi tarayıcında durur. İzin verirsen Microsoft Clarity ile anonim tıklama ve kaydırma verisi toplarız; fikrin, notların ve raporların bu kayıtlarda gizlenir. İzni istediğin zaman tarayıcı verilerini silerek geri alabilirsin."
+                  en="Your theme and language choice and, without an account, your recent research; these stay in your own browser only. If you allow it, we collect anonymous click and scroll data with Microsoft Clarity; your idea, notes and reports are hidden in these recordings. You can withdraw by clearing your browser data."
                 />
               </li>
             </ul>

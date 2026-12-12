@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { useLang } from "@/components/i18n/Language";
 import { localeFor, type Language } from "@/lib/i18n";
@@ -178,7 +178,6 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
     grant,
   );
   const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
-  const pricedCount = result.competitors.filter((c) => c.pricing !== null).length;
   /** The revenue column only exists when the revenue lookup ran. */
   const hasRevenue = result.competitors.some((c) => c.revenue !== undefined);
 
@@ -198,12 +197,6 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
     });
   }
 
-  const stats: { label: string; value: string }[] = [
-    { label: t("Rakip", "Competitors"), value: String(result.competitors.length) },
-    { label: t("Kaynak", "Sources"), value: String(sources.length) },
-    { label: t("Fiyatı bulunan", "Priced"), value: `${pricedCount}/${result.competitors.length}` },
-    { label: t("Destek programı", "Support programs"), value: String(grant?.programs.length ?? 0) },
-  ];
 
   const isDeep = result.request.analysisType === "deep";
   const analysis = result.analysis;
@@ -213,7 +206,6 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
   const topThreat = analysis?.threats.length
     ? [...analysis.threats].sort((a, b) => matrixPriority(b) - matrixPriority(a))[0]
     : undefined;
-  const topProgram = grant?.programs.find((p) => !p.possiblyClosed) ?? grant?.programs[0];
   const missingCount = result.missingData.length + marketMissing.length + grantMissing.length;
 
   const go = (id: string) => setTab(id);
@@ -269,61 +261,9 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           </p>
         </div>
 
-        <dl className="grid grid-cols-2 divide-line border-t border-line bg-surface-2 sm:grid-cols-4 sm:divide-x">
-          {stats.map((stat) => (
-            <div key={stat.label} className="px-5 py-4 sm:px-6">
-              <dt className={LABEL}>{stat.label}</dt>
-              <dd className="mt-1 font-display text-3xl font-black tabular-nums text-ink">
-                {stat.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
-      {/* Highlights: the most important finding of each part, one click away */}
-      {(result.competitors.length > 0 || topProgram) && (
-        <section aria-labelledby="highlights-heading">
-          <h3 id="highlights-heading" className={HEADING}>
-            {t("Öne çıkanlar", "Highlights")}
-          </h3>
-          <div className="mt-4 grid gap-4 @2xl:grid-cols-2">
-            {result.competitors.length > 0 && (
-              <Highlight
-                label={t("En yakın rakipler", "Closest competitors")}
-                cta={t("Rakiplere bak", "See competitors")}
-                onClick={() => go("competitors")}
-              >
-                <ul className="space-y-1.5">
-                  {result.competitors.slice(0, 3).map((c) => (
-                    <li key={c.id} className="flex items-baseline justify-between gap-3">
-                      <span className="font-display text-lg font-bold text-ink">{c.name}</span>
-                      <span className="truncate text-xs text-ink-soft">
-                        {c.pricing
-                          ? t(PRICING_MODEL_LABELS[c.pricing.model].tr, PRICING_MODEL_LABELS[c.pricing.model].en)
-                          : t("Fiyat bulunamadı", "Price not found")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Highlight>
-            )}
-            {topProgram && (
-              <Highlight
-                label={t("Başvurabileceğin destek", "Support you could apply for")}
-                cta={t("Hibelere bak", "See grants")}
-                onClick={() => go("grants")}
-              >
-                <p className="font-display text-lg font-bold leading-7 text-ink">{topProgram.name}</p>
-                <p className="mt-1 text-sm text-ink-soft">
-                  {[topProgram.amount, topProgram.deadline].filter(Boolean).join(" · ") || topProgram.provider}
-                </p>
-              </Highlight>
-            )}
-          </div>
-        </section>
-      )}
-
+      {/* The overview is only the decision (above) and the next steps; details live in the tabs. */}
       {/* What to do next: a short guided path for first-time founders */}
       <section
         aria-labelledby="next-heading"
@@ -384,6 +324,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
         </ol>
       </section>
 
+      {!isDeep && (
       <DeepCompare
         isDeep={isDeep}
         competitorCount={result.competitors.length}
@@ -391,6 +332,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
         questionCount={result.interviewQuestions?.length ?? 0}
         onDeep={onNewResearch}
       />
+      )}
 
       {/* Technical details, out of the way */}
       <details className="group rounded-card border border-line bg-surface/60 px-4 py-3 text-xs">
@@ -794,35 +736,6 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
   );
 }
 
-function Highlight({
-  label,
-  cta,
-  tone,
-  onClick,
-  children,
-}: {
-  label: string;
-  cta: string;
-  tone?: "good" | "bad";
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const bar = tone === "good" ? "bg-sky-700" : tone === "bad" ? "bg-warn" : "bg-brand";
-  return (
-    <div className="relative flex flex-col overflow-hidden rounded-card border-[1.5px] border-line-strong bg-surface p-5 shadow-hard-sm">
-      <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${bar}`} />
-      <p className={LABEL}>{label}</p>
-      <div className="mt-2 flex-1">{children}</div>
-      <button
-        type="button"
-        onClick={onClick}
-        className="mt-4 self-start text-sm font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand"
-      >
-        {cta} <span aria-hidden>→</span>
-      </button>
-    </div>
-  );
-}
 
 /** Quick vs Deep at a glance: what this report has, and what Deep adds. */
 function DeepCompare({

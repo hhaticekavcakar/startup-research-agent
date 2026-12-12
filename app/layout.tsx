@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Mono, Fraunces, Instrument_Sans } from "next/font/google";
 
+import { AnalyticsConsent } from "@/components/site/AnalyticsConsent";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
@@ -53,7 +54,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <AnalyticsConsent />
+      </body>
     </html>
   );
 }
