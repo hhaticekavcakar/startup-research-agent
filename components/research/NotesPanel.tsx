@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 
 import { useLang } from "@/components/i18n/Language";
+import { saveHistoryNote } from "@/lib/auth/client";
 import {
   readNotes,
   readNotesPosition,
@@ -14,6 +15,9 @@ import {
 const WIDTH = 340;
 const HEIGHT = 300;
 const MARGIN = 16;
+/** Same limit as the server (lib/history/store.ts). */
+const MAX_SYNCED_CHARS = 1000;
+const SYNC_DELAY_MS = 1200;
 
 /** Phones get a bottom sheet instead of a draggable window. */
 function useIsSmall(): boolean {
@@ -37,14 +41,32 @@ function clampPosition({ x, y }: NotesPosition): NotesPosition {
 /**
  * "My notes": a small window that stays on screen while the user scrolls the
  * report. It can be dragged anywhere (position is remembered), saves as you
- * type and is added to the PDF. Notes stay in this browser only.
+ * type and is added to the PDF. Notes are kept in this browser; when the
+ * research is saved to the signed-in user's account (`historyId`), they are
+ * also stored with it, so they show up on other devices and in the history.
  */
-export function NotesPanel({ reportId }: { reportId: string }) {
-  const { t } = useLang();
+export function NotesPanel({
+  reportId,
+  historyId,
+  initialNote,
+  onSynced,
+}: {
+  reportId: string;
+  historyId?: string;
+  initialNote?: string;
+  onSynced?: (note: string) => void;
+}) {
+  const { lang, t } = useLang();
   const small = useIsSmall();
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState(() => readNotes(reportId));
+  const [text, setText] = useState(() => (initialNote?.trim() ? initialNote : readNotes(reportId)));
   const [saved, setSaved] = useState(true);
+  // Account copy: "dirty" = changed since the last successful save.
+  const [sync, setSync] = useState<"idle" | "dirty" | "saving" | "error">("idle");
+  const onSyncedRef = useRef(onSynced);
+  useEffect(() => {
+    onSyncedRef.current = onSynced;
+  });
   const [position, setPosition] = useState<NotesPosition | null>(() => readNotesPosition());
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -58,6 +80,22 @@ export function NotesPanel({ reportId }: { reportId: string }) {
     }, 400);
     return () => window.clearTimeout(id);
   }, [text, saved, reportId]);
+
+  // Also save to the account a little later (fewer requests while typing).
+  useEffect(() => {
+    if (!historyId || sync !== "dirty") return;
+    const id = window.setTimeout(() => {
+      setSync("saving");
+      saveHistoryNote(historyId, text.slice(0, MAX_SYNCED_CHARS), lang)
+        .then((note) => {
+          // Typing during the request marks it dirty again; keep that.
+          setSync((current) => (current === "saving" ? "idle" : current));
+          onSyncedRef.current?.(note);
+        })
+        .catch(() => setSync((current) => (current === "saving" ? "error" : current)));
+    }, SYNC_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, [historyId, sync, text, lang]);
 
   // Keep the window inside the screen when the window size changes.
   useEffect(() => {
@@ -138,7 +176,13 @@ export function NotesPanel({ reportId }: { reportId: string }) {
         </p>
         <div className="flex items-center gap-2">
           <span aria-live="polite" className="text-xs text-ink/70">
-            {saved ? (hasNotes ? t("Kaydedildi ✓", "Saved ✓") : "") : t("Kaydediliyor…", "Saving…")}
+            {sync === "error"
+              ? t("Hesaba kaydedilemedi", "Not saved to account")
+              : !saved || sync === "dirty" || sync === "saving"
+                ? t("Kaydediliyor…", "Saving…")
+                : hasNotes
+                  ? t("Kaydedildi ✓", "Saved ✓")
+                  : ""}
           </span>
           <button
             type="button"
@@ -158,9 +202,11 @@ export function NotesPanel({ reportId }: { reportId: string }) {
         id="report-notes"
         ref={areaRef}
         value={text}
+        maxLength={historyId ? MAX_SYNCED_CHARS : undefined}
         onChange={(event) => {
           setText(event.target.value);
           setSaved(false);
+          if (historyId) setSync("dirty");
         }}
         placeholder={t(
           "Aklına gelenleri yaz: denemek istediğin fikirler, konuşacağın kişiler, sorular…",
@@ -169,10 +215,15 @@ export function NotesPanel({ reportId }: { reportId: string }) {
         className="min-h-0 flex-1 resize-none bg-surface px-3 py-2.5 text-sm leading-6 text-ink placeholder:text-ink-faint focus:outline-none"
       />
       <p className="border-t border-line px-3 py-1.5 text-[11px] leading-4 text-ink-faint">
-        {t(
-          "Yalnızca bu tarayıcıda saklanır ve PDF'e eklenir.",
-          "Kept only in this browser and added to the PDF.",
-        )}
+        {historyId
+          ? t(
+              "Bu araştırmayla birlikte hesabına kaydedilir ve PDF'e eklenir.",
+              "Saved to your account with this research and added to the PDF.",
+            )
+          : t(
+              "Yalnızca bu tarayıcıda saklanır ve PDF'e eklenir.",
+              "Kept only in this browser and added to the PDF.",
+            )}
       </p>
     </section>
   );

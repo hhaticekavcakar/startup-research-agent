@@ -143,6 +143,11 @@ export interface CompetitorResearchResult {
    */
   historyId?: string;
   /**
+   * The user's own note on the saved research (history only; never sent to
+   * the AI, never translated). PATCH /api/history/:id changes it.
+   */
+  historyNote?: string;
+  /**
    * Set when this result was machine-translated (Gemini, no new web search)
    * from the language it was researched in. Sources and links are unchanged.
    */
@@ -412,6 +417,8 @@ export interface HistoryListItem {
   competitorCount: number;
   /** ISO 8601 timestamp. */
   createdAt: string;
+  /** The user's own note on this research ("" when none). */
+  note?: string;
 }
 
 /**

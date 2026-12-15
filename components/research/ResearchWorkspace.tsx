@@ -627,7 +627,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
               signedOut={auth.status === "signed-out"}
               disabled={translating}
               onPrint={() =>
-                printReport(translated ?? view.result, translated ? lang : sourceLang, readNotes(view.result.id))
+                printReport(translated ?? view.result, translated ? lang : sourceLang, readNotes(view.result.id) || view.result.historyNote)
               }
             />
             {/* Demo data simply exists in both languages: nothing to explain. */}
@@ -639,7 +639,24 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
                 onRetry={() => setTranslateError(null)}
               />
             )}
-            <NotesPanel key={view.result.id} reportId={view.result.id} />
+            <NotesPanel
+              key={view.result.historyId ?? view.result.id}
+              reportId={view.result.id}
+              // Signed in and saved to the account: notes are stored with the research too.
+              historyId={
+                auth.status === "signed-in" && view.result.dataOrigin !== "mock" ? view.result.historyId : undefined
+              }
+              initialNote={view.result.historyNote}
+              onSynced={(note) => {
+                const historyId = view.result.historyId;
+                setView((current) =>
+                  current.kind === "success" && current.result.historyId === historyId
+                    ? { ...current, result: { ...current.result, historyNote: note } }
+                    : current,
+                );
+                setSaveCount((n) => n + 1); // refreshes the note preview in the history list
+              }}
+            />
             <ResearchResults
               result={translated ?? view.result}
               onNewResearch={focusIdeaField}
