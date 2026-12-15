@@ -68,5 +68,13 @@ check("Long result builds", () => {
   assert(html.includes("Rakip 29"), "long list cut");
 });
 
+check("User notes go into the PDF, escaped; nothing without notes", () => {
+  const withNotes = buildReportHtml(tr, "tr", "Bitki kliniği ile konuş <b>x</b>\nKOSGEB");
+  assert(withNotes.includes("Notlarım"), "notes heading missing");
+  assert(withNotes.includes("&lt;b&gt;x&lt;/b&gt;"), "notes not escaped");
+  assert(!buildReportHtml(tr, "tr", "   ").includes("Notlarım"), "empty notes should add nothing");
+  assert(buildReportHtml(en, "en", "hi").includes("My notes"), "English heading missing");
+});
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll print-report checks passed");
 process.exit(failed ? 1 : 0);

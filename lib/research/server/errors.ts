@@ -21,6 +21,8 @@ export const ERROR_HTTP_STATUS: Record<ResearchErrorCode, number> = {
   AUTH_UNAVAILABLE: 503,
   NOT_FOUND: 404,
   RESEARCH_LIMIT_REACHED: 403,
+  ACCOUNT_PENDING: 403,
+  EMAIL_TAKEN: 409,
   INTERNAL_ERROR: 500,
 };
 
@@ -46,6 +48,9 @@ export const ERROR_MESSAGES_TR: Record<ResearchErrorCode, string> = {
   NOT_FOUND: "Kayıt bulunamadı.",
   RESEARCH_LIMIT_REACHED:
     "Beta sürümünde 2 gerçek araştırma hakkın vardı ve kullandın. Demo modunu kullanmaya devam edebilirsin.",
+  ACCOUNT_PENDING:
+    "Hesabın onay bekliyor. Ekibimiz onaylayınca gerçek araştırma yapabilirsin; bu sırada örnek raporlara bakabilirsin.",
+  EMAIL_TAKEN: "Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene.",
   INTERNAL_ERROR: "Araştırma sırasında beklenmeyen bir hata oluştu.",
 };
 
@@ -68,6 +73,9 @@ export const ERROR_MESSAGES_EN: Record<ResearchErrorCode, string> = {
   NOT_FOUND: "Not found.",
   RESEARCH_LIMIT_REACHED:
     "In the beta you had 2 real researches and you have used them. You can keep using Demo mode.",
+  ACCOUNT_PENDING:
+    "Your account is waiting for approval. Once our team approves it you can run real research; meanwhile you can look at sample reports.",
+  EMAIL_TAKEN: "An account with this email already exists. Try signing in.",
   INTERNAL_ERROR: "An unexpected error occurred during the research.",
 };
 

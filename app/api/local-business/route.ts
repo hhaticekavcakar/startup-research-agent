@@ -61,7 +61,8 @@ export async function POST(request: Request) {
         return Response.json(errorBody("AUTH_UNAVAILABLE", {}, lang), { status: 503 });
       }
       if (!credit.allowed) {
-        return Response.json(errorBody("RESEARCH_LIMIT_REACHED", { quota: credit.quota }, lang), { status: 403 });
+        const code = credit.quota.limit === 0 ? "ACCOUNT_PENDING" : "RESEARCH_LIMIT_REACHED";
+        return Response.json(errorBody(code, { quota: credit.quota }, lang), { status: 403 });
       }
       usageId = credit.usageId;
     }

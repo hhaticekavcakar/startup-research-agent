@@ -5,7 +5,7 @@ import { getMarketLabel } from "../../options";
 import { isResearchError, withRetrySources } from "../../server/errors";
 import type { CompetitorResearchResult, ResearchRequest } from "../../types";
 import { SEARCH_COUNTRY, addUsage, langOf } from "../shared";
-import { normalizeCompetitorResult } from "./normalize";
+import { maxCompetitors, normalizeCompetitorResult } from "./normalize";
 import {
   buildGroundedResearchPrompt,
   buildSearchQueries,
@@ -34,9 +34,10 @@ export async function runCompetitorResearch(
   const startedAt = Date.now();
   const lang = langOf(request);
   const marketLabel = getMarketLabel(request.targetMarket, lang);
+  const max = maxCompetitors(request.analysisType);
 
   const research = await model.groundedResearch(
-    buildGroundedResearchPrompt(request.idea, marketLabel, lang),
+    buildGroundedResearchPrompt(request.idea, marketLabel, lang, max),
     {
       searchQueries: buildSearchQueries(
         request.idea,
@@ -47,10 +48,12 @@ export async function runCompetitorResearch(
       ),
       country: SEARCH_COUNTRY[request.targetMarket],
       presetSources,
+      // More results per query for more competitors; Tavily basic still costs 1 credit per query.
+      maxResults: request.analysisType === "deep" ? 10 : 8,
     },
   );
 
-  const structuringPrompt = buildStructuringPrompt(research.text, research.sources, lang);
+  const structuringPrompt = buildStructuringPrompt(research.text, research.sources, lang, max);
   let usage = research.usage;
   let structured: StructuredJsonResult | undefined;
   let result: CompetitorResearchResult | undefined;

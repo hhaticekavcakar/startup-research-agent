@@ -19,10 +19,10 @@ export function SiteHeader() {
           <Link href="/#nasil-calisir" className={`${NAV_LINK} md:inline`}>
             <L tr="Nasıl çalışır" en="How it works" />
           </Link>
-          <Link href="/#kapsam" className={`${NAV_LINK} md:inline`}>
-            <L tr="Kapsam" en="Coverage" />
+          <Link href="/#neden" className={`${NAV_LINK} md:inline`}>
+            <L tr="Neden Rivalfolio" en="Why Rivalfolio" />
           </Link>
-          <Link href={ROUTES.workspace} className={`${NAV_LINK} sm:inline`}>
+          <Link href={ROUTES.workspace} className={`${NAV_LINK} md:inline`}>
             <L tr="Çalışma alanı" en="Workspace" />
           </Link>
           <LanguageToggle />
@@ -30,7 +30,7 @@ export function SiteHeader() {
           <AuthNav emailClassName="lg:inline" />
           <Link
             href="/#arastir"
-            className="hidden rounded-ctl border border-line-strong bg-chip px-4 py-2 font-semibold text-chip-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 sm:inline-block"
+            className="inline-block rounded-ctl border border-line-strong bg-chip px-3 py-1.5 font-semibold text-chip-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 sm:px-4 sm:py-2"
           >
             <L tr="Araştır" en="Research" />
           </Link>
