@@ -19,7 +19,7 @@ import type {
 const TABLE = "research_history";
 const LIST_LIMIT = 50;
 export const MAX_NOTE_CHARS = 1000;
-/** Postgres "undefined column": the note migration (004) has not been run yet. */
+/** Postgres "undefined column": the note migration (005) has not been run yet. */
 const NO_COLUMN = "42703";
 
 /**
@@ -90,7 +90,7 @@ export async function listHistory(supabase: SupabaseClient): Promise<HistoryList
     supabase.from(TABLE).select(columns).order("created_at", { ascending: false }).limit(LIST_LIMIT);
   const base = "id, idea, target_market, language, status, competitor_count, created_at";
   let { data, error } = await list(`${base}, note`);
-  // Before migration 004 the column is missing: keep the history working without notes.
+  // Before migration 005 the column is missing: keep the history working without notes.
   if (error?.code === NO_COLUMN) ({ data, error } = await list(base));
   if (error) throw new Error(`history list failed: ${error.message}`);
   return (data as unknown as HistoryRow[]).map((row) => ({
@@ -122,7 +122,7 @@ export async function getHistoryEntry(
 /**
  * Changes the note of the user's own saved research. Returns the stored note,
  * null when the entry does not exist (or is not the user's), or "unavailable"
- * when the note column has not been added yet (migration 004).
+ * when the note column has not been added yet (migration 005).
  */
 export async function updateHistoryNote(
   supabase: SupabaseClient,

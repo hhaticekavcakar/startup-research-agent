@@ -78,7 +78,7 @@ export async function PATCH(request: Request, context: Context) {
   try {
     const saved = await updateHistoryNote(ready.supabase, ready.id, note);
     if (saved === "unavailable") {
-      console.error("[history] note column missing: run supabase/migrations/004_research_history_note.sql");
+      console.error("[history] note column missing: run supabase/migrations/005_research_history_note.sql");
       return apiError("INTERNAL_ERROR", ready.language);
     }
     return saved === null ? apiError("NOT_FOUND", ready.language) : privateJson({ note: saved });

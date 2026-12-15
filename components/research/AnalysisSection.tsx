@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 
 import { useLang } from "@/components/i18n/Language";
 import {
@@ -178,34 +178,177 @@ function RiskMatrix({ items }: { items: Coded[] }) {
           ))}
         </div>
         <p className={`${LABEL} mt-1.5 text-center`}>{t("Olasılık →", "Likelihood →")}</p>
+        <p className="mt-2 text-center text-[11px] leading-4 text-ink-soft">
+          {t(
+            "Sağ üst: hemen ele al · ortası: planla · sol alt: takip et",
+            "Top right: act now · middle: plan · bottom left: keep an eye",
+          )}
+        </p>
       </div>
     </div>
   );
 }
 
+type Tr = { tr: string; en: string };
+
+/**
+ * General next steps by kind and priority. These are guidance patterns, not
+ * findings; item-specific advice can replace them once the analysis returns it.
+ */
+function guidance(item: Coded): { label: Tr; steps: Tr[] } {
+  const priority = matrixPriority(item);
+  const band = priority >= 9 ? "now" : priority >= 4 ? "plan" : "watch";
+  if (item.kind === "threat") {
+    if (band === "now")
+      return {
+        label: { tr: "Hemen ele al", en: "Deal with it now" },
+        steps: [
+          { tr: "Bu riskin fikrini nasıl durdurabileceğini tek cümleyle yaz.", en: "Write in one sentence how this risk could stop your idea." },
+          { tr: "Riski azaltacak bir önlem seç: farklılaş, daha dar bir kitleyle başla ya da küçük bir pilot yap.", en: "Pick a way to reduce it: stand out, start with a narrower group or run a small pilot." },
+          { tr: "Müşteri görüşmelerinde bu konuyu mutlaka sor.", en: "Always ask about it in your customer interviews." },
+        ],
+      };
+    if (band === "plan")
+      return {
+        label: { tr: "Planla", en: "Plan for it" },
+        steps: [
+          { tr: "Bu risk gerçekleşirse ne yapacağını önceden yaz (B planı).", en: "Write down what you would do if it happens (plan B)." },
+          { tr: "Kaynağı oku; riskin senin pazarında ne kadar geçerli olduğunu kontrol et.", en: "Read the source and check how much it applies to your market." },
+        ],
+      };
+    return {
+      label: { tr: "Takip et", en: "Keep an eye on it" },
+      steps: [
+        { tr: "Şimdilik zaman harcama; ayda bir değişip değişmediğine bak.", en: "Do not spend time on it yet; check once a month whether it changes." },
+      ],
+    };
+  }
+  if (band === "now")
+    return {
+      label: { tr: "Hemen değerlendir", en: "Use it now" },
+      steps: [
+        { tr: "Bu fırsatı ürününün ana mesajına koy.", en: "Put this opportunity at the heart of your product message." },
+        { tr: "Talebi küçük bir denemeyle test et: tek sayfalık bir site, bir anket ya da 5 görüşme.", en: "Test demand with a small trial: a one-page site, a survey or 5 interviews." },
+        { tr: "Kaynaktaki rakamın senin pazarın için de geçerli olduğunu kontrol et.", en: "Check that the figure in the source also holds for your market." },
+      ],
+    };
+  if (band === "plan")
+    return {
+      label: { tr: "Sıraya al", en: "Line it up" },
+      steps: [
+        { tr: "İlk sürümden sonra ekleyebileceğin bir özellik ya da kanal olarak not al.", en: "Note it as a feature or channel to add after your first version." },
+        { tr: "Bu fırsattan yararlanan bir rakip var mı, rakipler sekmesinde bak.", en: "Check the competitors tab: does any rival already use it?" },
+      ],
+    };
+  return {
+    label: { tr: "Not et", en: "Note it" },
+    steps: [{ tr: "Şimdilik öncelik değil; ileride tekrar bak.", en: "Not a priority yet; come back to it later." }],
+  };
+}
+
+/** "What to do?": opens on hover (mouse) or tap (touch), stays open on click. */
+function WhatToDo({ item }: { item: Coded }) {
+  const { lang, t } = useLang();
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const open = pinned || hover;
+  const { label, steps } = guidance(item);
+  const id = `todo-${item.code}`;
+  return (
+    <span className="relative mt-1 inline-block" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setPinned((v) => !v)}
+        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+          open ? "border-brand bg-brand text-brand-ink" : "border-line-strong text-ink-soft hover:border-brand hover:text-brand"
+        }`}
+      >
+        {t("Ne yapmalı?", "What to do?")} <span aria-hidden>{open ? "▴" : "▾"}</span>
+      </button>
+      {open && (
+        <span
+          id={id}
+          role="note"
+          className="absolute left-0 top-full z-30 mt-1.5 block w-[min(19rem,78vw)] rounded-card border-[1.5px] border-line-strong bg-surface p-3 text-left shadow-hard"
+        >
+          <span className={`block font-mono text-[11px] font-semibold tracking-wider uppercase ${KIND[item.kind].text}`}>
+            {label[lang]}
+          </span>
+          <span className="mt-1.5 block space-y-1.5">
+            {steps.map((step, i) => (
+              <span key={i} className="flex gap-2 text-xs leading-5 text-ink-soft">
+                <span className="font-mono font-semibold text-brand">{i + 1}.</span>
+                <span>{step[lang]}</span>
+              </span>
+            ))}
+          </span>
+          <span className="mt-2 block border-t border-line pt-1.5 text-[11px] leading-4 text-ink-faint">
+            {t("Genel öneri; kendi durumuna göre uyarla.", "General advice; adapt it to your case.")}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Criteria() {
   const { lang, t } = useLang();
-  const block = (title: string, criteria: typeof IMPACT_CRITERIA) => (
+  const block = (title: string, question: string, criteria: typeof IMPACT_CRITERIA) => (
     <div>
       <p className="font-semibold text-ink">{title}</p>
+      <p className="text-ink-faint">{question}</p>
       <ul className="mt-1 space-y-1">
-        {(["high", "medium", "low"] as const).map((level) => (
+        {(["high", "medium", "low"] as const).map((level, i) => (
           <li key={level}>
-            <span className="font-semibold text-ink-soft">{levelLabel(level, lang)}:</span>{" "}
+            <span className="font-semibold text-ink-soft">
+              {levelLabel(level, lang)} ({3 - i}):
+            </span>{" "}
             {criteria[level][lang]}
           </li>
         ))}
       </ul>
     </div>
   );
+  const steps = [
+    t(
+      "Yapay zekâ, her fırsat ve tehdide yukarıdaki kaynaklı bulgulara bakarak iki not verir: etki ve olasılık. Notlar aşağıdaki sabit kurallara göre verilir.",
+      "The AI gives every opportunity and threat two scores from the sourced findings above: impact and likelihood. The scores follow the fixed rules below.",
+    ),
+    t("Notlar sayıya çevrilir: Düşük = 1, Orta = 2, Yüksek = 3.", "The scores become numbers: Low = 1, Medium = 2, High = 3."),
+    t(
+      "İkisi çarpılır ve 1–9 arası bir öncelik puanı çıkar. Liste bu puana göre sıralanır.",
+      "The two are multiplied into a priority from 1 to 9. The list is sorted by it.",
+    ),
+    t(
+      "9 alan maddeler (yüksek etki × yüksek olasılık) \u201cÖnce ilgilen\u201d kutusuna düşer.",
+      "Items scoring 9 (high impact × high likelihood) land in the \u201cAct first\u201d cell.",
+    ),
+  ];
   return (
     <details className="text-xs leading-5 text-ink-soft">
       <summary className="cursor-pointer font-semibold text-brand">
-        {t("Puanlar nasıl veriliyor?", "How are the scores given?")}
+        {t("Puanlar nasıl hesaplanıyor?", "How are the scores calculated?")}
       </summary>
-      <div className="mt-2 grid gap-3 @lg:grid-cols-2">
-        {block(t("Etki", "Impact"), IMPACT_CRITERIA)}
-        {block(t("Olasılık", "Likelihood"), LIKELIHOOD_CRITERIA)}
+      <ol className="mt-2 space-y-1.5">
+        {steps.map((step, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="font-mono font-semibold text-brand">{i + 1}.</span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2">
+        <span className="font-semibold text-ink">{t("Örnek: ", "Example: ")}</span>
+        {t(
+          "\u201cBüyük uygulamalar bu pazara hızla girebilir.\u201d Kaynaklar bunun şu an yaşandığını söylüyorsa olasılık yüksek (3); fikri tek başına durdurabileceği için etki yüksek (3). 3 × 3 = 9 → Önce ilgilen.",
+          "\u201cBig apps can enter this market fast.\u201d If the sources say it is happening now, likelihood is high (3); it could stop the idea on its own, so impact is high (3). 3 × 3 = 9 → Act first.",
+        )}
+      </p>
+      <div className="mt-3 grid gap-3 @lg:grid-cols-2">
+        {block(t("Etki", "Impact"), t("Olursa fikrin başarısını ne kadar değiştirir?", "If it happens, how much does it change the idea's success?"), IMPACT_CRITERIA)}
+        {block(t("Olasılık", "Likelihood"), t("Kaynaklar bunun olduğundan ne kadar emin?", "How sure are the sources that it happens?"), LIKELIHOOD_CRITERIA)}
       </div>
     </details>
   );
@@ -339,6 +482,7 @@ export function AnalysisSection({ analysis, failure, refNumbers, refPrefix = "ka
                             {t("Olasılık", "Likelihood")}: {levelLabel(item.likelihood, lang)}
                           </span>
                           {item.reason && <span className="block text-xs leading-5 text-ink-faint">{item.reason}</span>}
+                          <WhatToDo item={item} />
                         </span>
                       </li>
                     ))}

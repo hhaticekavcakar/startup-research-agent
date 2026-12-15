@@ -28,7 +28,7 @@ function assert(condition, message) {
 }
 
 /**
- * Minimal stand-in for the Supabase query builder. `hasNote` = migration 004
+ * Minimal stand-in for the Supabase query builder. `hasNote` = migration 005
  * has run. Records the last select / update so the checks can look at them.
  */
 function fakeSupabase({ hasNote = true, rows = [] } = {}) {
@@ -92,7 +92,7 @@ await check("list and entry include the note", async () => {
   assert(entry.historyId === ID && entry.historyNote === "Görüşme ayarla", "entry note");
 });
 
-await check("before migration 004: history still lists and opens (no note)", async () => {
+await check("before migration 005: history still lists and opens (no note)", async () => {
   const sb = fakeSupabase({ hasNote: false, rows: [row()] });
   const list = await listHistory(sb);
   assert(list.length === 1 && list[0].note === "", "list works");
@@ -124,12 +124,13 @@ const report = (over = {}) => ({
   dataOrigin: "ai-generated", summary: "Özet.", competitors: [], missingData: [], generatedAt: "2026-12-10T10:00:00Z", ...over,
 });
 
-await check("PDF: shows the note (escaped, line breaks kept); no section without a note", () => {
-  const html = buildReportHtml(report({ historyNote: "1. satır\n<script>alert(1)</script>" }), "tr");
+await check("PDF: shows the notes once (escaped); no section without notes", () => {
+  const html = buildReportHtml(report({ historyNote: "eski" }), "tr", "1. satır\n<script>alert(1)</script>");
   assert(html.includes("Notlarım") && html.includes("1. satır"), "note shown");
   assert(!html.includes("<script>alert"), "escaped");
-  assert(buildReportHtml(report({ historyNote: "x" }), "en").includes("My notes"), "English");
-  assert(!buildReportHtml(report(), "tr").includes("Notlarım"), "no empty section");
+  assert(html.split("Notlarım").length === 2, "only one notes section");
+  assert(buildReportHtml(report(), "en", "x").includes("My notes"), "English");
+  assert(!buildReportHtml(report({ historyNote: "x" }), "tr").includes("Notlarım"), "no section without notes");
 });
 
 console.log(failed === 0 ? "\nTüm not kontrolleri geçti." : `\n${failed} kontrol başarısız.`);

@@ -1,4 +1,4 @@
--- 004_research_history_note.sql — Rivalfolio: a personal note on a saved research
+-- 005_research_history_note.sql — Rivalfolio: a personal note on a saved research
 -- Paste into Supabase Dashboard → SQL Editor and run once. Safe to re-run.
 --
 -- Users may write a short note on their own saved research. Only the `note`

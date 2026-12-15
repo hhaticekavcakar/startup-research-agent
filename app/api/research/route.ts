@@ -399,9 +399,11 @@ export async function POST(request: Request) {
         return errorResponse("AUTH_UNAVAILABLE", { language: data.language });
       }
       if (!credit.allowed) {
-        logRequest({ httpStatus: 403, code: "RESEARCH_LIMIT_REACHED", used: credit.quota.used, limit: credit.quota.limit });
+        // A limit of 0 means a new sign-up the team has not approved yet (migration 004).
+        const code = credit.quota.limit === 0 ? "ACCOUNT_PENDING" : "RESEARCH_LIMIT_REACHED";
+        logRequest({ httpStatus: 403, code, used: credit.quota.used, limit: credit.quota.limit });
         return Response.json(
-          errorBody("RESEARCH_LIMIT_REACHED", { quota: credit.quota }, data.language),
+          errorBody(code, { quota: credit.quota }, data.language),
           { status: 403, headers: { "Cache-Control": "no-store" } },
         );
       }

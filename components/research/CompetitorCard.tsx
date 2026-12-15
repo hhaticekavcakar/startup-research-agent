@@ -23,8 +23,8 @@ const VERIFICATION_STYLES: Record<
     dotClassName: "bg-chip-ink",
   },
   unverified: {
-    label: "Doğrulanmadı",
-    labelEn: "Not verified",
+    label: "Kaynaktan",
+    labelEn: "From sources",
     className: "border border-line text-ink-soft",
     dotClassName: "border border-ink-faint",
   },
@@ -41,6 +41,14 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
   const style = VERIFICATION_STYLES[status];
   return (
     <span
+      title={
+        status === "unverified"
+          ? t(
+              "Web kaynaklarında bulundu; bağımsız olarak doğrulanmadı. Önemli bilgiyi kaynağından kontrol et.",
+              "Found in web sources; not independently verified. Check important details at the source.",
+            )
+          : undefined
+      }
       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${style.className}`}
     >
       <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${style.dotClassName}`} />
@@ -165,23 +173,6 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
 
       <p className="mt-3 text-sm leading-6 text-ink-soft">{competitor.description}</p>
 
-      <section className="mt-5">
-        <h5 className={SECTION_LABEL}>{t("Ana özellikler", "Main features")}</h5>
-        {competitor.mainFeatures.length > 0 ? (
-          <ul className="mt-2 space-y-1.5">
-            {competitor.mainFeatures.map((feature) => (
-              <li key={feature} className="flex gap-2.5 text-sm leading-6 text-ink-soft">
-                <span aria-hidden className="mt-[0.8em] h-px w-3 shrink-0 bg-ink-faint" />
-                {feature}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm italic text-ink-faint">
-            {t("Özellik bilgisi bulunamadı", "No feature information found")}
-          </p>
-        )}
-      </section>
 
       <section className="mb-5 mt-5">
         <h5 className={SECTION_LABEL}>{t("Fiyatlandırma", "Pricing")}</h5>
@@ -215,50 +206,83 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
         <RevenueBlock revenue={competitor.revenue} refNumbers={refNumbers} />
       )}
 
-      <section className="mt-auto border-t border-line pt-4">
-        <h5 className={SECTION_LABEL}>{t("Kaynaklar", "Sources")}</h5>
-        {competitor.sourceMismatch && (
-          <p className="mt-2">
-            <span className="rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
-              {t("Kaynak ürünle eşleşmedi", "Source does not match the product")}
-            </span>
-          </p>
-        )}
-        {competitor.sources.length > 0 ? (
-          <ul className="mt-2 space-y-2">
-            {competitor.sources.map((source) => {
-              const number = refNumbers.get(source.url);
-              return (
-                <li key={source.url} className="text-sm">
-                  <div className="flex items-baseline gap-2">
-                  {number !== undefined && <SourceRef number={number} />}
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group min-w-0 rounded"
-                  >
-                    <span className="break-words text-ink underline decoration-ink-faint underline-offset-4 group-hover:decoration-brand">
-                      {source.title}
-                    </span>
-                    <span className="ml-2 whitespace-nowrap font-mono text-xs text-ink-faint">
-                      {sourceHost(source.url)} ↗
-                    </span>
-                  </a>
-                  </div>
-                  {source.quote && (
-                    <blockquote cite={source.url} className="mt-1.5 border-l-2 border-brand pl-3 text-xs italic leading-5 text-ink-soft">
-                      <span className="sr-only">{t("Kaynakta yazan: ", "The source says: ")}</span>“{source.quote}”
-                    </blockquote>
-                  )}
+      {competitor.sources.length > 0 && (
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-faint">
+          {t("Kaynak", "Sources")}:
+          {competitor.sources.map((source) => {
+            const number = refNumbers.get(source.url);
+            return number !== undefined ? <SourceRef key={source.url} number={number} /> : null;
+          })}
+        </p>
+      )}
+
+      <details className="group mt-auto border-t border-line pt-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink-soft hover:text-brand [&::-webkit-details-marker]:hidden">
+          {t("Özellikler ve kaynaklar", "Features and sources")}
+          <span aria-hidden className="transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <section className="mt-3">
+          <h5 className={SECTION_LABEL}>{t("Ana özellikler", "Main features")}</h5>
+          {competitor.mainFeatures.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {competitor.mainFeatures.map((feature) => (
+                <li key={feature} className="flex gap-2.5 text-sm leading-6 text-ink-soft">
+                  <span aria-hidden className="mt-[0.8em] h-px w-3 shrink-0 bg-ink-faint" />
+                  {feature}
                 </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm italic text-ink-faint">{t("Kaynak yok", "No sources")}</p>
-        )}
-      </section>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm italic text-ink-faint">
+              {t("Özellik bilgisi bulunamadı", "No feature information found")}
+            </p>
+          )}
+        </section>
+        <section className="mt-5">
+          <h5 className={SECTION_LABEL}>{t("Kaynaklar", "Sources")}</h5>
+          {competitor.sourceMismatch && (
+            <p className="mt-2">
+              <span className="rounded-full border border-dashed border-warn px-2.5 py-0.5 text-xs font-semibold text-warn">
+                {t("Kaynak ürünle eşleşmedi", "Source does not match the product")}
+              </span>
+            </p>
+          )}
+          {competitor.sources.length > 0 ? (
+            <ul className="mt-2 space-y-2">
+              {competitor.sources.map((source) => {
+                const number = refNumbers.get(source.url);
+                return (
+                  <li key={source.url} className="text-sm">
+                    <div className="flex items-baseline gap-2">
+                    {number !== undefined && <SourceRef number={number} />}
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group min-w-0 rounded"
+                    >
+                      <span className="break-words text-ink underline decoration-ink-faint underline-offset-4 group-hover:decoration-brand">
+                        {source.title}
+                      </span>
+                      <span className="ml-2 whitespace-nowrap font-mono text-xs text-ink-faint">
+                        {sourceHost(source.url)} ↗
+                      </span>
+                    </a>
+                    </div>
+                    {source.quote && (
+                      <blockquote cite={source.url} className="mt-1.5 border-l-2 border-brand pl-3 text-xs italic leading-5 text-ink-soft">
+                        <span className="sr-only">{t("Kaynakta yazan: ", "The source says: ")}</span>“{source.quote}”
+                      </blockquote>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm italic text-ink-faint">{t("Kaynak yok", "No sources")}</p>
+          )}
+        </section>
+      </details>
     </article>
   );
 }

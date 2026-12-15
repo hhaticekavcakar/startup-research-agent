@@ -375,6 +375,8 @@ export type ResearchErrorCode =
   | "AUTH_UNAVAILABLE"
   | "NOT_FOUND"
   | "RESEARCH_LIMIT_REACHED"
+  | "ACCOUNT_PENDING"
+  | "EMAIL_TAKEN"
   | "INTERNAL_ERROR";
 
 // --- Accounts and research history (Week 3) --------------------------------

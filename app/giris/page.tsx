@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { LoginPanel } from "@/components/auth/LoginPanel";
 import { L } from "@/components/i18n/Language";
@@ -20,7 +21,10 @@ export default function LoginPage() {
             <p className="font-mono text-xs tracking-wider text-ink-faint">
               <L tr="GİRİŞ" en="SIGN IN" />
             </p>
-            <LoginPanel />
+            {/* LoginPanel reads ?kayit=1 (useSearchParams), which needs a Suspense boundary. */}
+            <Suspense>
+              <LoginPanel />
+            </Suspense>
           </div>
         </div>
       </main>

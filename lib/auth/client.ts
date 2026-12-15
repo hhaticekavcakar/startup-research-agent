@@ -83,6 +83,18 @@ export async function login(email: string, password: string, lang: Language): Pr
   return ((await response.json()) as { user: AuthUser }).user;
 }
 
+/** Early-access sign-up; the account waits for the team's approval (see /api/auth/signup). */
+export async function signup(
+  details: { email: string; password: string; name: string; reason: string },
+  lang: Language,
+): Promise<{ user: AuthUser | null; needsEmailConfirmation: boolean }> {
+  const response = await send("/api/auth/signup", lang, {
+    method: "POST",
+    body: { ...details, language: lang },
+  });
+  return (await response.json()) as { user: AuthUser | null; needsEmailConfirmation: boolean };
+}
+
 export async function logout(lang: Language): Promise<void> {
   await send("/api/auth/logout", lang, { method: "POST" });
 }

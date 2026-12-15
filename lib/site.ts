@@ -2,12 +2,20 @@
 export const SITE_NAME = "Rivalfolio";
 
 export const SITE_DESCRIPTION =
-  "Girişim fikrini anlat; web'de bulunan rakipleri özellikleri, fiyatları ve kaynak bağlantılarıyla birlikte incele.";
+  "Fikrini yaz; rakiplerini, pazarını, başvurabileceğin hibeleri ve ilk adımlarını kaynaklarıyla birlikte dakikalar içinde gör.";
+
+/** Public address, used for absolute links in link previews. */
+export const SITE_URL = "https://rivalfolio.com";
+
+/** Public Instagram account (also the contact channel during the beta). */
+export const INSTAGRAM_URL = "https://www.instagram.com/rivalfolio/";
 
 /** Page routes. `workspace` is open to guests too (demo mode works without signing in). */
 export const ROUTES = {
   home: "/",
   workspace: "/calisma-alani",
+  shop: "/dukkan-arastirmasi",
+  privacy: "/gizlilik",
   login: "/giris",
 } as const;
 
@@ -42,16 +50,29 @@ export const COVERAGE: {
     available: true,
   },
   {
-    name: { tr: "Patent ön araştırması", en: "Patent pre-search" },
-    note: { tr: "İlgili patentler ve başvurular", en: "Related patents and applications" },
-    available: false,
+    name: { tr: "SWOT ve risk matrisi", en: "SWOT and risk matrix" },
+    note: {
+      tr: "Güçlü ve zayıf yönler, fırsatlar ve tehditler; önce neyle ilgilenmen gerektiği",
+      en: "Strengths and weaknesses, opportunities and threats; what to act on first",
+    },
+    available: true,
   },
   {
-    name: { tr: "Derin analiz ve PDF rapor", en: "Deep analysis and PDF report" },
+    name: { tr: "Deep analiz", en: "Deep analysis" },
     note: {
-      tr: "Tüm bulguların tek raporda birleşmesi",
-      en: "All findings combined in one report",
+      tr: "Her bulgunun kaynakta yazan cümlesi ve müşteri görüşme soruları",
+      en: "The exact sentence behind each finding and customer interview questions",
     },
+    available: true,
+  },
+  {
+    name: { tr: "PDF rapor", en: "PDF report" },
+    note: { tr: "Tüm bulgular tek raporda, indirilebilir", en: "All findings in one downloadable report" },
+    available: true,
+  },
+  {
+    name: { tr: "Patent ön araştırması", en: "Patent pre-search" },
+    note: { tr: "İlgili patentler ve başvurular", en: "Related patents and applications" },
     available: false,
   },
 ];

@@ -12,18 +12,28 @@ const SCALE_SECONDS = 60;
 /** What the server does during a real run (explanation, not live progress). */
 const LIVE_STEPS = [
   {
-    tr: "Web'de fikrine benzer ürünler, hedef pazar ve hibe programları aranıyor",
-    en: "Searching the web for products similar to your idea, your target market and grant programs",
+    tr: "Web'de fikrine benzeyen ürünleri, pazarını ve destek programlarını arıyoruz",
+    en: "Searching the web for products like yours, your market and support programs",
   },
   {
-    tr: "Bulunan kaynaklar okunuyor (rakip, pazar ve hibe ajanları birlikte çalışır)",
-    en: "Reading the sources found (the competitor, market and grant agents run together)",
+    tr: "Bulduğumuz sayfaları okuyoruz",
+    en: "Reading the pages we found",
   },
   {
-    tr: "Rakipler, pazar bulguları ve hibe programları kaynaklarıyla düzenleniyor",
-    en: "Organizing competitors, market findings and grant programs with their sources",
+    tr: "Rakipleri, fırsatları ve riskleri kaynaklarıyla rapora diziyoruz",
+    en: "Putting competitors, opportunities and risks into your report, with sources",
   },
 ];
+
+/** Short tips about the report, rotated while waiting (about the product only, no claims). */
+const TIPS = [
+  { tr: "Raporda bir kaynak numarasına [3] tıklarsan o kaynağa gidersin.", en: "Tap a source number like [3] in the report to jump to that source." },
+  { tr: "Risk matrisindeki \u201cÖnce ilgilen\u201d kutusu ilk işini gösterir.", en: "The \u201cAct first\u201d cell of the risk matrix shows your first job." },
+  { tr: "Bulunamayan bilgiler tahminle doldurulmaz, ayrıca listelenir.", en: "Information that was not found is never guessed; it is listed separately." },
+  { tr: "Raporu PDF olarak indirip ekibinle paylaşabilirsin.", en: "You can download the report as a PDF and share it with your team." },
+  { tr: "Deep analiz, müşterilerine sorabileceğin görüşme soruları da hazırlar.", en: "Deep analysis also prepares interview questions for your customers." },
+];
+const TIP_SECONDS = 6;
 
 const percent = (seconds: number) => `${(Math.min(seconds, SCALE_SECONDS) / SCALE_SECONDS) * 100}%`;
 
@@ -120,16 +130,13 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
                 <span className="absolute end-0">{SCALE_SECONDS}+ {t("sn", "s")}</span>
               </div>
               <p className="mt-1 text-xs text-ink-faint">
-                {t(
-                  "Çubuk geçen gerçek süreyi gösterir; sarı bölge tipik tamamlanma aralığıdır.",
-                  "The bar shows the real elapsed time; the yellow zone is the typical completion range.",
-                )}
+                {t("Çoğu araştırma sarı bölgede biter.", "Most research finishes in the yellow zone.")}
               </p>
             </div>
 
             <div className="mt-6 border-t border-line pt-5">
               <p className="text-xs font-semibold text-ink">
-                {t("Bu sırada sunucuda neler oluyor?", "What is the server doing meanwhile?")}
+                {t("Şu an ne yapıyoruz?", "What we are doing now")}
               </p>
               <ol className="mt-3 space-y-2">
                 {LIVE_STEPS.map((step, index) => (
@@ -142,6 +149,16 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
                 ))}
               </ol>
             </div>
+            <p
+              key={Math.floor(elapsedSeconds / TIP_SECONDS)}
+              className="mt-5 animate-rise rounded-ctl bg-tag px-4 py-3 text-sm leading-6 text-tag-ink"
+            >
+              <span className="font-semibold">{t("İpucu: ", "Tip: ")}</span>
+              {(() => {
+                const tip = TIPS[Math.floor(elapsedSeconds / TIP_SECONDS) % TIPS.length];
+                return t(tip.tr, tip.en);
+              })()}
+            </p>
           </>
         )}
       </div>
