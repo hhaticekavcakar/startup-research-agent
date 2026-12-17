@@ -8,6 +8,9 @@ import {
   MOCK_GRANT,
   MOCK_MARKET,
   MOCK_MISSING_DATA,
+  SAMPLE_DATE,
+  SAMPLE_IDEA,
+  SAMPLE_SUMMARY,
 } from "../mock-data";
 import {
   MOCK_ANALYSIS_EN,
@@ -18,35 +21,23 @@ import {
   MOCK_GRANT_EN,
   MOCK_MARKET_EN,
   MOCK_MISSING_DATA_EN,
+  SAMPLE_IDEA_EN,
+  SAMPLE_SUMMARY_EN,
 } from "../mock-data-en";
-import { getMarketLabel } from "../options";
-import type { Competitor } from "../types";
 import type { ResearchProvider } from "./types";
 
-/** Extra fictional competitors so the Deep demo shows its wider search. */
-function deepExtras(lang: "tr" | "en"): Competitor[] {
-  const rows = [
-    ["d", "Demo Rakip D", "Demo Competitor D", "Bahçe sahiplerine yönelik bakım takvimi uygulaması.", "A care-calendar app for garden owners.", "free"],
-    ["e", "Demo Rakip E", "Demo Competitor E", "Ziraat mühendisleriyle görüntülü görüşme sunan platform.", "A platform for video calls with agronomists.", "subscription"],
-    ["f", "Demo Rakip F", "Demo Competitor F", "Seralar için sensör ve uyarı sistemi satan şirket.", "A company selling sensors and alerts for greenhouses.", "one-time"],
-    ["g", "Demo Rakip G", "Demo Competitor G", "Tarım ilaçları için fiyat karşılaştırma sitesi.", "A price-comparison site for crop products.", "free"],
-    ["h", "Demo Rakip H", "Demo Competitor H", "Kooperatiflere yönelik verim tahmin yazılımı.", "Yield-forecast software for cooperatives.", "enterprise"],
-  ] as const;
-  return rows.map(([key, tr, en, descTr, descEn, model]) => ({
-    id: `demo-competitor-${key}`,
-    name: lang === "en" ? en : tr,
-    description: (lang === "en" ? "Fictional example: " : "Kurgusal örnek: ") + (lang === "en" ? descEn : descTr),
-    mainFeatures: [],
-    pricing: { model, details: lang === "en" ? "Price not found (example)" : "Fiyat bulunamadı (örnek)" },
-    sources: [{ title: lang === "en" ? "Example source" : "Örnek kaynak", url: `https://example.com/demo-rakip-${key}` }],
-    verification: "unverified",
-  }));
-}
+/** Quick shows the first five competitors, Deep all of them (the real limits are 5 and 8). */
+const QUICK_COMPETITORS = 5;
 
 /** Simulated processing time so the loading state is visible in the demo. */
 const MOCK_DELAY_MS = 1500;
 const MOCK_ANALYSIS_DELAY_MS = 500;
 
+/**
+ * The sample report: one real idea, researched by hand (lib/research/mock-data.ts).
+ * Its own idea, market and date replace the visitor's, so the sample never looks
+ * like an answer to what they typed.
+ */
 export const mockProvider: ResearchProvider = {
   name: "mock",
 
@@ -56,26 +47,17 @@ export const mockProvider: ResearchProvider = {
 
     return {
       id: crypto.randomUUID(),
-      request,
+      request: { ...request, idea: pick(lang, SAMPLE_IDEA, SAMPLE_IDEA_EN), targetMarket: "turkiye" },
       status: "completed",
       dataOrigin: "mock",
-      summary: pick(
-        lang,
-        `Bu bir demo özetidir. "${getMarketLabel(request.targetMarket)}" pazarı için ` +
-          "girdiğiniz fikir gerçek bir araştırmaya tabi tutulmadı. Aşağıdaki rakipler " +
-          "arayüzü göstermek için oluşturulmuş kurgusal örneklerdir. Gerçek analiz için " +
-          "\"Veri kaynağı\" bölümünden \"Gerçek araştırma\" seçeneğini kullanın.",
-        `This is a demo summary. The idea you entered was not actually researched for the "${getMarketLabel(request.targetMarket, "en")}" market. ` +
-          "The competitors below are fictional examples made to show the interface. " +
-          "For a real analysis, choose \"Real research\" under \"Data source\".",
+      summary: pick(lang, SAMPLE_SUMMARY, SAMPLE_SUMMARY_EN),
+      competitors: pick(lang, MOCK_COMPETITORS, MOCK_COMPETITORS_EN).slice(
+        0,
+        request.analysisType === "deep" ? undefined : QUICK_COMPETITORS,
       ),
-      competitors: [
-        ...pick(lang, MOCK_COMPETITORS, MOCK_COMPETITORS_EN),
-        ...(request.analysisType === "deep" ? deepExtras(lang) : []),
-      ],
       gaps: pick(lang, MOCK_GAPS, MOCK_GAPS_EN),
       missingData: pick(lang, MOCK_MISSING_DATA, MOCK_MISSING_DATA_EN),
-      generatedAt: new Date().toISOString(),
+      generatedAt: SAMPLE_DATE,
     };
   },
 

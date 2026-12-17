@@ -135,12 +135,12 @@ export function NotesPanel({
         type="button"
         onClick={show}
         aria-label={t("Notlarım", "My notes")}
-        className="fixed bottom-4 right-4 z-40 in-data-[consent=open]:bottom-52 sm:in-data-[consent=open]:bottom-44 flex items-center gap-2 rounded-full border-[1.5px] border-line-strong bg-mark p-3 text-sm font-bold text-ink shadow-hard transition-transform hover:-translate-y-0.5 sm:bottom-5 sm:right-5 sm:px-4 sm:py-2.5"
+        className="fixed bottom-4 right-4 z-40 in-data-[consent=open]:bottom-52 sm:in-data-[consent=open]:bottom-44 flex items-center gap-2 rounded-full border-[1.5px] border-line-strong bg-brand p-3 text-sm font-bold text-brand-ink shadow-hard transition-transform hover:-translate-y-0.5 sm:bottom-5 sm:right-5 sm:px-4 sm:py-2.5"
       >
         <span aria-hidden className="text-base leading-none sm:text-sm">✎</span>
         {/* Phones: icon only, so the button covers less of the report. */}
         <span className="hidden sm:inline">{t("Notlarım", "My notes")}</span>
-        {hasNotes && <span aria-label={t("not var", "has notes")} className="h-2 w-2 rounded-full bg-brand" />}
+        {hasNotes && <span aria-label={t("not var", "has notes")} className="h-2 w-2 rounded-full bg-brand-ink" />}
       </button>
     );
   }
@@ -165,13 +165,13 @@ export function NotesPanel({
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        className={`flex items-center justify-between gap-2 border-b border-line bg-mark px-3 py-2 text-ink ${
+        className={`flex items-center justify-between gap-2 border-b border-line bg-brand px-3 py-2 text-brand-ink ${
           small ? "" : "cursor-grab touch-none select-none active:cursor-grabbing"
         }`}
         title={small ? undefined : t("Taşımak için sürükle", "Drag to move")}
       >
         <p className="flex items-center gap-2 text-sm font-bold">
-          {!small && <span aria-hidden className="tracking-tighter text-ink/50">⋮⋮</span>}
+          {!small && <span aria-hidden className="tracking-tighter text-brand-ink/60">⋮⋮</span>}
           {t("Notlarım", "My notes")}
         </p>
         <div className="flex items-center gap-2">

@@ -26,6 +26,7 @@ async function demo(language, idea) {
   const base = await mockProvider.runCompetitorResearch(request);
   return {
     ...base,
+    request, // the sample has its own idea; this check needs the given one
     market: await mockProvider.runMarketResearch(request),
     grant: await mockProvider.runGrantResearch(request),
   };

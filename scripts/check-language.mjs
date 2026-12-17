@@ -76,14 +76,14 @@ await check("errors: messages follow the language; error body too", () => {
   assert(errorBody("UPSTREAM_ERROR", {}, "en").error.includes("not reachable"), "body");
 });
 
-await check("demo data: English request gets English fictional data; cache keys differ by language", async () => {
+await check("sample data: English request gets English data with its own idea; cache keys differ by language", async () => {
   const c = await mockProvider.runCompetitorResearch(en);
-  assert(c.competitors.length === 3 && !turkishChars.test(JSON.stringify(c.competitors)), "English demo competitors");
-  assert(/demo summary/i.test(c.summary), "English demo summary");
+  assert(c.competitors.length === 5 && !turkishChars.test(JSON.stringify(c.competitors)), "English sample competitors");
+  assert(!turkishChars.test(c.summary) && /textbooks/.test(c.request.idea) && c.request.idea !== en.idea, "English summary, the sample's own idea");
   const m = await mockProvider.runMarketResearch(en);
-  assert(!turkishChars.test(JSON.stringify(m)) && /fictional/i.test(JSON.stringify(m.marketSize)), "English demo market, still labeled fictional");
+  assert(!turkishChars.test(JSON.stringify(m)), "English sample market");
   const tr = await mockProvider.runMarketResearch(base);
-  assert(/kurgusal/i.test(JSON.stringify(tr)), "Turkish demo unchanged");
+  assert(/öğrenci/i.test(JSON.stringify(tr)), "Turkish sample");
   assert(buildCacheKey("gemini", en) !== buildCacheKey("gemini", base), "same idea in two languages is cached separately");
 });
 

@@ -62,7 +62,7 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
               <p className="font-display text-xl font-bold text-ink">
                 {isLive
                   ? t("Araştırma sürüyor", "Research in progress")
-                  : t("Demo verisi hazırlanıyor", "Preparing demo data")}
+                  : t("Örnek rapor açılıyor", "Opening the sample report")}
               </p>
               <p className="mt-1 text-sm leading-6 text-ink-soft">
                 {isLive
@@ -72,10 +72,10 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
                         "Taking longer than expected. The request will wait up to 2 minutes.",
                       )
                     : t(
-                        "Bu işlem genellikle 15–40 saniye sürer. Sayfayı açık tut.",
-                        "This usually takes 15–40 seconds. Keep the page open.",
+                        "Raporun hazırlanıyor. Sayfayı açık tut.",
+                        "Your report is being prepared. Keep the page open.",
                       )
-                  : t("Kurgusal örnek sonuçlar yükleniyor.", "Loading fictional sample results.")}
+                  : t("Önceden araştırılmış gerçek bir fikir yükleniyor.", "Loading a real idea that was researched earlier.")}
               </p>
             </div>
           </div>

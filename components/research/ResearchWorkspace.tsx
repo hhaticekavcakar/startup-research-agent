@@ -90,7 +90,7 @@ function ResearchErrorView({
         actions={[
           { label: t("Giriş yap", "Sign in"), onClick: onSignIn },
           {
-            label: t("Demo verisiyle göster", "Show with demo data"),
+            label: t("Örnek raporu göster", "Show a sample report"),
             variant: "secondary",
             onClick: onUseDemo,
           },
@@ -114,7 +114,7 @@ function ResearchErrorView({
       <ErrorState
         title={t("Beta araştırma hakkın doldu", "Your beta research credits are used up")}
         message={message}
-        actions={[{ label: t("Demo verisiyle göster", "Show with demo data"), onClick: onUseDemo }]}
+        actions={[{ label: t("Örnek raporu göster", "Show a sample report"), onClick: onUseDemo }]}
       />
     );
   }
@@ -129,14 +129,12 @@ function ResearchErrorView({
             <p>
               {t(
                 <>
-                  Gerçek araştırma için sunucuda API anahtarları tanımlı olmalıdır. Bunun yerine demo
-                  verisi <strong>otomatik olarak gösterilmedi</strong>; istersen kurgusal demo
-                  sonuçlarını açabilirsin.
+                  Gerçek araştırma için sunucuda API anahtarları tanımlı olmalıdır. Bunun yerine
+                  örnek rapor <strong>otomatik olarak gösterilmedi</strong>; istersen açabilirsin.
                 </>,
                 <>
-                  Real research needs API keys set on the server. Demo data was{" "}
-                  <strong>not shown automatically</strong> instead; you can open the fictional demo
-                  results if you want.
+                  Real research needs API keys set on the server. The sample report was{" "}
+                  <strong>not shown automatically</strong> instead; you can open it if you want.
                 </>,
               )}
             </p>
@@ -151,7 +149,7 @@ function ResearchErrorView({
             )}
           </>
         }
-        actions={[retry, { label: t("Demo verisiyle göster", "Show with demo data"), variant: "secondary", onClick: onUseDemo }]}
+        actions={[retry, { label: t("Örnek raporu göster", "Show a sample report"), variant: "secondary", onClick: onUseDemo }]}
       />
     );
   }
@@ -547,9 +545,11 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border-[1.5px] border-line-strong bg-surface px-4 py-3 shadow-hard-sm sm:px-5">
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-[11px] font-medium tracking-wider text-ink-faint uppercase">
-                  {t("Araştırılan fikir", "Researched idea")}
+                  {view.result.dataOrigin === "mock"
+                    ? t("Örnek fikir", "Sample idea")
+                    : t("Araştırılan fikir", "Researched idea")}
                 </p>
-                <p className="mt-0.5 truncate text-sm font-semibold text-ink">{view.result.request.idea}</p>
+                <p className="mt-0.5 truncate text-sm font-semibold text-ink">{(translated ?? view.result).request.idea}</p>
                 <p className="text-xs text-ink-soft">
                   {getMarketLabel(view.result.request.targetMarket, lang)} ·{" "}
                   {view.result.request.analysisType === "deep" ? "Deep" : "Quick"}
@@ -568,6 +568,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
           {intro}
           <ResearchForm
             isSubmitting={view.kind === "loading"}
+            onLanding={Boolean(aside)}
             serverFieldErrors={serverFieldErrors}
             onSubmit={(request, { mode, simulateError, simulateAgentError, saveToHistory }) =>
               runResearch(request, mode, simulateError, simulateAgentError, saveToHistory)

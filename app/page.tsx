@@ -118,7 +118,7 @@ export default function Home() {
             </span>
           </h1>
 
-          <div className="mt-12 sm:mt-14">
+          <div className="mt-6 sm:mt-14">
             <ResearchWorkspace
               intro={
                 <p className="max-w-md text-pretty text-lg leading-8 text-ink-soft">

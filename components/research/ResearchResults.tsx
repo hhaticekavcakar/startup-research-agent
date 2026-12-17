@@ -157,7 +157,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
   const generatedAt = new Date(result.generatedAt).toLocaleString(localeFor(lang));
   const dataOriginLabel =
     result.dataOrigin === "mock"
-      ? t("Demo (kurgusal)", "Demo (fictional)")
+      ? t("Demo rapor", "Demo report")
       : formatProvider(lang, result.meta?.provider);
   const durationMs = result.meta?.durationMs;
   const durationSeconds =
@@ -724,11 +724,20 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-ctl border border-dashed border-warn bg-warn-soft px-3 py-2 text-xs leading-5 text-ink-soft"
         >
           <span className="rounded-full bg-warn px-2 py-px font-mono text-[10px] font-bold tracking-wider text-white">
-            {t("ÖRNEK", "SAMPLE")}
+            {t("DEMO", "DEMO")}
           </span>
           {t(
-            "Bu, arayüzü göstermek için hazırlanmış kurgusal bir rapor; adlar, fiyatlar ve bağlantılar gerçek değil.",
-            "This is a fictional report made to show the interface; names, prices and links are not real.",
+            "İkinci el ders kitabı uygulaması fikri için demo rapor.",
+            "Demo report for a second-hand textbook app idea.",
+          )}
+          {onNewResearch && (
+            <button
+              type="button"
+              onClick={onNewResearch}
+              className="font-semibold text-brand underline underline-offset-4"
+            >
+              {t("Kendi fikrini araştır", "Research your own idea")}
+            </button>
           )}
         </p>
       )}

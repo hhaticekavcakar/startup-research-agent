@@ -129,7 +129,7 @@ export function LocalBusinessDemo() {
 
         {view.kind === "loading" && (
           <p role="status" className="mt-4 text-sm text-ink-soft">
-            {t("Rakipler, izinler ve destekler aranıyor; bu 20–40 saniye sürebilir.", "Searching competitors, permits and support; this can take 20–40 seconds.")}
+            {t("Rakipler, izinler ve destekler aranıyor. Sayfayı açık tut.", "Searching competitors, permits and support. Keep the page open.")}
           </p>
         )}
         {view.kind === "error" && (

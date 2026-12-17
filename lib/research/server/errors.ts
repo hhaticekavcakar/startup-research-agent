@@ -40,7 +40,7 @@ export const ERROR_MESSAGES_TR: Record<ResearchErrorCode, string> = {
   INVALID_AI_RESPONSE:
     "Yapay zekâ geçerli bir sonuç üretemedi. Lütfen fikrinizi farklı ifade ederek tekrar deneyin.",
   LIVE_RESEARCH_DISABLED:
-    "Gerçek araştırma bu sunucuda etkin değil. Demo verisini kullanabilir veya yöneticiye bildirebilirsiniz.",
+    "Gerçek araştırma bu sunucuda etkin değil. Örnek rapora bakabilir veya yöneticiye bildirebilirsiniz.",
   RETRY_EXPIRED: "Tekrar deneme süresi doldu. Lütfen araştırmayı yeniden başlat.",
   AUTH_REQUIRED: "Gerçek araştırma için giriş yapmalısın. Giriş yapmadan Demo modunu kullanabilirsin.",
   INVALID_CREDENTIALS: "E-posta veya şifre hatalı.",
@@ -65,7 +65,7 @@ export const ERROR_MESSAGES_EN: Record<ResearchErrorCode, string> = {
   UPSTREAM_ERROR: "The AI service is not reachable right now. Please try again.",
   INVALID_AI_RESPONSE: "The AI could not produce a valid result. Please try rephrasing your idea.",
   LIVE_RESEARCH_DISABLED:
-    "Real research is not enabled on this server. You can use the demo data or tell the administrator.",
+    "Real research is not enabled on this server. You can view the sample report or tell the administrator.",
   RETRY_EXPIRED: "The retry window has expired. Please start the research again.",
   AUTH_REQUIRED: "Please sign in to run real research. You can use Demo mode without signing in.",
   INVALID_CREDENTIALS: "Wrong email or password.",
