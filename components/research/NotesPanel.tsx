@@ -175,7 +175,7 @@ export function NotesPanel({
           {t("Notlarım", "My notes")}
         </p>
         <div className="flex items-center gap-2">
-          <span aria-live="polite" className="text-xs text-ink/70">
+          <span aria-live="polite" className="text-xs text-brand-ink">
             {sync === "error"
               ? t("Hesaba kaydedilemedi", "Not saved to account")
               : !saved || sync === "dirty" || sync === "saving"
