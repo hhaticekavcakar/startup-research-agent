@@ -36,7 +36,7 @@ const PLANS = [
   {
     name: "Quick",
     tag: <L tr="Hızlı ilk bakış" en="A fast first look" />,
-    time: <L tr="~15–40 sn" en="~15–40 s" />,
+    time: <L tr="Saniyeler içinde" en="Within seconds" />,
     credits: 1,
     items: [
       <L key="1" tr="5'e kadar rakip, fiyatları ve kaynakları" en="Up to 5 competitors, their prices and sources" />,
@@ -50,7 +50,7 @@ const PLANS = [
   {
     name: "Deep",
     tag: <L tr="Kararını sağlama al" en="Back up your decision" />,
-    time: <L tr="Biraz daha uzun" en="A little longer" />,
+    time: <L tr="En kapsamlı rapor" en="The fullest report" />,
     credits: 3,
     items: [
       <L key="1" tr="Quick'teki her şey" en="Everything in Quick" />,
@@ -119,36 +119,35 @@ export function WhyRivalfolio() {
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
-                className={`relative flex flex-col rounded-card border-[1.5px] border-line-strong p-6 ${
-                  plan.featured ? "bg-ink text-surface shadow-hard-lg" : "bg-surface text-ink shadow-hard"
+                className={`flex flex-col rounded-card border-[1.5px] border-line-strong p-6 text-ink ${
+                  plan.featured ? "bg-brand-soft shadow-hard-lg" : "bg-surface shadow-hard"
                 }`}
               >
-                {plan.featured && (
-                  <span className="absolute -top-3 right-5 rounded-full border-[1.5px] border-line-strong bg-mark px-3 py-0.5 text-xs font-bold text-ink">
-                    <L tr="En kapsamlı" en="Most complete" />
-                  </span>
-                )}
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="font-display text-3xl font-black">{plan.name}</h3>
-                  <span className={`font-mono text-xs ${plan.featured ? "text-surface/70" : "text-ink-faint"}`}>{plan.time}</span>
+                  <span
+                    className={`font-mono text-xs ${
+                      plan.featured ? "rounded-full bg-brand px-2.5 py-1 font-bold text-brand-ink" : "text-ink-soft"
+                    }`}
+                  >
+                    {plan.time}
+                  </span>
                 </div>
-                <p className={`mt-1 text-sm font-semibold ${plan.featured ? "text-mark" : "text-brand"}`}>{plan.tag}</p>
+                <p className="mt-1 text-sm font-semibold text-brand">{plan.tag}</p>
                 <p className="mt-4 font-display text-4xl font-black">
                   {plan.credits} <span className="text-base font-semibold"><L tr="kredi" en={plan.credits === 1 ? "credit" : "credits"} /></span>
                 </p>
                 <ul className="mt-5 flex-1 space-y-2.5 text-sm leading-6">
                   {plan.items.map((item, index) => (
                     <li key={index} className="flex gap-2.5">
-                      <span aria-hidden className={plan.featured ? "text-mark" : "text-brand"}>✓</span>
+                      <span aria-hidden className="text-brand">✓</span>
                       {item}
                     </li>
                   ))}
                 </ul>
                 <Link
                   href={`${ROUTES.workspace}#arastir`}
-                  className={`mt-6 inline-block self-start rounded-ctl border-[1.5px] border-line-strong px-5 py-2.5 text-sm font-bold shadow-hard-sm transition-transform hover:-translate-y-0.5 ${
-                    plan.featured ? "bg-mark text-ink" : "bg-brand text-brand-ink"
-                  }`}
+                  className="mt-6 inline-block self-start rounded-ctl border-[1.5px] border-line-strong bg-brand px-5 py-2.5 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5"
                 >
                   <L tr={`${plan.name} ile başla`} en={`Start with ${plan.name}`} /> →
                 </Link>
@@ -175,7 +174,7 @@ export function WhyRivalfolio() {
               >
                 {pack.featured && (
                   <span className="absolute -top-3 left-5 rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-brand-ink">
-                    <L tr="En çok tercih edilen" en="Most popular" />
+                    <L tr="Önerilen" en="Recommended" />
                   </span>
                 )}
                 <p className="text-sm font-semibold text-ink-soft">

@@ -22,6 +22,14 @@ const WHO: Tr[] = [
   { tr: "Çalışanlar", en: "Employees" },
 ];
 
+/** `phrase` is what goes into the sentence. */
+const PROBLEMS: (Tr & { phrase: Tr })[] = [
+  { tr: "Çok pahalı", en: "Too expensive", phrase: { tr: "bugünkü çözümler çok pahalı", en: "today's options are too expensive" } },
+  { tr: "Çok zaman alıyor", en: "Takes too long", phrase: { tr: "bugün bu iş çok zaman alıyor", en: "it takes too much time today" } },
+  { tr: "Bulması zor", en: "Hard to find", phrase: { tr: "aranan şeyi bulmak zor", en: "it is hard to find" } },
+  { tr: "Güvenilir değil", en: "Not reliable", phrase: { tr: "bugünkü çözümler güvenilir değil", en: "today's options are not reliable" } },
+];
+
 const UNSURE: Tr = { tr: "Emin değilim", en: "Not sure" };
 
 /** Open by default until the visitor closes it once (then it stays a link). */
@@ -48,6 +56,14 @@ function subscribeClosed(l: () => void) {
   return () => closedListeners.delete(l);
 }
 
+/** Phones start with the helper closed, so the start button is close. */
+const PHONE = "(max-width: 639px)";
+function subscribePhone(l: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", l);
+  return () => query.removeEventListener("change", l);
+}
+
 const CHIP =
   "rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -68,8 +84,9 @@ export function IdeaHelper({
 }) {
   const { lang, t } = useLang();
   const closed = useSyncExternalStore(subscribeClosed, readClosed, () => true);
+  const phone = useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => true);
   const [manual, setManual] = useState<boolean | null>(null);
-  const open = manual ?? (!closed && ideaEmpty);
+  const open = manual ?? (!closed && !phone && ideaEmpty);
   const setOpen = (value: boolean) => {
     setManual(value);
     writeClosed(!value);
@@ -77,14 +94,19 @@ export function IdeaHelper({
   const [what, setWhat] = useState("");
   const [who, setWho] = useState("");
   const [problem, setProblem] = useState("");
+  const [problemDetail, setProblemDetail] = useState("");
 
   const pick = (item: Tr) => item[lang];
   const unsure = pick(UNSURE);
 
+  const problemPhrase = PROBLEMS.find((item) => pick(item) === problem)?.phrase;
+  // The visitor's own words win over the ready answer.
+  const problemText = problemDetail.trim() || (problemPhrase ? pick(problemPhrase) : "");
+
   function compose(): string {
     const parts: string[] = [];
     if (what && what !== unsure) parts.push(t(`Bir ${what.toLocaleLowerCase("tr")} geliştirmek istiyorum.`, `I want to build a ${what.toLowerCase()}.`));
-    if (problem.trim()) parts.push(t(`Çözdüğü sorun: ${problem.trim()}`, `The problem it solves: ${problem.trim()}`).replace(/([^.!?])$/, "$1."));
+    if (problemText) parts.push(t(`Çözdüğü sorun: ${problemText}`, `The problem it solves: ${problemText}`).replace(/([^.!?])$/, "$1."));
     if (who && who !== unsure) parts.push(t(`Hedef kullanıcılar: ${who.toLocaleLowerCase("tr")}.`, `Target users: ${who.toLowerCase()}.`));
     return parts.join(" ");
   }
@@ -145,24 +167,23 @@ export function IdeaHelper({
         {chips(WHAT, what, setWhat)}
       </fieldset>
 
-      <div className="mt-4">
-        <label htmlFor="idea-problem" className="text-xs font-semibold text-ink">
+      <fieldset className="mt-4">
+        <legend className="text-xs font-semibold text-ink">
           2. {t("Hangi sorunu çözüyor?", "Which problem does it solve?")}
-        </label>
-        <p className="text-xs text-ink-faint">
-          {t("İpucu: İnsanlar bugün neyi zor, pahalı ya da yavaş yapıyor?", "Hint: what do people find hard, costly or slow today?")}
-        </p>
+        </legend>
+        {chips(PROBLEMS, problem, setProblem)}
         <input
           data-clarity-mask="true"
           id="idea-problem"
-          value={problem}
+          aria-label={t("Kendi cümlenle yaz (isteğe bağlı)", "In your own words (optional)")}
+          value={problemDetail}
           maxLength={200}
           disabled={disabled}
-          onChange={(e) => setProblem(e.target.value)}
-          placeholder={t("Örn: bitki hastalığını fark etmek geç oluyor", "E.g. plant diseases are noticed too late")}
+          onChange={(e) => setProblemDetail(e.target.value)}
+          placeholder={t("Ya da kendi cümlenle yaz (isteğe bağlı)", "Or write it yourself (optional)")}
           className="mt-2 block w-full rounded-ctl border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-brand"
         />
-      </div>
+      </fieldset>
 
       <fieldset className="mt-4">
         <legend className="text-xs font-semibold text-ink">3. {t("Kimin için?", "Who is it for?")}</legend>

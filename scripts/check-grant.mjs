@@ -362,11 +362,11 @@ await check("merge: competitor retry keeps the grants", () => {
   assert(merged.grant === grantResult && merged.competitors.length === 1 && !merged.agentErrors, "grants kept");
 });
 
-await check("demo data: fictional programs only, example.com links, both languages", async () => {
+await check("sample data: real programs with https sources, both languages", async () => {
   for (const lang of ["tr", "en"]) {
     const g = await mockProvider.runGrantResearch({ ...request, language: lang });
-    assert(g.programs.length === 3 && g.programs.every((p) => p.name.startsWith("Demo")), `${lang}: demo names`);
-    assert(g.programs.every((p) => p.sources.every((s) => s.url.startsWith("https://example.com/"))), `${lang}: example.com`);
+    assert(g.programs.length === 3, `${lang}: three programs`);
+    assert(g.programs.every((p) => p.sources.every((s) => s.url.startsWith("https://") && !s.url.includes("example.com"))), `${lang}: real sources`);
     assert(g.programs.some((p) => p.possiblyClosed) && g.programs.some((p) => p.amount === null), `${lang}: shows both states`);
   }
 });

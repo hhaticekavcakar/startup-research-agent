@@ -1,34 +1,34 @@
 import { L } from "@/components/i18n/Language";
 
 /**
- * Static, clearly labelled sample of what a report looks like.
- * Everything here is fictional demo content — not a real research result.
+ * Static, clearly labelled preview of the sample report (lib/research/mock-data.ts):
+ * a real idea, real competitors and sources, prepared by hand on 17 December 2026.
  */
 const SAMPLE = [
   {
-    name: "Demo Rakip A",
-    desc: { tr: "Fotoğraftan sorun tespiti yapan mobil uygulama.", en: "Mobile app that detects problems from photos." },
+    name: "Ünipazarı",
+    desc: { tr: "İkinci el pazarı, etkinlikler ve kulüpler tek uygulamada.", en: "Second-hand market, events and clubs in one app." },
     price: { tr: "Freemium", en: "Freemium" },
     refs: "[1]",
   },
   {
-    name: "Demo Rakip B",
-    desc: { tr: "Sensör verisiyle izleme yapan B2B platform.", en: "B2B platform that monitors with sensor data." },
-    price: { tr: "Kurumsal", en: "Enterprise" },
-    refs: "[2] [3]",
+    name: "UniGo",
+    desc: { tr: "Ders kitaplarını kampüste parasız takas etme.", en: "Swap textbooks on campus without money." },
+    price: { tr: "Ücretsiz", en: "Free" },
+    refs: "[2]",
   },
   {
-    name: "Demo Rakip C",
-    desc: { tr: "Çevrimdışı çalışan basit mobil uygulama.", en: "Simple mobile app that works offline." },
+    name: "KampüsX",
+    desc: { tr: "Öğrenciler arasında konum bazlı satış ve takas.", en: "Location-based sales and swaps between students." },
     price: null,
-    refs: "[4]",
+    refs: "[5]",
   },
 ] as const;
 
 export function ExampleReport() {
   return (
     <aside
-      aria-label="Sample report view (fictional demo data) / Örnek rapor görünümü (kurgusal demo verisi)"
+      aria-label="Sample report preview / Örnek rapor önizlemesi"
       className="float-card rounded-card border-[1.5px] border-line-strong bg-surface p-5 shadow-hard-lg sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -38,13 +38,13 @@ export function ExampleReport() {
           </p>
           <p className="mt-0.5 text-sm text-ink-soft">
             <L
-              tr="Bitki hastalığı tespit uygulaması · Türkiye"
-              en="Plant disease detection app · Turkey"
+              tr="İkinci el ders kitabı uygulaması · Türkiye"
+              en="Second-hand textbook app · Turkey"
             />
           </p>
         </div>
         <span className="rounded-ctl border border-line px-2.5 py-1 font-mono text-[11px] font-medium text-ink-faint">
-          <L tr="ÖRNEK RAPOR · DEMO" en="SAMPLE REPORT · DEMO" />
+          <L tr="ÖRNEK RAPOR" en="SAMPLE REPORT" />
         </span>
       </div>
 
@@ -54,16 +54,16 @@ export function ExampleReport() {
           <L tr="KISA HÜKÜM" en="IN SHORT" />
         </p>
         <p className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-ink">
-          <span aria-hidden className="size-2.5 rounded-full bg-mark" />
-          <L tr="Rekabet orta düzeyde" en="Moderate competition" />
+          <span aria-hidden className="size-2.5 rounded-full bg-brand" />
+          <L tr="Kalabalık pazar" en="Crowded market" />
           <span className="font-sans text-sm font-medium text-ink-soft">
             · <L tr="5 rakip" en="5 competitors" />
           </span>
         </p>
         <p className="mt-1 text-[13px] leading-5 text-ink-soft">
           <L
-            tr="Fırsatın: çevrimdışı çalışan, Türkçe bir uygulama henüz yok."
-            en="Your opening: no offline app in Turkish yet."
+            tr="Fırsatın: ders koduna göre kitap arama, baktığımız rakiplerin tanıtımında yok."
+            en="Your opening: the rivals we checked do not mention book search by course code."
           />
         </p>
       </div>

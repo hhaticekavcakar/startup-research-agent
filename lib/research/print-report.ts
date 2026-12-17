@@ -382,7 +382,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   <h1>${esc(t("Rivalfolio araştırma raporu", "Rivalfolio research report"))}</h1>
   <p class="meta">${esc(t("Pazar", "Market"))}: ${esc(getMarketLabel(req.targetMarket, lang))}
     · ${esc(t("Tarih", "Date"))}: ${esc(date)}
-    · ${esc(result.dataOrigin === "mock" ? t("Demo verisi (gerçek araştırma değil)", "Demo data (not real research)") : t("Yapay zekâ + web araması", "AI + web search"))}</p>
+    · ${esc(result.dataOrigin === "mock" ? t("Demo rapor", "Demo report") : t("Yapay zekâ + web araması", "AI + web search"))}</p>
   <div class="idea"><p class="label">${esc(t("Araştırılan fikir", "Researched idea"))}</p><p>${esc(req.idea)}</p></div>
 
   <section><h2>${esc(t("Özet", "Summary"))}</h2><p>${esc(result.summary)}</p></section>

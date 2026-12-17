@@ -159,16 +159,14 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
   const { t } = useLang();
   return (
     <article className="flex h-full flex-col rounded-card border border-line-strong bg-surface p-5 shadow-hard-sm">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <span className="font-mono text-xs text-ink-faint">
-            {String(position).padStart(2, "0")}
-          </span>
-          <h4 className="mt-0.5 break-words font-display text-2xl font-bold leading-tight tracking-tight text-ink">
-            {competitor.name}
-          </h4>
+      <header>
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-xs text-ink-faint">{String(position).padStart(2, "0")}</span>
+          <VerificationBadge status={competitor.verification} />
         </div>
-        <VerificationBadge status={competitor.verification} />
+        <h4 className="mt-1 break-words font-display text-2xl font-bold leading-tight tracking-tight text-ink">
+          {competitor.name}
+        </h4>
       </header>
 
       <p className="mt-3 text-sm leading-6 text-ink-soft">{competitor.description}</p>
@@ -178,12 +176,15 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
         <h5 className={SECTION_LABEL}>{t("Fiyatlandırma", "Pricing")}</h5>
         {competitor.pricing ? (
           <p className="mt-2 text-sm leading-6 text-ink-soft">
-            <span className="mr-2 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
-              {t(
-                PRICING_MODEL_LABELS[competitor.pricing.model].tr,
-                PRICING_MODEL_LABELS[competitor.pricing.model].en,
-              )}
-            </span>
+            {/* "Unknown" next to a known price detail would only confuse. */}
+            {(competitor.pricing.model !== "unknown" || !competitor.pricing.details.trim()) && (
+              <span className="mr-2 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
+                {t(
+                  PRICING_MODEL_LABELS[competitor.pricing.model].tr,
+                  PRICING_MODEL_LABELS[competitor.pricing.model].en,
+                )}
+              </span>
+            )}
             {![
               PRICING_MODEL_LABELS[competitor.pricing.model].tr,
               PRICING_MODEL_LABELS[competitor.pricing.model].en,

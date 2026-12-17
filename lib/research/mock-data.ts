@@ -1,307 +1,353 @@
 /**
- * DEMO / MOCK DATA — NOT REAL RESEARCH.
+ * SAMPLE REPORT — real research, prepared by hand.
  *
- * Every competitor below is fictional. Names, prices and features are invented
- * for the Week 1 interface prototype. All source links point to example.com,
- * a domain reserved for documentation. Replace this module with a real
- * provider (see lib/research/providers) once the AI backend is ready.
+ * One fixed idea (second-hand textbooks on campus), researched on
+ * 17 December 2026 from public web pages; every finding links to its page.
+ * It is shown for every sample request, whatever the visitor typed, so the
+ * report carries its own idea (SAMPLE_IDEA) and date. Prices, dates and apps
+ * change: re-check the sources when updating this file.
  */
 import type {
   Competitor,
   GrantResearchResult,
-  MarketFinding,
   InterviewQuestion,
+  MarketFinding,
   MarketResearchResult,
+  SourceLink,
   SwotAnalysis,
 } from "./types";
 
+export const SAMPLE_IDEA =
+  "Üniversite öğrencilerinin ikinci el ders kitaplarını kampüs içinde alıp satabildiği bir pazaryeri uygulaması kurmak istiyorum.";
+
+/** The day the sample was researched. */
+export const SAMPLE_DATE = "2026-12-17T12:00:00.000Z";
+
+export const SAMPLE_SUMMARY =
+  "İkinci el ders kitabı için talep gerçek: öğrenciler fiyatlar yüzünden kitap alamıyor ya da fotokopiye yöneliyor. Ama kampüse özel en az beş uygulama aynı öğrencilere sesleniyor. Hepsi genel eşya satıyor; derse göre doğru kitabı bulmaya odaklanan birini görmedik.";
+
+const SRC = {
+  unip: { title: "Ünipazarı — resmî site", url: "https://unipazari.com/" },
+  unigo: { title: "UniGo — resmî site", url: "https://www.unigoasu.com/" },
+  esinti: { title: "Esinti — App Store sayfası", url: "https://apps.apple.com/us/app/esinti/id6831756020" },
+  unimarket: { title: "UniMarket — App Store sayfası", url: "https://apps.apple.com/us/app/unimarket/id6752544491" },
+  kampusx: { title: "KampüsX — resmî site", url: "https://kampusx.app/" },
+  dolap: { title: "Ticimax — Dolap komisyon oranları", url: "https://www.ticimax.com/blog/dolap-komisyon-oranlari" },
+  senden: { title: "SendenBenden — App Store sayfası", url: "https://apps.apple.com/tr/app/sendenbenden/id6510969423" },
+  forum: { title: "DonanımHaber — ikinci el kitap konusu (2024)", url: "https://forum.donanimhaber.com/okunmus-2-el-kitaplari-hangi-siteden-alabilirim--158681849" },
+  sabanci: { title: "gazeteSU — Salgitsin haberi (2020)", url: "https://gazetesu.sabanciuniv.edu/en/student-develops-online-platform-second-hand-selling-universities" },
+  bianet: { title: "Bianet — öğrenciler ders kitaplarına ulaşamıyor (2022)", url: "https://bianet.org/haber/universite-ogrencileri-temel-ders-kitaplarina-ulasamiyor-269323" },
+  evrensel: { title: "Evrensel — İÜ hazırlık kitapları (Ekim 2026)", url: "https://www.evrensel.net/haber/6004936/iu-de-hazirlik-kitaplari-cep-yakiyor-ogrenci-ucuz-kitap-almasin-diye-kod-oyunu" },
+  kdk: { title: "Memurlar.net — KDK ders kitabı kararı (Nisan 2026)", url: "https://www.memurlar.net/haber/1163785/kdk-dan-16-bin-tl-lik-universite-ders-kitabi-icin-tavsiye-karari.html" },
+  trt: { title: "TRT Haber — YÖK öğrenci sayıları (2025)", url: "https://www.trthaber.com/haber/egitim/yuksekogretimde-67-milyon-ogrenci-egitim-goruyor-925192.html" },
+  eko: { title: "Ekonomist — ikinci el pazarı", url: "https://www.ekonomist.com.tr/makale/ikinci-el-in-altin-cagi-63204" },
+  itu: { title: "İTÜ Çekirdek — 2027 başvuruları", url: "https://basvuru.itucekirdek.com/tr" },
+  bigg: { title: "TÜBİTAK — BiGG Yatırım 2026-2 çağrısı", url: "https://tubitak.gov.tr/tr/duyuru/turkiyenin-ilk-yatirim-tabanli-girisimcilik-destek-programi-olan-bigg-yatirim-programinin-2026-2-cagrisi-acildi" },
+  kosgeb: { title: "Türkgün — KOSGEB destek şartları (Kasım 2026)", url: "https://www.turkgun.com/ekonomi/kosgeb-225-milyon-tl-girisimci-destegi-basvuru/417317" },
+} satisfies Record<string, SourceLink>;
+
+/** True from the day after `date`, so an old deadline is never shown as open. */
+const isPast = (date: string) => Date.now() > Date.parse(date) + 24 * 60 * 60 * 1000;
+
+/** The first five are shown in Quick, all eight in Deep. */
 export const MOCK_COMPETITORS: Competitor[] = [
   {
-    id: "demo-competitor-a",
-    name: "Demo Rakip A",
-    description:
-      "Kurgusal örnek: Görüntü tanıma ile kullanıcıların fotoğraf yükleyerek sorun tespiti yapabildiği mobil uygulama.",
-    mainFeatures: [
-      "Fotoğraftan otomatik tespit",
-      "Topluluk forumu",
-      "Bakım hatırlatıcıları",
-    ],
-    pricing: { model: "freemium", details: "Ücretsiz temel sürüm, premium aylık abonelik (örnek)" },
-    sources: [
-      { title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" },
-    ],
+    id: "sample-unipazari",
+    name: "Ünipazarı",
+    description: "Öğrenciler için ikinci el pazar yerini kampüs etkinlikleri, işletme sayfaları ve üniversite kulüpleriyle tek uygulamada birleştiriyor.",
+    mainFeatures: ["Ders kitabı kategorisi", "Konuma göre ilan arama", "Öğrenci doğrulaması ve uygulama içi mesajlaşma"],
+    pricing: { model: "freemium", details: "Doğrulanmış öğrenciye ayda 30 ilan ücretsiz; ek haklar için ücretli planlar var" },
+    sources: [SRC.unip],
     verification: "unverified",
-    revenue: {
-      kind: "reported",
-      value: "12 milyon TL (örnek)",
-      year: "2025",
-      sourceHost: "example.com",
-      sources: [{ title: "Örnek kaynak — basın haberi", url: "https://example.com/demo-rakip-a/ciro" }],
-    },
   },
   {
-    id: "demo-competitor-b",
-    name: "Demo Rakip B",
-    description:
-      "Kurgusal örnek: Kurumsal müşterilere yönelik, sensör verisi ve yapay zekâ ile izleme yapan B2B platform.",
-    mainFeatures: [
-      "Sensör entegrasyonu",
-      "Yönetim paneli ve raporlama",
-      "Uzman danışmanlık",
-    ],
-    pricing: { model: "enterprise", details: "Teklif üzerine fiyatlandırma (örnek)" },
-    sources: [
-      { title: "Örnek kaynak — şirket web sitesi", url: "https://example.com/demo-rakip-b" },
-      { title: "Örnek kaynak — basın bülteni", url: "https://example.com/demo-rakip-b/basin" },
-    ],
+    id: "sample-unigo",
+    name: "UniGo",
+    description: "Öğrencilerin ders kitaplarını ve kampüs eşyalarını para kullanmadan takas ettiği platform.",
+    mainFeatures: ["Ders kitabı ve laboratuvar önlüğü takası", "Belirlenmiş kampüs teslim noktaları", "Öğrenci e-postasıyla doğrulama"],
+    pricing: { model: "free", details: "Kargo ve komisyon yok" },
+    sources: [SRC.unigo],
     verification: "unverified",
-    revenue: {
-      kind: "estimate",
-      value: "4,5 milyon USD (örnek)",
-      year: null,
-      sourceHost: "example.com",
-      sources: [{ title: "Örnek kaynak — şirket veri sitesi tahmini", url: "https://example.com/demo-rakip-b/tahmin" }],
-    },
   },
   {
-    id: "demo-competitor-c",
-    name: "Demo Rakip C",
-    description:
-      "Kurgusal örnek: Çiftçilere yönelik, çevrimdışı kullanım odaklı basit bir mobil uygulama.",
-    mainFeatures: ["Çevrimdışı çalışma", "Yerel dil desteği", "Basit arayüz"],
+    id: "sample-esinti",
+    name: "Esinti",
+    description: "Yurtta ve kampüste yaşayan öğrencilere özel, kimliği gizli tutan ikinci el pazaryeri.",
+    mainFeatures: ["Kitap, giyim, ev aleti ve elektronik ilanları", "Yalnızca .edu.tr e-postasıyla kayıt", "Satıcı puanlama"],
+    pricing: { model: "free", details: "Komisyon bilgisi bulunamadı" },
+    sources: [SRC.esinti],
+    verification: "unverified",
+  },
+  {
+    id: "sample-unimarket",
+    name: "UniMarket",
+    description: "Üniversite e-postasıyla girilen, kampüs içi alışverişe odaklı ilan uygulaması.",
+    mainFeatures: ["Kendi üniversitendeki ilanları filtreleme", "Anlık mesajlaşma", "Favoriler"],
+    pricing: { model: "free", details: "Komisyon bilgisi bulunamadı" },
+    sources: [SRC.unimarket],
+    verification: "unverified",
+  },
+  {
+    id: "sample-kampusx",
+    name: "KampüsX",
+    description: "Öğrencilerin ikinci el ürünleri sattığı ve takas ettiği, konum bazlı pazar yeri.",
+    mainFeatures: ["Satış ve takas birlikte", "Anlık mesajlaşma", "Konum bazlı alışveriş"],
     pricing: null,
-    sources: [
-      { title: "Örnek kaynak — uygulama mağazası sayfası", url: "https://example.com/demo-rakip-c" },
-    ],
+    sources: [SRC.kampusx],
     verification: "unverified",
-    revenue: null,
+  },
+  {
+    id: "sample-dolap",
+    name: "Dolap",
+    description: "Trendyol'a ait, geniş kitleli genel ikinci el alışveriş uygulaması.",
+    mainFeatures: ["Geniş kullanıcı kitlesi", "Alıcı öder kargo seçeneği"],
+    pricing: { model: "unknown", details: "Komisyon: 100–249 TL arası ürünlerde 9,99 TL, 500–3.499 TL arasında %5" },
+    sources: [SRC.dolap, SRC.eko],
+    verification: "unverified",
+  },
+  {
+    id: "sample-sendenbenden",
+    name: "SendenBenden",
+    description: "Giyimden elektroniğe ve kitaba kadar her ürüne açık genel ikinci el uygulaması.",
+    mainFeatures: ["Satıcıyla doğrudan mesajlaşma", "Kendi mağazanı oluşturma"],
+    pricing: { model: "free", details: "Komisyon bilgisi bulunamadı" },
+    sources: [SRC.senden],
+    verification: "unverified",
+  },
+  {
+    id: "sample-nadirkitap",
+    name: "Nadir Kitap",
+    description: "Sahafların kitap sattığı site; forumda en çok önerilen ikinci el kitap adresi.",
+    mainFeatures: ["Sahaflardan geniş kitap seçkisi", "Kargoyla teslim"],
+    pricing: null,
+    sources: [SRC.forum],
+    verification: "unverified",
   },
 ];
 
-/** Fictional competitor weaknesses (demo). */
 export const MOCK_GAPS: MarketFinding[] = [
-  {
-    text: "Kurgusal örnek: Demo Rakip A internet olmadan çalışmıyor.",
-    sources: [{ title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" }],
-  },
-  { text: "Kurgusal örnek: Hiçbir rakip yerel dil desteği sunmuyor.", sources: [] },
+    { text: "İncelediğimiz kampüs uygulamaları her eşyayı satıyor; tanıtımlarında ders koduna ya da ISBN'e göre kitap arama görmedik.", sources: [SRC.unip, SRC.unimarket, SRC.esinti] },
+    { text: "Nadir Kitap'ta kargo ücretini alıcı ödüyor; kullanıcılar bunu pahalı buluyor.", sources: [SRC.forum] },
 ];
 
 export const MOCK_MISSING_DATA: string[] = [
-  "Rakiplerin pazar payı verileri (demo modunda araştırılmadı)",
-  "Demo Rakip C için fiyatlandırma bilgisi bulunamadı",
-  "Kullanıcı yorumları ve puanları (gerçek araştırma ile eklenecek)",
+  "Rakiplerin kullanıcı sayıları ve pazar payları bulunamadı",
+  "KampüsX ve Nadir Kitap için komisyon bilgisi bulunamadı",
+  "Rakiplerin ciroları bu örnekte araştırılmadı",
 ];
 
-/**
- * Fictional market research for the demo. Every segment, finding and figure is
- * invented; the two market-size entries deliberately differ in scope and year
- * to show that such figures are never combined. One finding has no source to
- * show how a missing source is displayed.
- */
-const DEMO_REPORT = { title: "Örnek kaynak — pazar raporu", url: "https://example.com/demo-pazar-raporu" };
-const DEMO_SURVEY = { title: "Örnek kaynak — kullanıcı anketi", url: "https://example.com/demo-anket" };
-const DEMO_NEWS = { title: "Örnek kaynak — sektör haberi", url: "https://example.com/demo-haber" };
-
 export const MOCK_MARKET: MarketResearchResult = {
-  status: "partial",
-  summary:
-    "Kurgusal örnek: Bu bölümdeki bilgiler arayüzü göstermek için uydurulmuştur ve gerçek bir pazar araştırması değildir.",
+  status: "completed",
+  summary: "Türkiye'de örgün öğretimde 3,7 milyon öğrenci var ve ders kitabı fiyatları öğrencileri ikinci ele yönlendiriyor. Talep gerçek, ama kampüse özel birkaç uygulama bu alana çoktan girdi. Fark yaratacak nokta genel eşya değil, doğru kitabı doğru derste bulmak.",
   segments: [
-    {
-      name: "Demo Segment: küçük ölçekli çiftçiler",
-      description: "Kurgusal örnek: Sınırlı arazide çalışan, akıllı telefon kullanan üreticiler.",
-      sources: [DEMO_SURVEY],
-    },
-    {
-      name: "Demo Segment: tarım kooperatifleri",
-      description: "Kurgusal örnek: Üyeleri adına teknoloji satın alan, toplu karar veren yapılar.",
-      sources: [DEMO_REPORT],
-    },
+    { name: "Kitabı zorunlu olan lisans öğrencileri", description: "Her dönem başında belirli ders kitaplarını bulması gereken öğrenciler. Örgün lisansta 2,57 milyon öğrenci var.", sources: [SRC.trt] },
+    { name: "Hazırlık sınıfı öğrencileri", description: "Pahalı yabancı dil setleri alan ve sonraki yıl onları kullanmayan öğrenciler.", sources: [SRC.evrensel] },
+    { name: "Dönem sonunda kitabını elden çıkaranlar", description: "Okunmuş kitabını aynı şehirde elden satmak isteyenler; forumda bunu nereden yapabileceklerini soruyorlar.", sources: [SRC.forum] },
   ],
   needs: [
-    { text: "Kurgusal örnek: Hastalığın erken evrede fark edilmesi.", sources: [DEMO_SURVEY] },
-    { text: "Kurgusal örnek: Yerel dilde ve çevrimdışı kullanılabilen araçlar.", sources: [DEMO_REPORT] },
+    { text: "Ders kitabına uygun fiyatla ulaşmak: öğrenciler fiyat yüzünden kitabı alamadan dönüyor ya da fotokopi çektiriyor.", sources: [SRC.bianet] },
+    { text: "İkinci el kitabı kolay bulmak: satıcılar ikinci el bulmanın çok zor olduğunu söylüyor.", sources: [SRC.bianet] },
+    { text: "Kitabı kargo ödemeden, aynı şehirde elden teslim almak.", sources: [SRC.forum] },
   ],
   trends: [
-    { text: "Kurgusal örnek: Tarımda akıllı telefon kullanımının artması.", sources: [DEMO_NEWS] },
-    { text: "Kurgusal örnek: Kamu destekli dijital tarım programları.", sources: [DEMO_REPORT, DEMO_NEWS] },
+    { text: "İkinci el e-ticaret büyüyor: 2025–2029 arasında yılda yüzde 12 büyüme bekleniyor.", sources: [SRC.eko] },
+    { text: "Kampüse özel, öğrenci e-postasıyla girilen uygulamalar çoğalıyor: Esinti'nin ilk sürümü Kasım 2026'da çıktı.", sources: [SRC.esinti, SRC.unimarket] },
+    { text: "Bazı derslerde kitaplar kişiye özel dijital kodla satılıyor.", sources: [SRC.evrensel, SRC.kdk] },
   ],
   opportunities: [
-    { text: "Kurgusal örnek: Kooperatifler üzerinden toplu satış.", sources: [DEMO_REPORT] },
+    { text: "Ders ve dönem bazlı kitap eşleştirme, genel eşya satan rakiplerden ayrışmanın en net yolu.", sources: [SRC.unip, SRC.unimarket] },
+    { text: "Kargo şikâyeti, kampüs içinde elden teslimi güçlü bir vaade dönüştürüyor.", sources: [SRC.forum] },
   ],
   barriers: [
-    { text: "Kurgusal örnek: Köylerde zayıf internet bağlantısı.", sources: [DEMO_SURVEY] },
-    { text: "Kurgusal örnek: Müşteri edinme maliyetinin yüksek olması.", sources: [] },
+    { text: "Alıcı ve satıcıyı aynı anda toplamak gerekiyor; beş kampüs uygulaması aynı öğrencilere sesleniyor.", sources: [SRC.unip, SRC.unigo, SRC.esinti] },
+    { text: "UniGo takası ücretsiz ve komisyonsuz sunduğu için komisyon almak zor olabilir.", sources: [SRC.unigo] },
   ],
   risks: [
-    { text: "Kurgusal örnek: Çiftçilerin ödeme yapma istekliliği belirsiz.", sources: [DEMO_SURVEY] },
-    { text: "Kurgusal örnek: Güçlü bir rakibin ücretsiz sürüm sunması.", sources: [] },
+    { text: "Kişiye özel kodlu kitaplar ikinci el satışı doğrudan engelliyor.", sources: [SRC.evrensel, SRC.kdk] },
+    { text: "Benzer bir platform olan Salgitsin 2020'de 500 kullanıcıyı geçti, ama haberdeki App Store bağlantısı artık açılmıyor.", sources: [SRC.sabanci] },
   ],
   marketSize: [
     {
-      value: "Kurgusal 1,2 milyar ₺",
-      scope: "Demo kapsamı: Türkiye, tarım mobil uygulamaları",
-      period: "2024 (kurgusal)",
-      growth: "Yıllık %9 (kurgusal)",
-      sources: [DEMO_REPORT],
+      value: "1,63 milyar dolar",
+      scope: "Türkiye, tüm ikinci el e-ticaret (yalnızca kitap değil)",
+      period: "2024",
+      growth: "2025–2029 arası yılda %12 (tahmin)",
+      sources: [SRC.eko],
     },
     {
-      value: "Kurgusal 480 milyon ₺",
-      scope: "Demo kapsamı: Türkiye, yalnızca bitki sağlığı uygulamaları",
-      period: "2023 (kurgusal)",
+      value: "9 milyar 800 milyon TL",
+      scope: "Türkiye, Ticaret Bakanlığı'na göre ikinci el satış işlem hacmi",
+      period: "2024",
       growth: null,
-      sources: [DEMO_NEWS],
+      sources: [SRC.eko],
     },
   ],
-  missingData: [
-    "1 bulgu için web kaynağı bulunamadı",
-    "Pazar büyüklüğü için güncel (2025) rakam bulunamadı (demo modunda araştırılmadı)",
-  ],
+  missingData: ["Yalnızca ikinci el ders kitabı pazarının büyüklüğü bulunamadı"],
 };
-
-/**
- * Fictional grant programs for the demo. Names, amounts and dates are invented
- * (never real program names). One program has no amount and one is marked
- * "possibly closed" to show how those states are displayed.
- */
-const DEMO_CALL = { title: "Örnek kaynak — destek programı çağrısı", url: "https://example.com/demo-hibe-cagrisi" };
-const DEMO_ACCELERATOR = { title: "Örnek kaynak — hızlandırıcı programı", url: "https://example.com/demo-hizlandirici" };
-const DEMO_CONTEST = { title: "Örnek kaynak — girişim yarışması", url: "https://example.com/demo-yarisma" };
 
 export const MOCK_GRANT: GrantResearchResult = {
   status: "completed",
-  summary:
-    "Kurgusal örnek: Bu bölümdeki programlar arayüzü göstermek için uydurulmuştur; gerçek hibe veya destek programı değildir.",
+  summary: "Fikre en uygun açık program İTÜ Çekirdek'in Pazaryeri & Platformlar dikeyi. TÜBİTAK BiGG ve KOSGEB'in 2026 dönemleri kapandı; yeni takvimlerini takip et.",
   programs: [
     {
-      name: "Demo Girişim Hibesi",
-      provider: "Kurgusal Kalkınma Kurumu",
-      kind: "grant",
-      amount: "Kurgusal 500.000 ₺",
-      deadline: "Sürekli açık (kurgusal)",
-      eligibility: "Kurgusal örnek: Kuruluşunun ilk iki yılındaki teknoloji girişimleri.",
-      fit: "Kurgusal örnek: Fikir, programın desteklediği dijital tarım alanında.",
-      possiblyClosed: false,
-      sources: [DEMO_CALL],
-    },
-    {
-      name: "Demo Öğrenci Hızlandırıcısı",
-      provider: "Kurgusal Üniversite Teknoparkı",
+      name: "İTÜ Çekirdek — Pazaryeri & Platformlar 2027",
+      provider: "İTÜ Çekirdek Kuluçka Merkezi",
       kind: "accelerator",
       amount: null,
-      deadline: "15 Mart 2099 (kurgusal)",
-      eligibility: "Kurgusal örnek: Lisans ve yüksek lisans öğrencilerinden oluşan ekipler.",
-      fit: "Kurgusal örnek: Öğrenci ekiplerinin mobil uygulama fikirlerini destekliyor.",
-      possiblyClosed: false,
-      sources: [DEMO_ACCELERATOR],
+      deadline: "3 Ocak 2027",
+      eligibility: "Dijital pazar yeri ve platform geliştiren, teknoloji odaklı girişimler.",
+      fit: "Fikir bir öğrenci pazaryeri; program tam olarak bu alanı destekliyor.",
+      possiblyClosed: isPast("2027-01-03"),
+      sources: [SRC.itu],
     },
     {
-      name: "Demo İnovasyon Yarışması",
-      provider: "Kurgusal Teknoloji Vakfı",
-      kind: "competition",
-      amount: "Kurgusal 100.000 ₺ ödül",
-      deadline: "1 Şubat 2020 (kurgusal)",
-      eligibility: "Kurgusal örnek: Erken aşama girişimler.",
-      fit: "Kurgusal örnek: Tarım teknolojisi kategorisi var.",
+      name: "TÜBİTAK BiGG Yatırım Programı (1812) 2026-2",
+      provider: "TÜBİTAK",
+      kind: "other",
+      amount: "%3 hisse karşılığında 1.350.000 TL yatırım",
+      deadline: "30 Eylül 2026",
+      eligibility: "Uygulayıcı kuruluşların hızlandırma aşamasını tamamlayan girişimciler.",
+      fit: "Teknoloji tabanlı erken aşama fikirler için. Hızlandırma programları 2028'e kadar sürüyor.",
       possiblyClosed: true,
-      sources: [DEMO_CONTEST],
+      sources: [SRC.bigg],
+    },
+    {
+      name: "KOSGEB Girişimci Destek Programı — İş Geliştirme Desteği",
+      provider: "KOSGEB",
+      kind: "loan",
+      amount: "2.250.000 TL'ye kadar, geri ödemeli (genç girişimciye +250.000 TL)",
+      deadline: "31 Ekim 2026 (2027 takvimi açıklanmadı)",
+      eligibility: "KOSGEB'in desteklediği sektörlerde kurulmuş işletmeler.",
+      fit: "Şirketi kurduktan sonra yazılım ve personel giderlerini karşılayabilir.",
+      possiblyClosed: true,
+      sources: [SRC.kosgeb],
     },
   ],
-  missingData: ["Demo Öğrenci Hızlandırıcısı için destek tutarı bulunamadı (demo modunda araştırılmadı)"],
+  missingData: ["İTÜ Çekirdek için nakit destek tutarı başvuru sayfasında bulunamadı"],
 };
 
-/**
- * Fictional SWOT + Opportunity & Risk Matrix for the demo (Week 5). Every
- * item is invented; the sources are the same example.com demo links.
- */
 export const MOCK_ANALYSIS: SwotAnalysis = {
-  summary:
-    "Kurgusal örnek: Bu SWOT ve risk matrisi arayüzü göstermek için uydurulmuştur; gerçek bir analiz değildir.",
+  summary: "Talep kanıtlı ama alan boş değil. Genel bir kampüs pazarı yerine tek bir üniversitede, ders koduna göre kitap bulmayla başlamak en güçlü yol.",
   strengths: [
-    { text: "Kurgusal örnek: Fikir, rakiplerin sunmadığı yerel dil desteğini sunabilir.", sources: [DEMO_SURVEY] },
-    { text: "Kurgusal örnek: Çevrimdışı çalışması, internetin zayıf olduğu köylerde avantaj sağlar.", sources: [DEMO_REPORT] },
+    { text: "Yalnızca ders kitabına odaklanmak, her eşyayı satan kampüs uygulamalarından daha net bir vaat.", sources: [SRC.unip, SRC.esinti] },
+    { text: "Kampüs içi elden teslim, kargo ücretini ortadan kaldırıyor.", sources: [SRC.forum] },
   ],
   weaknesses: [
-    { text: "Kurgusal örnek: Demo Rakip A daha geniş bir özellik setiyle pazarda zaten var.", sources: [DEMO_REPORT] },
+    { text: "Talep dönem başlarında yoğunlaşıyor; yılın kalanında kullanım düşebilir.", sources: [SRC.bianet] },
+    { text: "Öğrenci doğrulaması ve mesajlaşma rakiplerde zaten var; tek başına fark yaratmaz.", sources: [SRC.unimarket, SRC.unip] },
   ],
   opportunities: [
     {
-      text: "Kurgusal örnek: Tarımda akıllı telefon kullanımı artıyor.",
-      sources: [DEMO_NEWS],
+      text: "Ders koduna göre kitap arama, incelediğimiz rakiplerin tanıtımında yok.",
+      sources: [SRC.unip, SRC.unimarket],
       impact: "high",
-      likelihood: "high",
-      reason: "Kurgusal örnek: Kaynak bunun şu an yaşandığını söylüyor ve talebi doğrudan etkiler.",
+      likelihood: "medium",
+      reason: "Doğrudan fark yaratır; ama rakipler de hızla ekleyebilir.",
     },
     {
-      text: "Kurgusal örnek: Kamu destekli dijital tarım programlarına başvurulabilir.",
-      sources: [DEMO_CALL],
+      text: "Artan kitap fiyatları öğrencileri ikinci ele yönlendiriyor.",
+      sources: [SRC.bianet],
+      impact: "high",
+      likelihood: "high",
+      reason: "Kitapçılar bunun yaşandığını söylüyor ve talebi doğrudan büyütüyor.",
+    },
+    {
+      text: "İTÜ Çekirdek'in Pazaryeri & Platformlar dikeyi fikre doğrudan uyuyor.",
+      sources: [SRC.itu],
       impact: "medium",
       likelihood: "medium",
-      reason: "Kurgusal örnek: Destek maliyeti azaltır ama fikri tek başına belirlemez.",
+      reason: "Mentorluk sağlar, ama kabul garantisi yok.",
     },
   ],
   threats: [
     {
-      text: "Kurgusal örnek: Köylerdeki zayıf internet bağlantısı kullanımı sınırlayabilir.",
-      sources: [DEMO_SURVEY],
+      text: "Aynı öğrencilere seslenen en az beş kampüs uygulaması var.",
+      sources: [SRC.unip, SRC.unigo, SRC.esinti, SRC.unimarket],
       impact: "high",
-      likelihood: "medium",
-      reason: "Kurgusal örnek: Anket bunu yaygın bir sorun olarak anlatıyor.",
+      likelihood: "high",
+      reason: "Hepsi bugün yayında ve ücretsiz kullanılabiliyor ya da indirilebiliyor.",
     },
     {
-      text: "Kurgusal örnek: Çiftçilerin ödeme yapma isteği belirsiz.",
-      sources: [DEMO_SURVEY],
+      text: "Kişiye özel dijital kodlu kitaplar yeniden satılamıyor.",
+      sources: [SRC.evrensel, SRC.kdk],
+      impact: "high",
+      likelihood: "medium",
+      reason: "Şimdilik belirli derslerde görülüyor, ama yayılırsa arzı keser.",
+    },
+    {
+      text: "Komisyonsuz takas sunan UniGo, gelir modelini zorlaştırabilir.",
+      sources: [SRC.unigo],
       impact: "medium",
-      likelihood: "low",
-      reason: "Kurgusal örnek: Kaynak yalnızca bir olasılık olarak anıyor.",
+      likelihood: "medium",
+      reason: "Öğrenciler ücretsiz seçeneği tercih edebilir.",
     },
   ],
   basedOn: ["competitor", "market", "grant"],
 };
 
 /**
- * Deep Analysis demo: pretend search result text of a few demo sources, so the
- * demo shows verbatim quotes. Fictional, like everything in this file.
+ * Deep Analysis: passages copied word for word from the source pages.
+ * The quote picker chooses from these; it never writes its own.
  */
 export const MOCK_SNIPPETS: Record<string, string> = {
-  "https://example.com/demo-rakip-a":
-    "Kurgusal örnek kaynak metni. Demo Rakip A, kullanıcıların fotoğraf yükleyerek sorun tespiti yapabildiği bir mobil uygulamadır. Uygulama internet olmadan çalışmıyor; çevrimdışı mod henüz yok. Topluluk forumu ve bakım hatırlatıcıları ücretsiz sürümde de var.",
-  "https://example.com/demo-anket":
-    "Kurgusal anket özeti. Katılımcıların çoğu hastalığın erken evrede fark edilmesini en önemli ihtiyaç olarak gösterdi. Köylerde zayıf internet bağlantısı, uygulamaların kullanımını zorlaştırıyor. Çiftçilerin ödeme yapma istekliliği ise belirsiz kaldı.",
-  "https://example.com/demo-pazar-raporu":
-    "Kurgusal pazar raporu. Yerel dilde ve çevrimdışı kullanılabilen araçlara talep artıyor. Kooperatifler üzerinden toplu satış, küçük üreticilere ulaşmanın en hızlı yolu olarak öne çıkıyor. Kamu destekli dijital tarım programları da yaygınlaşıyor.",
-  "https://example.com/demo-haber":
-    "Kurgusal sektör haberi. Tarımda akıllı telefon kullanımının artması, dijital araçların benimsenmesini hızlandırıyor.",
+  [SRC.unip.url]:
+    "Doğrulanmış öğrenciler ayda 30 ilanı ücretsiz yayınlar. Ders kitabından mini buzdolabına, bisikletten grafik tablete. Ünipazarı ile öğrenciler ikinci el eşyalarını alıp satar, kampüs etkinliklerini keşfeder ve etkinliklerde yeni arkadaşlar edinir, çevredeki işletmelerin sayfalarını ve kampanyalarını görür, üniversite kulüplerinin duyurularını takip eder.",
+  [SRC.unigo.url]:
+    "Ders kitapları, amfi notları, laboratuvar gereçleri ve elektronikleri kampüs içinde komisyonsuz takas edin. Kargo beklemeden, kampüsteki belirlenmiş kütüphane ve fakülte teslim noktalarında elden güvenle teslim alın.",
+  [SRC.esinti.url]:
+    "Esinti, yurtta ve kampüste yaşayan üniversite öğrencileri için tasarlanmış, doğrulanmış üyelere özel ikinci el pazaryeridir. Kayıt yalnızca .edu.tr uzantılı öğrenci e-postasıyla yapılır.",
+  [SRC.unimarket.url]:
+    "Sadece üniversite e-postası ile kayıt olabilen kullanıcılar sayesinde, güvenilir bir topluluk içinde alışveriş yapabilirsiniz. Kategorilere göre arama yapın, fiyat aralığı belirleyin veya sadece kendi üniversitenizdeki ilanları görüntüleyin.",
+  [SRC.kampusx.url]:
+    "KampüsX ile öğrenciler ikinci el ürünleri güvenle paylaşır, anlık mesajlaşır ve konum bazlı alışveriş ve takas yapar.",
+  [SRC.dolap.url]:
+    "Alıcı öder kargo seçeneği ve 2000 TL üstü ürünlerde sabit komisyon uygulanmaktadır.",
+  [SRC.senden.url]:
+    "Giyimden elektroniğe, mobilyadan kitaplara kadar geniş bir ürün yelpazesi.",
+  [SRC.forum.url]:
+    "Nadir kitap. Tek sorun kargo ücretleri pahalı ve sen ödüyorsun.",
+  [SRC.sabanci.url]:
+    "The platform launched at Sabancı University and quickly reached more than 500 users.",
+  [SRC.bianet.url]:
+    "okul kitaplarını almaya gelen üniversite öğrencileri, artan fiyatlar nedeniyle ya kitaplarını alamadan geri dönüyor ya da fotokopisini çektirmek zorunda kalıyor. İkinci el bulmak çok zor, bütün öğrenciler ikinci ele yöneliyor.",
+  [SRC.evrensel.url]:
+    "Böylece her öğrenci kitapları, üniversitenin kendi anlaştığı kitabevi üzerinden almak zorunda kalacak.",
+  [SRC.trt.url]:
+    "Örgün öğretimde kayıtlı 3 milyon 714 bin 449 öğrencinin 2 milyon 571 bin 297'si lisans, 1 milyon 143 bin 152'si ön lisans programlarında bulunuyor.",
+  [SRC.eko.url]:
+    "2024 yılı itibarıyla Türkiye’deki ikinci el e-ticaret pazarı büyüklüğü 1,63 milyar dolara ulaştı. 2025–2029 arasındaki dönem için de yüzde 12 büyüyeceği ifade ediliyor.",
+  [SRC.itu.url]:
+    "dijital pazar yerleri ve platformlar sunarak geniş bir yelpazede ürün ve hizmet alışverişine yönelik inovatif ve teknoloji odaklı çözümler üretiyorsa hemen başvur!",
+  [SRC.bigg.url]:
+    "TÜBİTAK BiGG Fonu tarafından %3 hisse karşılığında 1.350.000 TL yatırım yapılacaktır.",
+  [SRC.kosgeb.url]:
+    "KOSGEB'in yenilenen programında İş Geliştirme Desteği üst limiti 2 milyon 250 bin TL olarak belirlendi. Destek oranı yüzde 80 olarak uygulanıyor ve bu destek geri ödemeli olarak sağlanıyor.",
 };
 
-const DEMO_SURVEY_Q = { title: "Örnek kaynak — kullanıcı anketi", url: "https://example.com/demo-anket" };
-
-/** Deep Analysis demo: customer interview questions. Fictional. */
 export const MOCK_INTERVIEW: InterviewQuestion[] = [
   {
-    question: "Kurgusal örnek: Bitkide bir hastalığı en son ne zaman fark ettiniz ve o an ne yaptınız?",
-    basedOn: "Kurgusal örnek: Hastalığın erken evrede fark edilmesi.",
-    sources: [DEMO_SURVEY_Q],
+    question: "Son aldığın ders kitabını nereden, ne kadara aldın?",
+    basedOn: "Ders kitabına uygun fiyatla ulaşmak",
+    sources: [SRC.bianet],
   },
   {
-    question: "Kurgusal örnek: Hastalığı teşhis etmek için şu an hangi uygulamaları veya kimleri kullanıyorsunuz?",
-    basedOn: "Demo Rakip A: Kurgusal örnek: Görüntü tanıma ile kullanıcıların fotoğraf yükleyerek sorun tespiti yapabildiği mobil uygulama.",
-    sources: [{ title: "Örnek kaynak — ürün sayfası", url: "https://example.com/demo-rakip-a" }],
+    question: "Geçen dönemin kitaplarına ne oldu: sattın mı, verdin mi, hâlâ rafta mı?",
+    basedOn: "Dönem sonunda kitabını elden çıkaranlar",
+    sources: [SRC.forum],
   },
   {
-    question: "Kurgusal örnek: Tarlada internet yokken bir bilgiye en son ihtiyaç duyduğunuzda nasıl çözdünüz?",
-    basedOn: "Kurgusal örnek: Köylerde zayıf internet bağlantısı.",
-    sources: [DEMO_SURVEY_Q],
+    question: "İkinci el kitap ararken en son hangi uygulamayı ya da grubu kullandın? Sonunda kitabı bulabildin mi?",
+    basedOn: "İkinci el kitabı kolay bulmak",
+    sources: [SRC.bianet],
   },
   {
-    question: "Kurgusal örnek: Geçen sezon ilaç ve danışmanlık için ne kadar harcadınız?",
-    basedOn: "Kurgusal örnek: Çiftçilerin ödeme yapma istekliliği belirsiz.",
-    sources: [DEMO_SURVEY_Q],
+    question: "Kod gerektiren bir kitabı almak zorunda kaldığında ne yaptın?",
+    basedOn: "Kişiye özel kodlu kitaplar ikinci el satışı engelliyor",
+    sources: [SRC.evrensel],
   },
   {
-    question: "Kurgusal örnek: Kooperatifiniz en son hangi teknolojiyi satın aldı ve bu kararı kim verdi?",
-    basedOn: "Kurgusal örnek: Kooperatifler üzerinden toplu satış.",
-    sources: [{ title: "Örnek kaynak — pazar raporu", url: "https://example.com/demo-pazar-raporu" }],
+    question: "Kampüste tanımadığın birinden en son ne aldın, teslimatı nasıl yaptınız?",
+    basedOn: "Kampüs içinde elden teslim",
+    sources: [SRC.unigo],
   },
 ];

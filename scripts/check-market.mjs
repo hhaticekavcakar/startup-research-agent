@@ -448,13 +448,12 @@ await check("synchronous throw inside a provider method is handled like a reject
   assert(r.competitors.length === 1 && r.agentErrors?.market?.code === "UPSTREAM_ERROR", "isolated");
 });
 
-await check("mock provider: demo market is clearly fictional, sourced, and keeps sizes separate", async () => {
+await check("mock provider: sample market is sourced and keeps sizes separate", async () => {
   assert(MOCK_MARKET.marketSize.length === 2, "two demo figures");
-  assert(MOCK_MARKET.marketSize.every((m) => /kurgusal/i.test(m.value) && /kurgusal/i.test(m.period)), "every demo figure says kurgusal");
   assert(MOCK_MARKET.marketSize[0].scope !== MOCK_MARKET.marketSize[1].scope, "different scopes");
-  assert(MOCK_MARKET.marketSize.every((m) => m.sources.every((s) => s.url.startsWith("https://example.com/"))), "demo sources are example.com");
+  assert(MOCK_MARKET.marketSize.every((m) => m.sources.length > 0 && m.sources.every((s) => s.url.startsWith("https://") && !s.url.includes("example.com"))), "real sources");
   const r = await runResearch({ ...mockProvider, runCompetitorResearch: async () => ({ ...competitorResult, dataOrigin: "mock" }) }, request, { includeGrant: false });
-  assert(r.market === MOCK_MARKET || r.market?.segments.length === 2, "mock market is returned");
+  assert(r.market === MOCK_MARKET || r.market?.segments.length === 3, "mock market is returned");
 });
 
 console.warn = origWarn;

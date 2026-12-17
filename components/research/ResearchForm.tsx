@@ -58,6 +58,9 @@ const EXAMPLE_IDEAS: {
   },
 ];
 
+/** The idea of the sample report (same text as SAMPLE_IDEA in lib/research/mock-data.ts). */
+const SAMPLE_IDEA_OPTION = EXAMPLE_IDEAS[2];
+
 interface SegmentOption<T extends string> {
   value: T;
   label: string;
@@ -150,6 +153,8 @@ function Segmented<T extends string>({
 }
 
 interface ResearchFormProps {
+  /** On the landing page signed-out visitors see a short sign-in hint next to the button. */
+  onLanding?: boolean;
   isSubmitting: boolean;
   /** Validation errors returned by the server, if any. */
   serverFieldErrors?: FieldErrors;
@@ -235,7 +240,7 @@ function SaveToHistorySwitch({
 /** Developer-only controls (demo/real switch, simulated errors) stay out of production. */
 const SHOW_DEV_CONTROLS = process.env.NODE_ENV !== "production";
 
-export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
+export function ResearchForm({ onLanding = false, isSubmitting, serverFieldErrors, onSubmit }: ResearchFormProps) {
   const { lang, t } = useLang();
   const text: SegmentedText = { soon: t("Yakında", "Soon") };
   const auth = useAuth();
@@ -271,7 +276,8 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     const chosenMode = (submitter?.dataset.mode as ResearchMode | undefined) ?? mode;
     const { data, fieldErrors } = validateResearchRequest({
-      idea,
+      // The sample report has its own idea: it opens even with an empty box.
+      idea: chosenMode === "demo" ? t(SAMPLE_IDEA_OPTION.idea.tr, SAMPLE_IDEA_OPTION.idea.en) : idea,
       targetMarket,
       analysisType,
       language: lang,
@@ -321,7 +327,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           aria-invalid={Boolean(errors.idea)}
           aria-describedby="idea-help"
           disabled={isSubmitting}
-          className={`mt-4 block w-full resize-y rounded-ctl border bg-surface-2 px-4 py-3.5 text-base leading-7 text-ink outline-none transition-colors placeholder:text-ink-faint focus:ring-4 disabled:cursor-not-allowed disabled:opacity-70 ${
+          className={`mt-3 block h-32 w-full resize-y rounded-ctl border bg-surface-2 px-4 py-3 text-base leading-7 text-ink outline-none sm:h-auto transition-colors placeholder:text-ink-faint focus:ring-4 disabled:cursor-not-allowed disabled:opacity-70 ${
             errors.idea
               ? "border-warn focus:ring-warn-soft"
               : "border-line-strong focus:border-brand focus:ring-brand-soft"
@@ -359,7 +365,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
       </div>
 
       {/* Research options. One column in narrow containers, three in wide ones. */}
-      <div className="grid gap-5 border-t border-line p-5 sm:px-6 @3xl:grid-cols-3">
+      <div className="grid gap-4 border-t border-line p-5 sm:gap-5 sm:px-6 @3xl:grid-cols-3">
         <Segmented
           legend={t("Hedef pazar", "Target market")}
           text={text}
@@ -418,7 +424,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
                     <span className="mt-0.5 block text-xs leading-5 text-ink-soft">
                       {deep
                         ? t("8'e kadar rakip, kaynak cümleleri, görüşme soruları", "Up to 8 competitors, source sentences, interview questions")
-                        : t("Rakipler, pazar, hibeler, SWOT · ~30 sn", "Competitors, market, grants, SWOT · ~30 s")}
+                        : t("Rakipler, pazar, hibeler, SWOT", "Competitors, market, grants, SWOT")}
                     </span>
                   </span>
                 </label>
@@ -457,16 +463,6 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
           }))}
         />}
       </div>
-
-      {/* Real research needs an account; the demo does not. */}
-      {mode === "live" && auth.status === "signed-out" && (
-        <p className="border-t border-line bg-warn-soft px-5 py-3 text-sm text-ink sm:px-6">
-          {t("Gerçek araştırma için giriş yapmalısın. ", "You need to sign in for real research. ")}
-          <Link href={ROUTES.login} className="font-semibold text-brand underline">
-            {t("Giriş yap", "Sign in")}
-          </Link>
-        </p>
-      )}
 
       {/* Saved to the account by default; the user can turn it off for this research. */}
       {mode === "live" && auth.status === "signed-in" && (
@@ -545,14 +541,21 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
               >
                 {t("Önce örnek bir rapor gör", "See a sample report first")}
               </button>
-              <span className="ml-1">{t("(kurgusal, hak harcamaz)", "(fictional, uses no credit)")}</span>
+              <span className="ml-1">{t("(gerçek bir fikir, hak harcamaz)", "(a real idea, uses no credit)")}</span>
             </span>
           )}
         </div>
+        <div className="flex flex-col-reverse items-center gap-2 sm:flex-row sm:gap-4">
+        {onLanding && mode === "live" && auth.status === "signed-out" && (
+          <Link href={ROUTES.login} className="text-center text-xs text-ink-soft hover:text-brand">
+            {t("Başlamak için ", "To start, ")}
+            <span className="font-semibold underline underline-offset-4">{t("giriş yap", "sign in")}</span>
+          </Link>
+        )}
         <button
           type="submit"
           disabled={isSubmitting || !hydrated}
-          className="flex w-full items-center justify-center gap-2 rounded-ctl border border-line-strong bg-brand px-6 py-3 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 sm:w-auto"
+          className="flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-ctl border border-line-strong bg-brand px-6 py-3 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 sm:w-auto"
         >
           {isSubmitting ? (
             <>
@@ -569,6 +572,7 @@ export function ResearchForm({ isSubmitting, serverFieldErrors, onSubmit }: Rese
             </>
           )}
         </button>
+        </div>
       </div>
     </form>
   );

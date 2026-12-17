@@ -291,7 +291,7 @@ await check("orchestrator (demo): result has analysis with matrix scores", async
   assert(r.analysis.opportunities.every((o) => o.impact && o.likelihood), "scores");
   assert(!r.analysisError, "no error");
   const en = await runResearch(mockProvider, { ...request, language: "en" });
-  assert(en.analysis.summary.startsWith("Fictional example"), "English demo");
+  assert(en.analysis.summary.startsWith("Demand is proven"), "English sample");
 });
 
 await check("orchestrator: SWOT failure → analysisError, report kept", async () => {

@@ -1,277 +1,351 @@
 /**
- * DEMO / MOCK DATA (English) — NOT REAL RESEARCH.
- * English version of lib/research/mock-data.ts. Everything here is fictional;
- * all source links point to example.com, a domain reserved for documentation.
+ * SAMPLE REPORT (English) — real research, prepared by hand.
+ *
+ * One fixed idea (second-hand textbooks on campus), researched on
+ * 17 December 2026 from public web pages; every finding links to its page.
+ * It is shown for every sample request, whatever the visitor typed, so the
+ * report carries its own idea (SAMPLE_IDEA) and date. Prices, dates and apps
+ * change: re-check the sources when updating this file.
  */
 import type {
   Competitor,
   GrantResearchResult,
-  MarketFinding,
   InterviewQuestion,
+  MarketFinding,
   MarketResearchResult,
+  SourceLink,
   SwotAnalysis,
 } from "./types";
 
+export const SAMPLE_IDEA_EN =
+  "I want to build a marketplace app where university students can buy and sell second-hand textbooks on campus.";
+
+export const SAMPLE_SUMMARY_EN =
+  "The demand for second-hand textbooks is real: prices make students go without the book or photocopy it. But at least five campus apps already target the same students. They all deal in general items; we did not see one focused on finding the right book for a course.";
+
+const SRC = {
+  unip: { title: "Unipazari — official site", url: "https://unipazari.com/" },
+  unigo: { title: "UniGo — official site", url: "https://www.unigoasu.com/" },
+  esinti: { title: "Esinti — App Store page", url: "https://apps.apple.com/us/app/esinti/id6831756020" },
+  unimarket: { title: "UniMarket — App Store page", url: "https://apps.apple.com/us/app/unimarket/id6752544491" },
+  kampusx: { title: "KampusX — official site", url: "https://kampusx.app/" },
+  dolap: { title: "Ticimax — Dolap commission rates", url: "https://www.ticimax.com/blog/dolap-komisyon-oranlari" },
+  senden: { title: "SendenBenden — App Store page", url: "https://apps.apple.com/tr/app/sendenbenden/id6510969423" },
+  forum: { title: "DonanimHaber forum — second-hand book thread (2024)", url: "https://forum.donanimhaber.com/okunmus-2-el-kitaplari-hangi-siteden-alabilirim--158681849" },
+  sabanci: { title: "gazeteSU — article on Salgitsin (2020)", url: "https://gazetesu.sabanciuniv.edu/en/student-develops-online-platform-second-hand-selling-universities" },
+  bianet: { title: "Bianet — students cannot afford textbooks (2022)", url: "https://bianet.org/haber/universite-ogrencileri-temel-ders-kitaplarina-ulasamiyor-269323" },
+  evrensel: { title: "Evrensel — prep-class books at Istanbul University (October 2026)", url: "https://www.evrensel.net/haber/6004936/iu-de-hazirlik-kitaplari-cep-yakiyor-ogrenci-ucuz-kitap-almasin-diye-kod-oyunu" },
+  kdk: { title: "Memurlar.net — Ombudsman decision on a textbook (April 2026)", url: "https://www.memurlar.net/haber/1163785/kdk-dan-16-bin-tl-lik-universite-ders-kitabi-icin-tavsiye-karari.html" },
+  trt: { title: "TRT Haber — national student numbers (2025)", url: "https://www.trthaber.com/haber/egitim/yuksekogretimde-67-milyon-ogrenci-egitim-goruyor-925192.html" },
+  eko: { title: "Ekonomist — the second-hand market", url: "https://www.ekonomist.com.tr/makale/ikinci-el-in-altin-cagi-63204" },
+  itu: { title: "ITU Cekirdek — 2027 applications", url: "https://basvuru.itucekirdek.com/tr" },
+  bigg: { title: "TUBITAK — BiGG Investment 2026-2 call", url: "https://tubitak.gov.tr/tr/duyuru/turkiyenin-ilk-yatirim-tabanli-girisimcilik-destek-programi-olan-bigg-yatirim-programinin-2026-2-cagrisi-acildi" },
+  kosgeb: { title: "Turkgun — KOSGEB support terms (November 2026)", url: "https://www.turkgun.com/ekonomi/kosgeb-225-milyon-tl-girisimci-destegi-basvuru/417317" },
+} satisfies Record<string, SourceLink>;
+
+/** True from the day after `date`, so an old deadline is never shown as open. */
+const isPast = (date: string) => Date.now() > Date.parse(date) + 24 * 60 * 60 * 1000;
+
+/** The first five are shown in Quick, all eight in Deep. */
 export const MOCK_COMPETITORS_EN: Competitor[] = [
   {
-    id: "demo-competitor-a",
-    name: "Demo Competitor A",
-    description:
-      "Fictional example: A mobile app where users upload photos and problems are detected with image recognition.",
-    mainFeatures: ["Automatic detection from photos", "Community forum", "Care reminders"],
-    pricing: { model: "freemium", details: "Free basic version, premium monthly subscription (example)" },
-    sources: [{ title: "Example source — product page", url: "https://example.com/demo-rakip-a" }],
+    id: "sample-unipazari",
+    name: "Unipazari",
+    description: "Combines a second-hand marketplace for students with campus events, local business pages and university clubs in one app.",
+    mainFeatures: ["Textbook category", "Location-based listings", "Student verification and in-app chat"],
+    pricing: { model: "freemium", details: "30 free listings a month for verified students; paid plans add more" },
+    sources: [SRC.unip],
     verification: "unverified",
-    revenue: {
-      kind: "reported",
-      value: "$1.2 million (example)",
-      year: "2025",
-      sourceHost: "example.com",
-      sources: [{ title: "Example source — press article", url: "https://example.com/demo-rakip-a/ciro" }],
-    },
   },
   {
-    id: "demo-competitor-b",
-    name: "Demo Competitor B",
-    description:
-      "Fictional example: A B2B platform for enterprise customers that monitors with sensor data and AI.",
-    mainFeatures: ["Sensor integration", "Admin dashboard and reporting", "Expert consulting"],
-    pricing: { model: "enterprise", details: "Pricing on request (example)" },
-    sources: [
-      { title: "Example source — company website", url: "https://example.com/demo-rakip-b" },
-      { title: "Example source — press release", url: "https://example.com/demo-rakip-b/basin" },
-    ],
+    id: "sample-unigo",
+    name: "UniGo",
+    description: "A platform where students swap textbooks and campus items without using money.",
+    mainFeatures: ["Swaps of textbooks and lab coats", "Fixed campus hand-over points", "Student email verification"],
+    pricing: { model: "free", details: "No shipping and no commission" },
+    sources: [SRC.unigo],
     verification: "unverified",
-    revenue: {
-      kind: "estimate",
-      value: "$4.5 million (example)",
-      year: null,
-      sourceHost: "example.com",
-      sources: [{ title: "Example source — company data site estimate", url: "https://example.com/demo-rakip-b/tahmin" }],
-    },
   },
   {
-    id: "demo-competitor-c",
-    name: "Demo Competitor C",
-    description: "Fictional example: A simple offline-first mobile app for farmers.",
-    mainFeatures: ["Works offline", "Local language support", "Simple interface"],
+    id: "sample-esinti",
+    name: "Esinti",
+    description: "A second-hand marketplace for students in dorms and on campus that keeps identities private.",
+    mainFeatures: ["Listings for books, clothes, appliances and electronics", "Sign-up only with a .edu.tr email", "Seller ratings"],
+    pricing: { model: "free", details: "No commission information found" },
+    sources: [SRC.esinti],
+    verification: "unverified",
+  },
+  {
+    id: "sample-unimarket",
+    name: "UniMarket",
+    description: "A listings app for on-campus trade, open only with a university email.",
+    mainFeatures: ["Filter listings from your own university", "Instant messaging", "Favourites"],
+    pricing: { model: "free", details: "No commission information found" },
+    sources: [SRC.unimarket],
+    verification: "unverified",
+  },
+  {
+    id: "sample-kampusx",
+    name: "KampusX",
+    description: "A location-based marketplace where students sell and swap second-hand items.",
+    mainFeatures: ["Both sales and swaps", "Instant messaging", "Location-based trade"],
     pricing: null,
-    sources: [{ title: "Example source — app store page", url: "https://example.com/demo-rakip-c" }],
+    sources: [SRC.kampusx],
     verification: "unverified",
-    revenue: null,
+  },
+  {
+    id: "sample-dolap",
+    name: "Dolap",
+    description: "A large general second-hand shopping app owned by Trendyol.",
+    mainFeatures: ["Broad audience", "Buyer-paid shipping option"],
+    pricing: { model: "unknown", details: "Commission: 9.99 TL on items of 100-249 TL, 5% between 500 and 3,499 TL" },
+    sources: [SRC.dolap, SRC.eko],
+    verification: "unverified",
+  },
+  {
+    id: "sample-sendenbenden",
+    name: "SendenBenden",
+    description: "A general second-hand app open to everything from clothes to electronics and books.",
+    mainFeatures: ["Direct messages with the seller", "Your own shop page"],
+    pricing: { model: "free", details: "No commission information found" },
+    sources: [SRC.senden],
+    verification: "unverified",
+  },
+  {
+    id: "sample-nadirkitap",
+    name: "Nadir Kitap",
+    description: "A site where second-hand booksellers sell; the one forum users recommend for used books.",
+    mainFeatures: ["Wide selection from booksellers", "Delivery by post"],
+    pricing: null,
+    sources: [SRC.forum],
+    verification: "unverified",
   },
 ];
 
 export const MOCK_GAPS_EN: MarketFinding[] = [
-  {
-    text: "Fictional example: Demo Competitor A does not work without internet.",
-    sources: [{ title: "Example source — product page", url: "https://example.com/demo-rakip-a" }],
-  },
-  { text: "Fictional example: No competitor offers local language support.", sources: [] },
+    { text: "The campus apps we checked sell everything; we saw no search by course code or ISBN in their descriptions.", sources: [SRC.unip, SRC.unimarket, SRC.esinti] },
+    { text: "On Nadir Kitap the buyer pays for shipping, which users find expensive.", sources: [SRC.forum] },
 ];
 
 export const MOCK_MISSING_DATA_EN: string[] = [
-  "Competitors' market share data (not researched in demo mode)",
-  "Pricing information for Demo Competitor C was not found",
-  "User reviews and ratings (will be added with real research)",
+  "User numbers and market shares of the competitors were not found",
+  "No commission information was found for KampusX and Nadir Kitap",
+  "Competitor revenue was not researched for this sample",
 ];
 
-const DEMO_REPORT = { title: "Example source — market report", url: "https://example.com/demo-pazar-raporu" };
-const DEMO_SURVEY = { title: "Example source — user survey", url: "https://example.com/demo-anket" };
-const DEMO_NEWS = { title: "Example source — industry news", url: "https://example.com/demo-haber" };
-
 export const MOCK_MARKET_EN: MarketResearchResult = {
-  status: "partial",
-  summary:
-    "Fictional example: The information in this section is made up to show the interface and is not real market research.",
+  status: "completed",
+  summary: "There are 3.7 million on-campus students in Turkey, and textbook prices push them towards used books. The demand is real, but several campus apps are already here. The difference to aim for is not general items but finding the right book for the right course.",
   segments: [
-    {
-      name: "Demo segment: small-scale farmers",
-      description: "Fictional example: Producers who work limited land and use smartphones.",
-      sources: [DEMO_SURVEY],
-    },
-    {
-      name: "Demo segment: agricultural cooperatives",
-      description: "Fictional example: Groups that make bulk technology purchases on behalf of members.",
-      sources: [DEMO_REPORT],
-    },
+    { name: "Undergraduates with required textbooks", description: "Students who need specific textbooks at the start of each term. There are 2.57 million on-campus undergraduates.", sources: [SRC.trt] },
+    { name: "Prep-class students", description: "Students who buy expensive language sets and do not need them the next year.", sources: [SRC.evrensel] },
+    { name: "Students passing on last term's books", description: "People who want to sell a used book in person in their city; forum users ask where they can do this.", sources: [SRC.forum] },
   ],
   needs: [
-    { text: "Fictional example: Noticing disease at an early stage.", sources: [DEMO_SURVEY] },
-    { text: "Fictional example: Tools that work in the local language and offline.", sources: [DEMO_REPORT] },
+    { text: "Affordable textbooks: students leave without the book or photocopy it because of the price.", sources: [SRC.bianet] },
+    { text: "Finding used books easily: booksellers say used copies are very hard to find.", sources: [SRC.bianet] },
+    { text: "Getting the book in person in the same city, without paying for shipping.", sources: [SRC.forum] },
   ],
   trends: [
-    { text: "Fictional example: Growing smartphone use in farming.", sources: [DEMO_NEWS] },
-    { text: "Fictional example: Government-backed digital agriculture programs.", sources: [DEMO_REPORT, DEMO_NEWS] },
+    { text: "Second-hand e-commerce is growing: 12% a year is expected between 2025 and 2029.", sources: [SRC.eko] },
+    { text: "Campus-only apps with student email sign-up are multiplying: Esinti released its first version in November 2026.", sources: [SRC.esinti, SRC.unimarket] },
+    { text: "Some courses now sell books with a personal digital code.", sources: [SRC.evrensel, SRC.kdk] },
   ],
   opportunities: [
-    { text: "Fictional example: Bulk sales through cooperatives.", sources: [DEMO_REPORT] },
+    { text: "Matching books by course and term is the clearest way to differ from rivals that sell general items.", sources: [SRC.unip, SRC.unimarket] },
+    { text: "Complaints about shipping make in-person campus hand-over a strong promise.", sources: [SRC.forum] },
   ],
   barriers: [
-    { text: "Fictional example: Weak internet connectivity in villages.", sources: [DEMO_SURVEY] },
-    { text: "Fictional example: High customer acquisition cost.", sources: [] },
+    { text: "Buyers and sellers must arrive together, and five campus apps already target the same students.", sources: [SRC.unip, SRC.unigo, SRC.esinti] },
+    { text: "UniGo offers swaps free and without commission, so charging one may be hard.", sources: [SRC.unigo] },
   ],
   risks: [
-    { text: "Fictional example: Farmers' willingness to pay is uncertain.", sources: [DEMO_SURVEY] },
-    { text: "Fictional example: A strong competitor offering a free version.", sources: [] },
+    { text: "Books with personal codes directly block resale.", sources: [SRC.evrensel, SRC.kdk] },
+    { text: "A similar platform, Salgitsin, passed 500 users in 2020, but the App Store link in the article no longer works.", sources: [SRC.sabanci] },
   ],
   marketSize: [
     {
-      value: "Fictional 1.2 billion TRY",
-      scope: "Demo scope: Turkey, agricultural mobile apps",
-      period: "2024 (fictional)",
-      growth: "9% per year (fictional)",
-      sources: [DEMO_REPORT],
+      value: "1.63 billion USD",
+      scope: "Turkey, all second-hand e-commerce (not only books)",
+      period: "2024",
+      growth: "12% a year for 2025-2029 (forecast)",
+      sources: [SRC.eko],
     },
     {
-      value: "Fictional 480 million TRY",
-      scope: "Demo scope: Turkey, plant health apps only",
-      period: "2023 (fictional)",
+      value: "9.8 billion TL",
+      scope: "Turkey, second-hand transaction volume per the Ministry of Trade",
+      period: "2024",
       growth: null,
-      sources: [DEMO_NEWS],
+      sources: [SRC.eko],
     },
   ],
-  missingData: [
-    "No web source was found for 1 finding",
-    "No current (2025) market size figure was found (not researched in demo mode)",
-  ],
+  missingData: ["The size of the second-hand textbook market alone was not found"],
 };
-
-/** Fictional grant programs for the demo (see MOCK_GRANT in mock-data.ts). */
-const DEMO_CALL = { title: "Example source — funding call", url: "https://example.com/demo-grant-call" };
-const DEMO_ACCELERATOR = { title: "Example source — accelerator program", url: "https://example.com/demo-accelerator" };
-const DEMO_CONTEST = { title: "Example source — startup competition", url: "https://example.com/demo-competition" };
 
 export const MOCK_GRANT_EN: GrantResearchResult = {
   status: "completed",
-  summary:
-    "Fictional example: The programs in this section are made up to show the interface; they are not real grants or support programs.",
+  summary: "The best open fit is the Marketplaces & Platforms track of ITU Cekirdek. The 2026 rounds of TUBITAK BiGG and KOSGEB are closed; watch for their new dates.",
   programs: [
     {
-      name: "Demo Startup Grant",
-      provider: "Fictional Development Agency",
-      kind: "grant",
-      amount: "Fictional €50,000",
-      deadline: "Rolling (fictional)",
-      eligibility: "Fictional example: Tech startups in their first two years.",
-      fit: "Fictional example: The idea is in the digital agriculture area the program supports.",
-      possiblyClosed: false,
-      sources: [DEMO_CALL],
-    },
-    {
-      name: "Demo Student Accelerator",
-      provider: "Fictional University Tech Park",
+      name: "ITU Cekirdek — Marketplaces & Platforms 2027",
+      provider: "ITU Cekirdek Incubation Center",
       kind: "accelerator",
       amount: null,
-      deadline: "15 March 2099 (fictional)",
-      eligibility: "Fictional example: Teams of undergraduate and graduate students.",
-      fit: "Fictional example: It supports student teams with mobile app ideas.",
-      possiblyClosed: false,
-      sources: [DEMO_ACCELERATOR],
+      deadline: "3 January 2027",
+      eligibility: "Technology-focused startups building digital marketplaces and platforms.",
+      fit: "The idea is a student marketplace, which is exactly the area this track supports.",
+      possiblyClosed: isPast("2027-01-03"),
+      sources: [SRC.itu],
     },
     {
-      name: "Demo Innovation Competition",
-      provider: "Fictional Technology Foundation",
-      kind: "competition",
-      amount: "Fictional €10,000 prize",
-      deadline: "1 February 2020 (fictional)",
-      eligibility: "Fictional example: Early-stage startups.",
-      fit: "Fictional example: It has an agritech category.",
+      name: "TUBITAK BiGG Investment Programme (1812) 2026-2",
+      provider: "TUBITAK",
+      kind: "other",
+      amount: "1,350,000 TL investment for a 3% share",
+      deadline: "30 September 2026",
+      eligibility: "Entrepreneurs who completed the acceleration stage of an implementing organisation.",
+      fit: "For early-stage technology ideas. The acceleration programmes run until 2028.",
       possiblyClosed: true,
-      sources: [DEMO_CONTEST],
+      sources: [SRC.bigg],
+    },
+    {
+      name: "KOSGEB Entrepreneur Support — Business Development",
+      provider: "KOSGEB",
+      kind: "loan",
+      amount: "Up to 2,250,000 TL, repayable (+250,000 TL for young entrepreneurs)",
+      deadline: "31 October 2026 (2027 dates not announced)",
+      eligibility: "Established businesses in sectors that KOSGEB supports.",
+      fit: "Can cover software and staff costs once the company is founded.",
+      possiblyClosed: true,
+      sources: [SRC.kosgeb],
     },
   ],
-  missingData: ["No support amount was found for Demo Student Accelerator (not researched in demo mode)"],
+  missingData: ["No cash amount was found on the ITU Cekirdek application page"],
 };
 
-/**
- * Fictional SWOT + Opportunity & Risk Matrix for the demo (Week 5). Every
- * item is invented; the sources are the same example.com demo links.
- */
 export const MOCK_ANALYSIS_EN: SwotAnalysis = {
-  summary:
-    "Fictional example: This SWOT and risk matrix are invented to show the interface; they are not a real analysis.",
+  summary: "Demand is proven, but the field is not empty. Starting at one university with book search by course code is stronger than another general campus market.",
   strengths: [
-    { text: "Fictional example: The idea can offer local-language support that no competitor offers.", sources: [DEMO_SURVEY] },
-    { text: "Fictional example: Working offline is an advantage in villages with weak internet.", sources: [DEMO_REPORT] },
+    { text: "Focusing only on textbooks is a clearer promise than campus apps that sell everything.", sources: [SRC.unip, SRC.esinti] },
+    { text: "Hand-over on campus removes the shipping cost.", sources: [SRC.forum] },
   ],
   weaknesses: [
-    { text: "Fictional example: Demo Competitor A is already on the market with more features.", sources: [DEMO_REPORT] },
+    { text: "Demand peaks at the start of term; usage may drop for the rest of the year.", sources: [SRC.bianet] },
+    { text: "Rivals already have student verification and chat; these alone will not stand out.", sources: [SRC.unimarket, SRC.unip] },
   ],
   opportunities: [
     {
-      text: "Fictional example: Smartphone use in farming is growing.",
-      sources: [DEMO_NEWS],
+      text: "Book search by course code is missing from the rivals we checked.",
+      sources: [SRC.unip, SRC.unimarket],
       impact: "high",
-      likelihood: "high",
-      reason: "Fictional example: The source says it is happening now, and it directly affects demand.",
+      likelihood: "medium",
+      reason: "It sets you apart directly, but rivals could add it quickly.",
     },
     {
-      text: "Fictional example: The idea could apply to public digital farming programs.",
-      sources: [DEMO_CALL],
+      text: "Rising book prices push students towards used books.",
+      sources: [SRC.bianet],
+      impact: "high",
+      likelihood: "high",
+      reason: "Booksellers say this is happening, and it directly grows demand.",
+    },
+    {
+      text: "The Marketplaces & Platforms track of ITU Cekirdek fits the idea directly.",
+      sources: [SRC.itu],
       impact: "medium",
       likelihood: "medium",
-      reason: "Fictional example: Support lowers cost but does not decide the idea on its own.",
+      reason: "It brings mentoring, but acceptance is not guaranteed.",
     },
   ],
   threats: [
     {
-      text: "Fictional example: Weak internet in villages may limit use.",
-      sources: [DEMO_SURVEY],
+      text: "At least five campus apps already target the same students.",
+      sources: [SRC.unip, SRC.unigo, SRC.esinti, SRC.unimarket],
       impact: "high",
-      likelihood: "medium",
-      reason: "Fictional example: The survey describes it as a common problem.",
+      likelihood: "high",
+      reason: "They are live today, most of them free to download or use.",
     },
     {
-      text: "Fictional example: It is unclear whether farmers will pay.",
-      sources: [DEMO_SURVEY],
+      text: "Books with personal digital codes cannot be resold.",
+      sources: [SRC.evrensel, SRC.kdk],
+      impact: "high",
+      likelihood: "medium",
+      reason: "Seen in certain courses for now, but it would cut supply if it spreads.",
+    },
+    {
+      text: "UniGo's commission-free swaps may make the revenue model harder.",
+      sources: [SRC.unigo],
       impact: "medium",
-      likelihood: "low",
-      reason: "Fictional example: The source only mentions it as a possibility.",
+      likelihood: "medium",
+      reason: "Students may prefer the free option.",
     },
   ],
   basedOn: ["competitor", "market", "grant"],
 };
 
-/** Deep Analysis demo: pretend search result text of a few demo sources. Fictional. */
+/**
+ * Deep Analysis: passages copied word for word from the source pages
+ * (the pages are in Turkish, so an English finding rarely matches one).
+ * The quote picker chooses from these; it never writes its own.
+ */
 export const MOCK_SNIPPETS_EN: Record<string, string> = {
-  "https://example.com/demo-rakip-a":
-    "Fictional example source text. Demo Competitor A is a mobile app where users upload a photo to detect a problem. The app does not work without internet; there is no offline mode yet. The community forum and care reminders are also in the free version.",
-  "https://example.com/demo-anket":
-    "Fictional survey summary. Most respondents named noticing disease at an early stage as their main need. Weak internet connectivity in villages makes apps hard to use. Farmers' willingness to pay remained uncertain.",
-  "https://example.com/demo-pazar-raporu":
-    "Fictional market report. Demand is growing for tools that work in the local language and offline. Bulk sales through cooperatives stand out as the fastest way to reach small growers. Government-backed digital agriculture programs are spreading too.",
-  "https://example.com/demo-haber":
-    "Fictional industry news. Growing smartphone use in farming is speeding up the adoption of digital tools.",
+  [SRC.unip.url]:
+    "Doğrulanmış öğrenciler ayda 30 ilanı ücretsiz yayınlar. Ders kitabından mini buzdolabına, bisikletten grafik tablete. Ünipazarı ile öğrenciler ikinci el eşyalarını alıp satar, kampüs etkinliklerini keşfeder ve etkinliklerde yeni arkadaşlar edinir, çevredeki işletmelerin sayfalarını ve kampanyalarını görür, üniversite kulüplerinin duyurularını takip eder.",
+  [SRC.unigo.url]:
+    "Ders kitapları, amfi notları, laboratuvar gereçleri ve elektronikleri kampüs içinde komisyonsuz takas edin. Kargo beklemeden, kampüsteki belirlenmiş kütüphane ve fakülte teslim noktalarında elden güvenle teslim alın.",
+  [SRC.esinti.url]:
+    "Esinti, yurtta ve kampüste yaşayan üniversite öğrencileri için tasarlanmış, doğrulanmış üyelere özel ikinci el pazaryeridir. Kayıt yalnızca .edu.tr uzantılı öğrenci e-postasıyla yapılır.",
+  [SRC.unimarket.url]:
+    "Sadece üniversite e-postası ile kayıt olabilen kullanıcılar sayesinde, güvenilir bir topluluk içinde alışveriş yapabilirsiniz. Kategorilere göre arama yapın, fiyat aralığı belirleyin veya sadece kendi üniversitenizdeki ilanları görüntüleyin.",
+  [SRC.kampusx.url]:
+    "KampüsX ile öğrenciler ikinci el ürünleri güvenle paylaşır, anlık mesajlaşır ve konum bazlı alışveriş ve takas yapar.",
+  [SRC.dolap.url]:
+    "Alıcı öder kargo seçeneği ve 2000 TL üstü ürünlerde sabit komisyon uygulanmaktadır.",
+  [SRC.senden.url]:
+    "Giyimden elektroniğe, mobilyadan kitaplara kadar geniş bir ürün yelpazesi.",
+  [SRC.forum.url]:
+    "Nadir kitap. Tek sorun kargo ücretleri pahalı ve sen ödüyorsun.",
+  [SRC.sabanci.url]:
+    "The platform launched at Sabancı University and quickly reached more than 500 users.",
+  [SRC.bianet.url]:
+    "okul kitaplarını almaya gelen üniversite öğrencileri, artan fiyatlar nedeniyle ya kitaplarını alamadan geri dönüyor ya da fotokopisini çektirmek zorunda kalıyor. İkinci el bulmak çok zor, bütün öğrenciler ikinci ele yöneliyor.",
+  [SRC.evrensel.url]:
+    "Böylece her öğrenci kitapları, üniversitenin kendi anlaştığı kitabevi üzerinden almak zorunda kalacak.",
+  [SRC.trt.url]:
+    "Örgün öğretimde kayıtlı 3 milyon 714 bin 449 öğrencinin 2 milyon 571 bin 297'si lisans, 1 milyon 143 bin 152'si ön lisans programlarında bulunuyor.",
+  [SRC.eko.url]:
+    "2024 yılı itibarıyla Türkiye’deki ikinci el e-ticaret pazarı büyüklüğü 1,63 milyar dolara ulaştı. 2025–2029 arasındaki dönem için de yüzde 12 büyüyeceği ifade ediliyor.",
+  [SRC.itu.url]:
+    "dijital pazar yerleri ve platformlar sunarak geniş bir yelpazede ürün ve hizmet alışverişine yönelik inovatif ve teknoloji odaklı çözümler üretiyorsa hemen başvur!",
+  [SRC.bigg.url]:
+    "TÜBİTAK BiGG Fonu tarafından %3 hisse karşılığında 1.350.000 TL yatırım yapılacaktır.",
+  [SRC.kosgeb.url]:
+    "KOSGEB'in yenilenen programında İş Geliştirme Desteği üst limiti 2 milyon 250 bin TL olarak belirlendi. Destek oranı yüzde 80 olarak uygulanıyor ve bu destek geri ödemeli olarak sağlanıyor.",
 };
 
-const DEMO_SURVEY_Q = { title: "Example source — user survey", url: "https://example.com/demo-anket" };
-
-/** Deep Analysis demo: customer interview questions. Fictional. */
 export const MOCK_INTERVIEW_EN: InterviewQuestion[] = [
   {
-    question: "Fictional example: When did you last notice a disease on a plant, and what did you do then?",
-    basedOn: "Fictional example: Noticing disease at an early stage.",
-    sources: [DEMO_SURVEY_Q],
+    question: "Where did you get your last textbook, and what did you pay?",
+    basedOn: "Affordable textbooks",
+    sources: [SRC.bianet],
   },
   {
-    question: "Fictional example: Which apps or people do you use today to diagnose a disease?",
-    basedOn: "Demo Competitor A: Fictional example: A mobile app where users upload a photo to detect a problem.",
-    sources: [{ title: "Example source — product page", url: "https://example.com/demo-rakip-a" }],
+    question: "What happened to last term's books: sold, given away, still on the shelf?",
+    basedOn: "Students passing on last term's books",
+    sources: [SRC.forum],
   },
   {
-    question: "Fictional example: The last time you needed information in a field without internet, how did you solve it?",
-    basedOn: "Fictional example: Weak internet connectivity in villages.",
-    sources: [DEMO_SURVEY_Q],
+    question: "Which app or group did you last use to look for a used book? Did you find it?",
+    basedOn: "Finding used books easily",
+    sources: [SRC.bianet],
   },
   {
-    question: "Fictional example: How much did you spend on pesticides and advice last season?",
-    basedOn: "Fictional example: Farmers' willingness to pay is uncertain.",
-    sources: [DEMO_SURVEY_Q],
+    question: "What did you do when a course required a book with a code?",
+    basedOn: "Books with personal codes block resale",
+    sources: [SRC.evrensel],
   },
   {
-    question: "Fictional example: What technology did your cooperative last buy, and who made that decision?",
-    basedOn: "Fictional example: Bulk sales through cooperatives.",
-    sources: [{ title: "Example source — market report", url: "https://example.com/demo-pazar-raporu" }],
+    question: "What did you last buy from a stranger on campus, and how did you meet?",
+    basedOn: "In-person campus hand-over",
+    sources: [SRC.unigo],
   },
 ];

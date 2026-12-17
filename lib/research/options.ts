@@ -21,8 +21,8 @@ export const ANALYSIS_TYPES: AnalysisTypeOption[] = [
   {
     value: "quick",
     label: "Quick Analysis",
-    description: "Rakipler, kısa pazar özeti, uygun hibeler ve SWOT. Yaklaşık 15–40 saniye.",
-    descriptionEn: "Competitors, a short market summary, matching grants and a SWOT. About 15–40 seconds.",
+    description: "Rakipler, kısa pazar özeti, uygun hibeler ve SWOT. Saniyeler içinde hazır.",
+    descriptionEn: "Competitors, a short market summary, matching grants and a SWOT. Ready within seconds.",
     available: true,
   },
   {
@@ -52,10 +52,10 @@ export const RESEARCH_MODES: {
   },
   {
     value: "demo",
-    label: "Demo verisi",
-    labelEn: "Demo data",
-    description: "Kurgusal örnek sonuçlar; gerçek araştırma değildir.",
-    descriptionEn: "Fictional sample results; not real research.",
+    label: "Örnek rapor",
+    labelEn: "Sample report",
+    description: "Önceden araştırılmış tek bir fikir; senin fikrin araştırılmaz.",
+    descriptionEn: "One idea researched earlier; your own idea is not researched.",
   },
 ];
 
