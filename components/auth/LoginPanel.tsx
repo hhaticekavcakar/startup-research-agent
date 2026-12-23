@@ -354,6 +354,10 @@ function SignupForm() {
         <Link href={ROUTES.privacy} className="underline underline-offset-4">
           {t("Gizlilik", "Privacy")}
         </Link>
+        {" · "}
+        <Link href={ROUTES.terms} className="underline underline-offset-4">
+          {t("Kullanım koşulları", "Terms of use")}
+        </Link>
       </p>
     </>
   );
