@@ -47,6 +47,110 @@ const GRANT_KINDS: Record<GrantKind, [string, string]> = {
   other: ["Diğer", "Other"],
 };
 
+/**
+ * Print styles: the site's identity (navy ink, pink accent, serif headings) on
+ * white paper. System fonts only, so nothing has to load before printing.
+ */
+const REPORT_CSS = `
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  /* Tints and tags must print even when the browser's "background graphics" is off. */
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: #1a1533; background: #fff; font: 10pt/1.5 "Segoe UI", -apple-system, Roboto, Arial, "Noto Sans", sans-serif; }
+  h1, h2, .vt { font-family: Georgia, "Noto Serif", "Times New Roman", serif; font-variant-numeric: lining-nums; }
+  h1 { font-size: 20pt; line-height: 1.25; font-weight: 700; margin: 0 0 10pt; }
+  h1.long { font-size: 12.5pt; line-height: 1.4; }
+  h2 { font-size: 14.5pt; line-height: 1.3; margin: 20pt 0 7pt; padding-bottom: 4pt; border-bottom: 0.8pt solid #1a1533; }
+  h2 .no { display: inline-block; min-width: 14pt; margin-right: 4pt; color: #c9215f; }
+  h3 { font-size: 10.5pt; margin: 10pt 0 3pt; }
+  h2, h3, .lead { break-after: avoid; }
+  p { margin: 3pt 0; orphans: 3; widows: 3; }
+  ul, ol { margin: 3pt 0 6pt; padding-left: 15pt; }
+  li { margin: 2.5pt 0; break-inside: avoid; }
+  li::marker { color: #c9215f; }
+  a { color: inherit; text-decoration: none; }
+  .muted { color: #5d587a; }
+  .lead { color: #3d3759; margin-bottom: 7pt; break-inside: avoid; }
+  .label { font-weight: 600; }
+  .warn { color: #b3311c; font-weight: 600; }
+  .note { margin-top: 8pt; color: #5d587a; font-size: 8.5pt; }
+  .cite { color: #c9215f; font-size: 8pt; font-weight: 400; white-space: nowrap; }
+  .cite.muted { color: #5d587a; }
+  .quote { display: block; margin: 2pt 0 4pt; padding-left: 7pt; border-left: 1.5pt solid #d9d3e3; color: #5d587a; font-size: 8.5pt; line-height: 1.45; font-style: italic; }
+
+  .band { background: #1a1533; color: #fffdf9; border-radius: 5pt; padding: 9pt 12pt; margin-bottom: 16pt; }
+  .band svg { vertical-align: middle; }
+  .band .brand { font-size: 13pt; font-weight: 700; vertical-align: middle; margin-left: 6pt; }
+  .band .kind { float: right; font-size: 9.5pt; line-height: 24px; }
+  .kicker { color: #c9215f; font-size: 9pt; font-weight: 600; margin: 0 0 3pt; }
+  table { border-collapse: collapse; }
+  table.meta { width: 100%; }
+  table.meta th { text-align: left; font-size: 8pt; font-weight: 400; color: #5d587a; padding: 0 8pt 0 0; }
+  table.meta td { font-size: 9.5pt; font-weight: 600; padding: 0 8pt 0 0; vertical-align: top; }
+  .first { break-after: page; }
+  .first h2 { font-size: 12.5pt; margin: 14pt 0 5pt; }
+  .summary { font-size: 10.5pt; }
+  table.glance { width: 100%; }
+  table.glance th { width: 31%; text-align: left; vertical-align: top; padding: 4.5pt 8pt 4.5pt 0; color: #5d587a; font-weight: 400; }
+  table.glance td { padding: 4.5pt 0; font-weight: 600; }
+  table.glance tr + tr th, table.glance tr + tr td { border-top: 0.6pt solid #d9d3e3; }
+  .notes { white-space: pre-wrap; background: #fff6dc; padding: 7pt 10pt; border-radius: 4pt; }
+  .toc { columns: 2; column-gap: 20pt; font-size: 9.5pt; }
+  .toc li { margin: 1.5pt 0; }
+  section:first-of-type h2 { margin-top: 0; }
+
+  .card { border: 0.8pt solid #d9d3e3; border-radius: 5pt; padding: 8pt 11pt; margin: 7pt 0; break-inside: avoid; }
+  .card h3 { font-size: 11.5pt; margin: 0 0 2pt; }
+  .pill { display: inline-block; font-size: 8pt; font-weight: 600; line-height: 1.4; padding: 1.5pt 7pt; border-radius: 9pt; background: #f1eef7; color: #3d3759; }
+  .card .pill { float: right; margin-left: 5pt; }
+  .pill.closed { background: #fbe6e0; color: #b3311c; }
+  .pill.viable { background: #e2f1e8; color: #1f6540; } .pill.conditional { background: #ffe9a8; color: #5a3d00; } .pill.weak { background: #fbe6e0; color: #b3311c; }
+  table.facts { width: 100%; margin-top: 4pt; font-size: 9.5pt; }
+  table.facts th { width: 25%; text-align: left; vertical-align: top; color: #5d587a; font-weight: 400; padding: 1.5pt 8pt 1.5pt 0; }
+  table.facts td { padding: 1.5pt 0; vertical-align: top; }
+
+  .stats { display: flex; flex-wrap: wrap; gap: 8pt; margin: 4pt 0 6pt; break-inside: avoid; }
+  .stat { flex: 1 1 40%; background: #f6f4fa; border-radius: 5pt; padding: 8pt 11pt; font-size: 9pt; }
+  .figure { font-size: 15pt; font-weight: 700; line-height: 1.25; margin: 0 0 2pt; }
+
+  table.swot { border-collapse: separate; border-spacing: 5pt; margin: 0 -5pt; width: calc(100% + 10pt); break-inside: avoid; }
+  table.swot td.q { width: 50%; vertical-align: top; border-radius: 5pt; padding: 8pt 11pt; }
+  table.swot ul { margin-bottom: 0; }
+  .qt { font-weight: 700; margin: 0; }
+  td.s { background: #e9f4ee; } td.s .qt { color: #1f6540; }
+  td.w { background: #fff4d9; } td.w .qt { color: #7a4d00; }
+  td.o { background: #e8f0fa; } td.o .qt { color: #1b508f; }
+  td.t { background: #fbebe7; } td.t .qt { color: #a12a12; }
+
+  table.grid { width: 100%; margin: 6pt 0 4pt; break-inside: avoid; break-after: avoid; }
+  table.grid th { font-size: 8.5pt; font-weight: 600; color: #5d587a; padding: 4pt 8pt; text-align: center; }
+  table.grid td { width: 27%; height: 13mm; border: 2pt solid #fff; border-radius: 4pt; text-align: center; }
+  .now { background: #f9cddc; } .plan { background: #ffefc2; } .watch { background: #f1eef7; }
+  .legend { font-size: 8.5pt; color: #5d587a; text-align: center; margin-bottom: 10pt; }
+  .legend .tag, .legend .key { margin-left: 9pt; }
+  .key { display: inline-block; width: 9pt; height: 9pt; border-radius: 2pt; vertical-align: -1pt; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; line-height: 1.5; padding: 0 4pt; border-radius: 3pt; color: #fff; }
+  .tag.opp { background: #1b508f; } .tag.threat { background: #a12a12; }
+  ul.scored { list-style: none; padding: 0; }
+  ul.scored > li { margin: 0; padding: 7pt 0; border-top: 0.6pt solid #d9d3e3; }
+  .todo { margin-top: 3pt; }
+  .todo ol { margin: 0; }
+  .todo li { margin: 1pt 0; }
+  .criteria { font-size: 8.5pt; color: #5d587a; border-top: 0.6pt solid #d9d3e3; padding-top: 5pt; break-inside: avoid; }
+
+  .verdict { border-radius: 5pt; padding: 9pt 12pt; break-inside: avoid; }
+  .vt { font-size: 13pt; font-weight: 700; margin: 0 0 2pt; }
+  .verdict.viable { background: #e2f1e8; } .verdict.viable .vt { color: #1f6540; }
+  .verdict.conditional { background: #fff0c4; } .verdict.conditional .vt { color: #5a3d00; }
+  .verdict.weak { background: #fbe6e0; } .verdict.weak .vt { color: #a12a12; }
+  .questions li { margin: 6pt 0; }
+
+  .sources { list-style: none; padding: 0; columns: 2; column-gap: 18pt; font-size: 8.5pt; line-height: 1.4; }
+  .sources li { margin: 0 0 6pt; }
+  .num { color: #c9215f; font-weight: 600; }
+  .url { color: #5d587a; font-size: 7.5pt; word-break: break-all; }
+  .disclaimer { margin-top: 12pt; padding: 8pt 11pt; border: 0.8pt solid #b3311c; border-radius: 5pt; font-weight: 600; font-size: 9pt; break-inside: avoid; }
+`;
+
 function esc(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -97,16 +201,25 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
       : "";
 
   const req = result.request;
-  const date = new Date(result.generatedAt).toLocaleString(lang === "en" ? "en-GB" : "tr-TR", {
+  const date = new Date(result.generatedAt).toLocaleDateString(lang === "en" ? "en-GB" : "tr-TR", {
     dateStyle: "long",
-    timeStyle: "short",
   });
 
+  // Numbered sections in reading order; also the contents list on page 1.
+  const sections: { title: string; html: string }[] = [];
+  const section = (title: string, html: string) => sections.push({ title, html });
+  const muted = (text: string) => `<p class="muted">${esc(text)}</p>`;
+  /** Label/value rows of a card; rows without a value are left out. */
+  const facts = (rows: [string, string][]) =>
+    `<table class="facts">${rows
+      .filter(([, value]) => value)
+      .map(([label, value]) => `<tr><th>${esc(label)}</th><td>${value}</td></tr>`)
+      .join("")}</table>`;
+
+  // --- Competitors
   const competitors = result.competitors
     .map((c) => {
-      const pricing = c.pricing
-        ? `${esc(pair(PRICING[c.pricing.model] ?? PRICING.unknown))} · ${esc(c.pricing.details)}`
-        : esc(t("Fiyat bilgisi bulunamadı", "No pricing found"));
+      const pricing = c.pricing ? esc(c.pricing.details) : esc(t("Fiyat bilgisi bulunamadı", "No pricing found"));
       let revenue = "";
       if (c.revenue === null) revenue = esc(t("Ciro bulunamadı", "Revenue not found"));
       else if (c.revenue) {
@@ -118,20 +231,50 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
         )}${citeQ(c.revenue.sources)}`;
       }
       return `<div class="card">
+        ${c.pricing ? `<span class="pill">${esc(pair(PRICING[c.pricing.model] ?? PRICING.unknown))}</span>` : ""}
         <h3>${esc(c.name)}${cite(c.sources)}</h3>
         ${c.sourceMismatch ? `<p class="warn">${esc(t("Kaynak ürünle eşleşmedi.", "The source does not name the product."))}</p>` : ""}
         <p>${esc(c.description)}</p>${quotes(c.sources)}
-        ${c.mainFeatures.length > 0 ? `<p><span class="label">${esc(t("Özellikler", "Features"))}:</span> ${c.mainFeatures.map((f) => esc(f)).join(" · ")}</p>` : ""}
-        <p><span class="label">${esc(t("Fiyat", "Pricing"))}:</span> ${pricing}</p>
-        ${revenue ? `<p><span class="label">${esc(t("Ciro", "Revenue"))}:</span> ${revenue}</p>` : ""}
+        ${facts([
+          [t("Özellikler", "Features"), c.mainFeatures.map((f) => esc(f)).join(" · ")],
+          [t("Fiyat", "Pricing"), pricing],
+          [t("Ciro", "Revenue"), revenue],
+        ])}
       </div>`;
     })
     .join("");
+  section(
+    `${t("Rakipler", "Competitors")} (${result.competitors.length})`,
+    competitors || muted(t("Rakip bulunamadı.", "No competitors found.")),
+  );
+  if (result.gaps && result.gaps.length > 0) {
+    section(
+      t("Rakiplerin eksikleri", "Competitor gaps"),
+      `<ul>${result.gaps.map((f) => `<li>${esc(f.text)}${citeQ(f.sources)}</li>`).join("")}</ul>`,
+    );
+  }
 
+  // --- Market
   const m = result.market;
-  const market = m
-    ? `<section><h2>${esc(t("Pazar araştırması", "Market research"))}</h2>
-        <p>${esc(m.summary)}</p>
+  if (m) {
+    section(
+      t("Pazar araştırması", "Market research"),
+      `<p class="lead">${esc(m.summary)}</p>
+        <h3>${esc(t("Pazar büyüklüğü", "Market size"))}</h3>
+        ${
+          m.marketSize.length > 0
+            ? `<div class="stats">${m.marketSize
+                .map(
+                  (s) =>
+                    `<div class="stat"><p class="figure">${esc(s.value)}</p><p>${esc(s.scope)} · ${esc(s.period)}${cite(
+                      s.sources,
+                    )}</p>${s.growth ? `<p class="muted">${esc(t("Büyüme", "Growth"))}: ${esc(s.growth)}</p>` : ""}${quotes(
+                      s.sources,
+                    )}</div>`,
+                )
+                .join("")}</div>`
+            : muted(t("Kaynaklı pazar büyüklüğü bulunamadı.", "No sourced market size found."))
+        }
         ${
           m.segments.length > 0
             ? `<h3>${esc(t("Hedef müşteri segmentleri", "Target customer segments"))}</h3><ul>${m.segments
@@ -143,98 +286,50 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
         ${findings(t("Pazar trendleri", "Market trends"), m.trends)}
         ${findings(t("Fırsatlar", "Opportunities"), m.opportunities)}
         ${findings(t("Giriş engelleri", "Barriers to entry"), m.barriers)}
-        ${findings(t("Riskler", "Risks"), m.risks)}
-        ${
-          m.marketSize.length > 0
-            ? `<h3>${esc(t("Pazar büyüklüğü", "Market size"))}</h3><ul>${m.marketSize
-                .map(
-                  (s) =>
-                    `<li><strong>${esc(s.value)}</strong> · ${esc(s.scope)} · ${esc(s.period)}${
-                      s.growth ? ` · ${esc(t("büyüme", "growth"))}: ${esc(s.growth)}` : ""
-                    }${citeQ(s.sources)}</li>`,
-                )
-                .join("")}</ul>`
-            : `<p class="muted">${esc(t("Kaynaklı pazar büyüklüğü bulunamadı.", "No sourced market size found."))}</p>`
-        }
-      </section>`
-    : "";
+        ${findings(t("Riskler", "Risks"), m.risks)}`,
+    );
+  }
 
+  // --- Grants
   const g = result.grant;
-  const grants = g
-    ? `<section><h2>${esc(t("Hibe ve destekler", "Grants and support"))}</h2>
-        <p>${esc(g.summary)}</p>
+  if (g) {
+    const unstated = t("Kaynakta belirtilmemiş", "Not stated in the source");
+    section(
+      t("Hibe ve destekler", "Grants and support"),
+      `<p class="lead">${esc(g.summary)}</p>
         ${g.programs
           .map(
             (p) => `<div class="card">
+              <span class="pill">${esc(pair(GRANT_KINDS[p.kind] ?? GRANT_KINDS.other))}</span>${
+                p.possiblyClosed ? `<span class="pill closed">${esc(t("Kapanmış olabilir", "May be closed"))}</span>` : ""
+              }
               <h3>${esc(p.name)}${cite(p.sources)}</h3>
-              <p class="muted">${esc(p.provider)} · ${esc(pair(GRANT_KINDS[p.kind] ?? GRANT_KINDS.other))}</p>
-              ${p.possiblyClosed ? `<p class="warn">${esc(t("Kapanmış olabilir", "May be closed"))}</p>` : ""}
-              <p><span class="label">${esc(t("Tutar", "Amount"))}:</span> ${esc(p.amount ?? t("Kaynakta belirtilmemiş", "Not stated in the source"))}</p>
-              <p><span class="label">${esc(t("Son başvuru", "Deadline"))}:</span> ${esc(p.deadline ?? t("Kaynakta belirtilmemiş", "Not stated in the source"))}</p>
-              <p><span class="label">${esc(t("Kimler başvurabilir", "Eligibility"))}:</span> ${esc(p.eligibility)}</p>
-              ${p.fit ? `<p><span class="label">${esc(t("Fikre uygunluğu", "Fit"))}:</span> ${esc(p.fit)}</p>` : ""}
+              <p class="muted">${esc(p.provider)}</p>
+              ${facts([
+                [t("Tutar", "Amount"), esc(p.amount ?? unstated)],
+                [t("Son başvuru", "Deadline"), esc(p.deadline ?? unstated)],
+                [t("Kimler başvurabilir", "Eligibility"), esc(p.eligibility)],
+                [t("Fikre uygunluğu", "Fit"), esc(p.fit)],
+              ])}
               ${quotes(p.sources)}
             </div>`,
           )
-          .join("")}
-      </section>`
-    : "";
+          .join("")}`,
+    );
+  }
 
-  // SWOT (2×2) and the Opportunity & Risk Matrix (3×3 grid + scored list).
+  // --- SWOT (2×2) and the Opportunity & Risk Matrix (3×3 grid + scored list)
   const a = result.analysis;
-  let swot = "";
   if (a) {
     const quadrant = (title: string, cls: string, items: SwotItem[]) =>
-      `<td class="q ${cls}"><p class="label">${esc(title)}</p>${
+      `<td class="q ${cls}"><p class="qt">${esc(title)}</p>${
         items.length > 0
           ? `<ul>${items.map((i) => `<li>${esc(i.text)}${cite(i.sources)}</li>`).join("")}</ul>`
-          : `<p class="muted">${esc(t("Kaynaklı madde yok.", "No sourced item."))}</p>`
+          : muted(t("Kaynaklı madde yok.", "No sourced item."))
       }</td>`;
-    // Labels O1, T1… link the grid cells to the list below.
-    const scored = [
-      ...a.opportunities.map((item, i) => ({ item, label: `${t("F", "O")}${i + 1}`, threat: false })),
-      ...a.threats.map((item, i) => ({ item, label: `T${i + 1}`, threat: true })),
-    ];
-    const levels: MatrixLevel[] = ["low", "medium", "high"];
-    const cell = (impact: MatrixLevel, likelihood: MatrixLevel) =>
-      scored
-        .filter((s) => s.item.impact === impact && s.item.likelihood === likelihood)
-        .map((s) => `<span class="tag ${s.threat ? "threat" : "opp"}">${s.label}</span>`)
-        .join(" ");
-    const grid = `<table class="grid">
-        <tr><th class="blank"></th><th class="blank"></th>${levels
-          .map((l) => `<th>${esc(levelLabel(l, lang))}</th>`)
-          .join("")}</tr>
-        ${(["high", "medium", "low"] as const)
-          .map(
-            (impact, i) =>
-              `<tr>${i === 0 ? `<th rowspan="3" class="axis">${esc(t("Etki", "Impact"))} ↑</th>` : ""}<th>${esc(
-                levelLabel(impact, lang),
-              )}</th>${levels.map((likelihood) => `<td>${cell(impact, likelihood)}</td>`).join("")}</tr>`,
-          )
-          .join("")}
-        <tr><th class="blank"></th><th class="blank"></th><th colspan="3" class="axis">${esc(
-          t("Olasılık", "Likelihood"),
-        )} →</th></tr>
-      </table>`;
-    const row = (s: { item: MatrixItem; label: string; threat: boolean }) =>
-      `<li><span class="tag ${s.threat ? "threat" : "opp"}">${s.label}</span> ${esc(s.item.text)}${cite(
-        s.item.sources,
-      )}<br><span class="muted">${esc(t("Etki", "Impact"))}: ${esc(levelLabel(s.item.impact, lang))} · ${esc(
-        t("Olasılık", "Likelihood"),
-      )}: ${esc(levelLabel(s.item.likelihood, lang))}${s.item.reason ? ` · ${esc(s.item.reason)}` : ""}</span>${
-        s.item.actions && s.item.actions.length > 0
-          ? `<br><span class="label">${esc(t("Ne yapmalı", "What to do"))}:</span><ol class="actions">${s.item.actions
-              .map((step) => `<li>${esc(step)}</li>`)
-              .join("")}</ol>`
-          : ""
-      }</li>`;
-    const criteria = (title: string, c: typeof IMPACT_CRITERIA) =>
-      `<p><span class="label">${esc(title)}:</span> ${(["high", "medium", "low"] as const)
-        .map((l) => `${esc(levelLabel(l, lang))}: ${esc(c[l][lang])}`)
-        .join(" · ")}</p>`;
-    swot = `<section class="keep"><h2>${esc(t("SWOT analizi", "SWOT analysis"))}</h2>
-        ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}
+    section(
+      t("SWOT analizi", "SWOT analysis"),
+      `${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ""}
         <table class="swot"><tr>${quadrant(t("Güçlü yönler", "Strengths"), "s", a.strengths)}${quadrant(
           t("Zayıf yönler", "Weaknesses"),
           "w",
@@ -243,97 +338,140 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
           t("Tehditler", "Threats"),
           "t",
           a.threats,
-        )}</tr></table>
-      </section>
-      ${
-        scored.length > 0
-          ? `<section><h2>${esc(t("Fırsat ve risk matrisi", "Opportunity and risk matrix"))}</h2>
-        ${grid}
-        <ul class="plain">${[...scored]
+        )}</tr></table>`,
+    );
+
+    // Labels O1, T1… link the grid cells to the list below.
+    const scored = [
+      ...a.opportunities.map((item, i) => ({ item, label: `${t("F", "O")}${i + 1}`, threat: false })),
+      ...a.threats.map((item, i) => ({ item, label: `T${i + 1}`, threat: true })),
+    ];
+    if (scored.length > 0) {
+      const levels: MatrixLevel[] = ["low", "medium", "high"];
+      const cell = (impact: MatrixLevel, likelihood: MatrixLevel) => {
+        const priority = matrixPriority({ impact, likelihood } as MatrixItem);
+        return `<td class="${priority >= 9 ? "now" : priority >= 4 ? "plan" : "watch"}">${scored
+          .filter((s) => s.item.impact === impact && s.item.likelihood === likelihood)
+          .map((s) => `<span class="tag ${s.threat ? "threat" : "opp"}">${s.label}</span>`)
+          .join(" ")}</td>`;
+      };
+      const grid = `<table class="grid">
+        <tr><th class="blank"></th><th class="blank"></th>${levels
+          .map((l) => `<th>${esc(levelLabel(l, lang))}</th>`)
+          .join("")}</tr>
+        ${(["high", "medium", "low"] as const)
+          .map(
+            (impact, i) =>
+              `<tr>${i === 0 ? `<th rowspan="3" class="axis">${esc(t("Etki", "Impact"))} ↑</th>` : ""}<th>${esc(
+                levelLabel(impact, lang),
+              )}</th>${levels.map((likelihood) => cell(impact, likelihood)).join("")}</tr>`,
+          )
+          .join("")}
+        <tr><th class="blank"></th><th class="blank"></th><th colspan="3" class="axis">${esc(
+          t("Olasılık", "Likelihood"),
+        )} →</th></tr>
+      </table>
+      <p class="legend"><span class="tag opp">${t("F", "O")}</span> ${esc(t("Fırsat", "Opportunity"))}
+        <span class="tag threat">T</span> ${esc(t("Tehdit", "Threat"))}
+        <span class="key now"></span> ${esc(t("Önce ilgilen", "Act first"))}
+        <span class="key plan"></span> ${esc(t("Planla", "Plan"))}
+        <span class="key watch"></span> ${esc(t("Takip et", "Keep an eye on it"))}</p>`;
+      const row = (s: (typeof scored)[number]) =>
+        `<li><span class="tag ${s.threat ? "threat" : "opp"}">${s.label}</span> <strong>${esc(s.item.text)}</strong>${cite(
+          s.item.sources,
+        )}<br><span class="muted">${esc(t("Etki", "Impact"))}: ${esc(levelLabel(s.item.impact, lang))} · ${esc(
+          t("Olasılık", "Likelihood"),
+        )}: ${esc(levelLabel(s.item.likelihood, lang))}${s.item.reason ? ` · ${esc(s.item.reason)}` : ""}</span>${
+          s.item.actions && s.item.actions.length > 0
+            ? `<div class="todo"><span class="label">${esc(t("Ne yapmalı", "What to do"))}:</span><ol>${s.item.actions
+                .map((step) => `<li>${esc(step)}</li>`)
+                .join("")}</ol></div>`
+            : ""
+        }</li>`;
+      const criteria = (title: string, c: typeof IMPACT_CRITERIA) =>
+        `<p><span class="label">${esc(title)}:</span> ${(["high", "medium", "low"] as const)
+          .map((l) => `${esc(levelLabel(l, lang))}: ${esc(c[l][lang])}`)
+          .join(" · ")}</p>`;
+      section(
+        t("Fırsat ve risk matrisi", "Opportunity and risk matrix"),
+        `${grid}
+        <ul class="scored">${[...scored]
           .sort((x, y) => matrixPriority(y.item) - matrixPriority(x.item))
           .map(row)
           .join("")}</ul>
         <div class="criteria">${criteria(t("Etki", "Impact"), IMPACT_CRITERIA)}${criteria(
           t("Olasılık", "Likelihood"),
           LIKELIHOOD_CRITERIA,
-        )}<p class="muted">${esc(MATRIX_NOTE[lang])}</p></div>
-      </section>`
-          : ""
-      }`;
+        )}${muted(MATRIX_NOTE[lang])}</div>`,
+      );
+    }
   } else if (result.analysisError) {
-    swot = `<section><h2>${esc(t("SWOT analizi", "SWOT analysis"))}</h2><p class="muted">${esc(
-      result.analysisError.message,
-    )}</p></section>`;
+    section(t("SWOT analizi", "SWOT analysis"), muted(result.analysisError.message));
   }
 
-  const gaps =
-    result.gaps && result.gaps.length > 0
-      ? `<section><h2>${esc(t("Rakiplerin eksikleri", "Competitor gaps"))}</h2><ul>${result.gaps
-          .map((f) => `<li>${esc(f.text)}${citeQ(f.sources)}</li>`)
-          .join("")}</ul></section>`
-      : "";
+  // --- Deep Analysis: feasibility report (after the SWOT, before the interview questions)
+  const f = result.feasibility;
+  if (f) {
+    const items = (entries: SwotItem[]) =>
+      `<ul>${entries.map((i) => `<li>${esc(i.text)}${cite(i.sources)}</li>`).join("")}</ul>`;
+    section(
+      t("Fizibilite raporu", "Feasibility report"),
+      `<div class="verdict ${f.verdict}"><p class="vt">${esc(t("Sonuç", "Verdict"))}: ${esc(
+        FEASIBILITY_VERDICTS[f.verdict][lang],
+      )}</p><p>${esc(f.verdictReason.text)}${cite(f.verdictReason.sources)}</p></div>
+      ${f.conditions.length > 0 ? `<h3>${esc(t("Koşullar", "Conditions"))}</h3>${items(f.conditions)}` : ""}
+      ${FEASIBILITY_SECTIONS.map(
+        ({ key, label }) =>
+          `<h3>${esc(label[lang])}</h3>${f[key].length > 0 ? items(f[key]) : muted(FEASIBILITY_EMPTY[lang])}`,
+      ).join("")}
+      <p class="note">${esc(FEASIBILITY_NOTE[lang])}</p>`,
+    );
+  } else if (result.feasibilityError) {
+    section(t("Fizibilite raporu", "Feasibility report"), muted(result.feasibilityError.message));
+  }
 
-  // Deep Analysis: customer interview questions (after the SWOT, as on the report page).
-  let interview = "";
+  // --- Deep Analysis: customer interview questions
+  const interviewTitle = t("Müşteri görüşme soruları", "Customer interview questions");
   if (result.interviewQuestions && result.interviewQuestions.length > 0) {
-    interview = `<section><h2>${esc(t("Müşteri görüşme soruları", "Customer interview questions"))}</h2>
-      <p class="muted">${esc(
+    section(
+      interviewTitle,
+      `<p class="lead">${esc(
         t(
           "Bu sorular müşterinin geçmişte ne yaptığını sorar; “kullanır mısınız?” gibi yönlendiren sorular bilerek yok. Her soru, altında yazan kaynaklı bulguya dayanır.",
           "These questions ask what customers did in the past; leading questions like “would you use it?” are left out on purpose. Each question rests on the sourced finding below it.",
         ),
       )}</p>
-      <ol>${result.interviewQuestions
+      <ol class="questions">${result.interviewQuestions
         .map(
           (q) =>
             `<li><strong>${esc(q.question)}</strong><br><span class="muted">${esc(
               t("Dayandığı bulgu", "Based on"),
             )}: ${esc(q.basedOn)}</span>${cite(q.sources)}</li>`,
         )
-        .join("")}</ol>
-    </section>`;
+        .join("")}</ol>`,
+    );
   } else if (result.interviewError) {
-    interview = `<section><h2>${esc(t("Müşteri görüşme soruları", "Customer interview questions"))}</h2><p class="muted">${esc(
-      result.interviewError.message,
-    )}</p></section>`;
+    section(interviewTitle, muted(result.interviewError.message));
   }
 
-  // Deep Analysis: feasibility report (after the SWOT, before the interview questions).
-  const f = result.feasibility;
-  let feasibility = "";
-  if (f) {
-    const items = (entries: SwotItem[]) =>
-      `<ul>${entries.map((i) => `<li>${esc(i.text)}${cite(i.sources)}</li>`).join("")}</ul>`;
-    feasibility = `<section><h2>${esc(t("Fizibilite raporu", "Feasibility report"))}</h2>
-      <p class="verdict ${f.verdict}"><span class="label">${esc(t("Sonuç", "Verdict"))}: ${esc(
-        FEASIBILITY_VERDICTS[f.verdict][lang],
-      )}</span><br>${esc(f.verdictReason.text)}${cite(f.verdictReason.sources)}</p>
-      ${f.conditions.length > 0 ? `<h3>${esc(t("Koşullar", "Conditions"))}</h3>${items(f.conditions)}` : ""}
-      ${FEASIBILITY_SECTIONS.map(
-        ({ key, label }) =>
-          `<h3>${esc(label[lang])}</h3>${
-            f[key].length > 0 ? items(f[key]) : `<p class="muted">${esc(FEASIBILITY_EMPTY[lang])}</p>`
-          }`,
-      ).join("")}
-      <p class="muted">${esc(FEASIBILITY_NOTE[lang])}</p>
-    </section>`;
-  } else if (result.feasibilityError) {
-    feasibility = `<section><h2>${esc(t("Fizibilite raporu", "Feasibility report"))}</h2><p class="muted">${esc(
-      result.feasibilityError.message,
-    )}</p></section>`;
-  }
-
+  // --- Missing information
   const missing = [
     ...result.missingData,
     ...(m?.missingData ?? []),
     ...(g?.missingData ?? []),
   ].filter((item, i, all) => all.indexOf(item) === i);
+  if (missing.length > 0) {
+    section(
+      t("Eksik / bulunamayan bilgiler", "Missing information"),
+      `<ul>${missing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`,
+    );
+  }
 
-  // Page 1: the answer at a glance. Plain text, no source marks (they follow in the details).
+  // --- Page 1: the answer at a glance. Plain text, no source marks (they follow in the details).
   const topOf = (items: MatrixItem[] | undefined) =>
-    items && items.length > 0 ? [...items].sort((a, b) => matrixPriority(b) - matrixPriority(a))[0] : undefined;
-  const opportunity = topOf(result.analysis?.opportunities);
-  const threat = topOf(result.analysis?.threats);
+    items && items.length > 0 ? [...items].sort((x, y) => matrixPriority(y) - matrixPriority(x))[0] : undefined;
+  const opportunity = topOf(a?.opportunities);
+  const threat = topOf(a?.threats);
   const openGrant = g?.programs.find((p) => !p.possiblyClosed);
   const glanceRow = (label: string, value: string) =>
     value ? `<tr><th>${esc(label)}</th><td>${value}</td></tr>` : "";
@@ -344,96 +482,88 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
     openGrant && t(`${openGrant.name} için son tarihi ve şartları kontrol et.`, `Check the deadline and rules for ${openGrant.name}.`),
     t("En yakın 2 rakibin ürününü dene; nerede eksik kaldıklarını not al.", "Try the 2 closest competitors' products; note where they fall short."),
   ].filter(Boolean) as string[];
-  const glance = `<section class="glance"><h2>${esc(t("Bir bakışta", "At a glance"))}</h2>
+  const glance = `<h2>${esc(t("Bir bakışta", "At a glance"))}</h2>
     <table class="glance">
       ${glanceRow(t("En yakın rakipler", "Closest competitors"), result.competitors.slice(0, 3).map((c) => esc(c.name)).join(", ") || esc(t("Bulunamadı", "None found")))}
       ${glanceRow(t("En büyük fırsat", "Biggest opportunity"), opportunity ? esc(opportunity.text) : "")}
       ${glanceRow(t("En büyük risk", "Biggest risk"), threat ? esc(threat.text) : "")}
-      ${glanceRow(t("Fizibilite sonucu", "Feasibility verdict"), f ? esc(FEASIBILITY_VERDICTS[f.verdict][lang]) : "")}
+      ${glanceRow(t("Fizibilite sonucu", "Feasibility verdict"), f ? `<span class="pill ${f.verdict}">${esc(FEASIBILITY_VERDICTS[f.verdict][lang])}</span>` : "")}
       ${glanceRow(t("Başvurabileceğin destek", "Support you could apply for"), openGrant ? esc(openGrant.name) : "")}
     </table>
-    <h3>${esc(t("Sıradaki adımların", "Your next steps"))}</h3>
-    <ol>${nextSteps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
-    ${notes.trim() ? `<h3>${esc(t("Notlarım", "My notes"))}</h3><p class="notes">${esc(notes.trim())}</p>` : ""}
-  </section>`;
+    <h2>${esc(t("Sıradaki adımların", "Your next steps"))}</h2>
+    <ol class="steps">${nextSteps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${notes.trim() ? `<h2>${esc(t("Notlarım", "My notes"))}</h2><p class="notes">${esc(notes.trim())}</p>` : ""}`;
 
   // Sources are numbered while the sections above are built, so this comes last.
+  // Only web addresses become links; anything else stays plain text.
   const sources = list
-    .map((s, i) => `<li><span class="num">[${i + 1}]</span> ${esc(s.title)}<br><span class="url">${esc(s.url)}</span></li>`)
+    .map((s, i) => {
+      const url = esc(s.url);
+      const address = /^https?:\/\//i.test(s.url) ? `<a href="${url}">${url}</a>` : url;
+      return `<li><span class="num">[${i + 1}]</span> ${esc(s.title)}<br><span class="url">${address}</span></li>`;
+    })
     .join("");
+  section(
+    `${t("Ek: Kaynakça", "Appendix: Sources")} (${list.length})`,
+    list.length > 0
+      ? `<ol class="sources">${sources}</ol>`
+      : `<ol class="sources"></ol>${muted(t("Kaynak bulunamadı.", "No sources found."))}`,
+  );
+
+  const reportName = t("Araştırma raporu", "Research report");
+  const meta = [
+    [t("Pazar", "Market"), getMarketLabel(req.targetMarket, lang)],
+    [t("Tarih", "Date"), date],
+    [t("Analiz", "Analysis"), req.analysisType === "deep" ? "Deep" : "Quick"],
+    [t("Kaynak", "Sources"), String(list.length)],
+    [
+      t("Hazırlanışı", "Prepared by"),
+      result.dataOrigin === "mock" ? t("Demo rapor", "Demo report") : t("Yapay zekâ + web araması", "AI + web search"),
+    ],
+  ];
 
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <title>${esc(t("Rivalfolio araştırma raporu", "Rivalfolio research report"))}</title>
-<style>
-  @page { size: A4; margin: 16mm 14mm; }
-  * { box-sizing: border-box; }
-  body { margin: 0; color: #111; background: #fff; font: 10.5pt/1.5 -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", sans-serif; }
-  h1 { font-size: 18pt; margin: 0 0 4pt; }
-  h2 { font-size: 13pt; margin: 16pt 0 6pt; padding-bottom: 3pt; border-bottom: 1.5pt solid #222; }
-  h3 { font-size: 11pt; margin: 8pt 0 3pt; }
-  p { margin: 3pt 0; }
-  ul { margin: 3pt 0 6pt; padding-left: 16pt; }
-  li { margin: 2pt 0; }
-  .meta { color: #444; font-size: 9.5pt; }
-  .idea { border-left: 3pt solid #c9215f; padding: 4pt 8pt; margin: 8pt 0; background: #f7f7f7; }
-  .card { border: 0.8pt solid #bbb; border-radius: 4pt; padding: 6pt 9pt; margin: 6pt 0; break-inside: avoid; }
-  .label { font-weight: 600; }
-  .muted { color: #555; }
-  .warn { color: #a12a12; font-weight: 600; }
-  .cite { color: #c9215f; font-size: 8.5pt; white-space: nowrap; }
-  .num { color: #c9215f; font-weight: 600; }
-  .quote { display: block; margin: 2pt 0 3pt; padding-left: 6pt; border-left: 2pt solid #ccc; color: #333; font-size: 9pt; font-style: italic; }
-  .url { color: #333; font-size: 8.5pt; word-break: break-all; }
-  .disclaimer { margin-top: 14pt; padding: 6pt 9pt; border: 0.8pt solid #a12a12; font-weight: 600; }
-  li { break-inside: avoid; }
-  .glance { break-after: page; }
-  table.glance { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; }
-  table.glance th { width: 34%; text-align: left; vertical-align: top; padding: 6pt 8pt 6pt 0; color: #444; font-weight: 600; border-bottom: 0.8pt solid #ddd; }
-  table.glance td { padding: 6pt 0; border-bottom: 0.8pt solid #ddd; font-size: 11pt; }
-  .notes { white-space: pre-wrap; background: #fff8dc; padding: 6pt 9pt; border-radius: 3pt; }
-  .appendix { break-before: page; }
-  .details-title { font-size: 9pt; letter-spacing: 0.08em; color: #888; margin: 0 0 4pt; }
-  h2, h3 { break-after: avoid; }
-  table.swot { width: 100%; border-collapse: collapse; break-inside: avoid; }
-  table.swot td.q { width: 50%; vertical-align: top; border: 0.8pt solid #bbb; padding: 5pt 8pt; }
-  td.s { border-top: 3pt solid #2e7d4f !important; } td.w { border-top: 3pt solid #b26a00 !important; }
-  td.o { border-top: 3pt solid #1f5fae !important; } td.t { border-top: 3pt solid #a12a12 !important; }
-  table.grid { border-collapse: collapse; margin: 6pt 0; break-inside: avoid; }
-  table.grid th, table.grid td { border: 0.8pt solid #bbb; padding: 4pt 8pt; text-align: center; font-size: 9pt; }
-  table.grid td { width: 30mm; height: 12mm; }
-  table.grid th.axis, table.grid th.blank { border: 0; color: #444; }
-  section.keep { break-inside: avoid; }
-  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 0 3pt; border-radius: 2pt; color: #fff; }
-  .tag.opp { background: #1f5fae; } .tag.threat { background: #a12a12; }
-  ol.actions { margin: 1pt 0 4pt; padding-left: 16pt; }
-  .verdict { border: 0.8pt solid #bbb; border-left-width: 4pt; border-radius: 3pt; padding: 6pt 9pt; break-inside: avoid; }
-  .verdict.viable { border-left-color: #2e7d4f; } .verdict.conditional { border-left-color: #b26a00; } .verdict.weak { border-left-color: #a12a12; }
-  ul.plain { list-style: none; padding-left: 0; }
-  .criteria { font-size: 9pt; border-top: 0.8pt solid #ddd; margin-top: 6pt; padding-top: 4pt; }
+<style>${REPORT_CSS}
+  /* Page footer; browsers without margin boxes simply leave it out. */
+  @page {
+    @bottom-left { content: "Rivalfolio · ${reportName}"; font: 8pt "Segoe UI", Roboto, Arial, sans-serif; color: #5d587a; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Segoe UI", Roboto, Arial, sans-serif; color: #5d587a; }
+  }
 </style>
 </head>
 <body>
-  <h1>${esc(t("Rivalfolio araştırma raporu", "Rivalfolio research report"))}</h1>
-  <p class="meta">${esc(t("Pazar", "Market"))}: ${esc(getMarketLabel(req.targetMarket, lang))}
-    · ${esc(t("Tarih", "Date"))}: ${esc(date)}
-    · ${esc(result.dataOrigin === "mock" ? t("Demo rapor", "Demo report") : t("Yapay zekâ + web araması", "AI + web search"))}</p>
-  <div class="idea"><p class="label">${esc(t("Araştırılan fikir", "Researched idea"))}</p><p>${esc(req.idea)}</p></div>
+  <header class="cover">
+    <div class="band">
+      <svg aria-hidden="true" viewBox="0 0 36 36" width="24" height="24"><rect x="4" y="6" width="28" height="4.8" rx="2.4" fill="#fffdf9"/><rect x="4" y="15" width="18" height="4.8" rx="2.4" fill="#ffc94d"/><rect x="4" y="24" width="24" height="4.8" rx="2.4" fill="#ff6b9a"/></svg>
+      <span class="brand">Rivalfolio</span><span class="kind">${esc(reportName)}</span>
+    </div>
+    <p class="kicker">${esc(t("Araştırılan fikir", "Researched idea"))}</p>
+    <h1${req.idea.length > 160 ? ' class="long"' : ""}>${esc(req.idea)}</h1>
+    <table class="meta"><tr>${meta.map(([label]) => `<th>${esc(label)}</th>`).join("")}</tr><tr>${meta
+      .map(([, value]) => `<td>${esc(value)}</td>`)
+      .join("")}</tr></table>
+  </header>
 
-  <section><h2>${esc(t("Özet", "Summary"))}</h2><p>${esc(result.summary)}</p></section>
-  ${glance}
-  <p class="details-title">${esc(t("AYRINTILAR", "DETAILS"))}</p>
-  <section><h2>${esc(t("Rakipler", "Competitors"))} (${result.competitors.length})</h2>${competitors || `<p class="muted">${esc(t("Rakip bulunamadı.", "No competitors found."))}</p>`}</section>
-  ${gaps}
-  ${market}
-  ${grants}
-  ${swot}
-  ${feasibility}
-  ${interview}
-  ${missing.length > 0 ? `<section><h2>${esc(t("Eksik / bulunamayan bilgiler", "Missing information"))}</h2><ul>${missing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
-  <section class="appendix"><h2>${esc(t("Ek: Kaynakça", "Appendix: Sources"))} (${list.length})</h2><ol class="sources" style="list-style:none;padding-left:0">${sources}</ol></section>
+  <main class="first">
+    <h2>${esc(t("Özet", "Summary"))}</h2><p class="summary">${esc(result.summary)}</p>
+    ${glance}
+    <h2>${esc(t("İçindekiler", "Contents"))}</h2>
+    <ol class="toc">${sections.map((s, i) => `<li><a href="#s${i + 1}">${esc(s.title)}</a></li>`).join("")}</ol>
+    <p class="note">${esc(
+      t(
+        "Metindeki [1] gibi numaralar, bilginin dayandığı kaynağı rapor sonundaki kaynakçada gösterir.",
+        "Numbers like [1] in the text point to the source of the information, listed at the end of the report.",
+      ),
+    )}</p>
+  </main>
+
+  ${sections
+    .map((s, i) => `<section id="s${i + 1}"><h2><span class="no">${i + 1}</span> ${esc(s.title)}</h2>${s.html}</section>`)
+    .join("\n  ")}
   <p class="disclaimer">${esc(lang === "en" ? DISCLAIMER_EN : DISCLAIMER_TR)}</p>
 </body>
 </html>`;
