@@ -12,6 +12,7 @@ import {
   levelLabel,
   matrixPriority,
 } from "./analysis-criteria";
+import { FEASIBILITY_EMPTY, FEASIBILITY_NOTE, FEASIBILITY_SECTIONS, FEASIBILITY_VERDICTS } from "./feasibility";
 import { getMarketLabel } from "./options";
 import type {
   CompetitorResearchResult,
@@ -221,7 +222,13 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
         s.item.sources,
       )}<br><span class="muted">${esc(t("Etki", "Impact"))}: ${esc(levelLabel(s.item.impact, lang))} · ${esc(
         t("Olasılık", "Likelihood"),
-      )}: ${esc(levelLabel(s.item.likelihood, lang))}${s.item.reason ? ` · ${esc(s.item.reason)}` : ""}</span></li>`;
+      )}: ${esc(levelLabel(s.item.likelihood, lang))}${s.item.reason ? ` · ${esc(s.item.reason)}` : ""}</span>${
+        s.item.actions && s.item.actions.length > 0
+          ? `<br><span class="label">${esc(t("Ne yapmalı", "What to do"))}:</span><ol class="actions">${s.item.actions
+              .map((step) => `<li>${esc(step)}</li>`)
+              .join("")}</ol>`
+          : ""
+      }</li>`;
     const criteria = (title: string, c: typeof IMPACT_CRITERIA) =>
       `<p><span class="label">${esc(title)}:</span> ${(["high", "medium", "low"] as const)
         .map((l) => `${esc(levelLabel(l, lang))}: ${esc(c[l][lang])}`)
@@ -291,6 +298,31 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
     )}</p></section>`;
   }
 
+  // Deep Analysis: feasibility report (after the SWOT, before the interview questions).
+  const f = result.feasibility;
+  let feasibility = "";
+  if (f) {
+    const items = (entries: SwotItem[]) =>
+      `<ul>${entries.map((i) => `<li>${esc(i.text)}${cite(i.sources)}</li>`).join("")}</ul>`;
+    feasibility = `<section><h2>${esc(t("Fizibilite raporu", "Feasibility report"))}</h2>
+      <p class="verdict ${f.verdict}"><span class="label">${esc(t("Sonuç", "Verdict"))}: ${esc(
+        FEASIBILITY_VERDICTS[f.verdict][lang],
+      )}</span><br>${esc(f.verdictReason.text)}${cite(f.verdictReason.sources)}</p>
+      ${f.conditions.length > 0 ? `<h3>${esc(t("Koşullar", "Conditions"))}</h3>${items(f.conditions)}` : ""}
+      ${FEASIBILITY_SECTIONS.map(
+        ({ key, label }) =>
+          `<h3>${esc(label[lang])}</h3>${
+            f[key].length > 0 ? items(f[key]) : `<p class="muted">${esc(FEASIBILITY_EMPTY[lang])}</p>`
+          }`,
+      ).join("")}
+      <p class="muted">${esc(FEASIBILITY_NOTE[lang])}</p>
+    </section>`;
+  } else if (result.feasibilityError) {
+    feasibility = `<section><h2>${esc(t("Fizibilite raporu", "Feasibility report"))}</h2><p class="muted">${esc(
+      result.feasibilityError.message,
+    )}</p></section>`;
+  }
+
   const missing = [
     ...result.missingData,
     ...(m?.missingData ?? []),
@@ -306,8 +338,9 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   const glanceRow = (label: string, value: string) =>
     value ? `<tr><th>${esc(label)}</th><td>${value}</td></tr>` : "";
   const nextSteps = [
-    opportunity && t("En büyük fırsatı küçük bir denemeyle test et (tek sayfalık site, anket ya da 5 görüşme).", "Test the biggest opportunity with a small trial (a one-page site, a survey or 5 interviews)."),
-    threat && t("En büyük risk için bir B planı yaz.", "Write a plan B for the biggest risk."),
+    // The item's own first step when the analysis gave one, else a general one.
+    opportunity && (opportunity.actions?.[0] ?? t("En büyük fırsatı küçük bir denemeyle test et (tek sayfalık site, anket ya da 5 görüşme).", "Test the biggest opportunity with a small trial (a one-page site, a survey or 5 interviews).")),
+    threat && (threat.actions?.[0] ?? t("En büyük risk için bir B planı yaz.", "Write a plan B for the biggest risk.")),
     openGrant && t(`${openGrant.name} için son tarihi ve şartları kontrol et.`, `Check the deadline and rules for ${openGrant.name}.`),
     t("En yakın 2 rakibin ürününü dene; nerede eksik kaldıklarını not al.", "Try the 2 closest competitors' products; note where they fall short."),
   ].filter(Boolean) as string[];
@@ -316,6 +349,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
       ${glanceRow(t("En yakın rakipler", "Closest competitors"), result.competitors.slice(0, 3).map((c) => esc(c.name)).join(", ") || esc(t("Bulunamadı", "None found")))}
       ${glanceRow(t("En büyük fırsat", "Biggest opportunity"), opportunity ? esc(opportunity.text) : "")}
       ${glanceRow(t("En büyük risk", "Biggest risk"), threat ? esc(threat.text) : "")}
+      ${glanceRow(t("Fizibilite sonucu", "Feasibility verdict"), f ? esc(FEASIBILITY_VERDICTS[f.verdict][lang]) : "")}
       ${glanceRow(t("Başvurabileceğin destek", "Support you could apply for"), openGrant ? esc(openGrant.name) : "")}
     </table>
     <h3>${esc(t("Sıradaki adımların", "Your next steps"))}</h3>
@@ -374,6 +408,9 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   section.keep { break-inside: avoid; }
   .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 0 3pt; border-radius: 2pt; color: #fff; }
   .tag.opp { background: #1f5fae; } .tag.threat { background: #a12a12; }
+  ol.actions { margin: 1pt 0 4pt; padding-left: 16pt; }
+  .verdict { border: 0.8pt solid #bbb; border-left-width: 4pt; border-radius: 3pt; padding: 6pt 9pt; break-inside: avoid; }
+  .verdict.viable { border-left-color: #2e7d4f; } .verdict.conditional { border-left-color: #b26a00; } .verdict.weak { border-left-color: #a12a12; }
   ul.plain { list-style: none; padding-left: 0; }
   .criteria { font-size: 9pt; border-top: 0.8pt solid #ddd; margin-top: 6pt; padding-top: 4pt; }
 </style>
@@ -393,6 +430,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   ${market}
   ${grants}
   ${swot}
+  ${feasibility}
   ${interview}
   ${missing.length > 0 ? `<section><h2>${esc(t("Eksik / bulunamayan bilgiler", "Missing information"))}</h2><ul>${missing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
   <section class="appendix"><h2>${esc(t("Ek: Kaynakça", "Appendix: Sources"))} (${list.length})</h2><ol class="sources" style="list-style:none;padding-left:0">${sources}</ol></section>

@@ -34,6 +34,9 @@ export function mergeRetryResult(
       ...(current.interviewQuestions ? { interviewQuestions: current.interviewQuestions } : {}),
       ...(current.interviewError ? { interviewError: current.interviewError } : {}),
       ...(current.interviewMeta ? { interviewMeta: current.interviewMeta } : {}),
+      // So was the feasibility report.
+      ...(current.feasibility ? { feasibility: current.feasibility } : {}),
+      ...(current.feasibilityError ? { feasibilityError: current.feasibilityError } : {}),
     };
   } else {
     return current;

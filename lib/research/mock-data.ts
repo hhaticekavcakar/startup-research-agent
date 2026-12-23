@@ -9,6 +9,7 @@
  */
 import type {
   Competitor,
+  FeasibilityReport,
   GrantResearchResult,
   InterviewQuestion,
   MarketFinding,
@@ -243,6 +244,11 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       impact: "high",
       likelihood: "medium",
       reason: "Doğrudan fark yaratır; ama rakipler de hızla ekleyebilir.",
+      actions: [
+        "Tek bir bölümün zorunlu kitaplarını ders koduyla listele.",
+        "O bölümden öğrencilere bu listeyle kitap arat, nerede takıldıklarını yaz.",
+        "Rakip uygulamalarda aynı kitabı ara ve farkı not al.",
+      ],
     },
     {
       text: "Artan kitap fiyatları öğrencileri ikinci ele yönlendiriyor.",
@@ -250,6 +256,10 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       impact: "high",
       likelihood: "high",
       reason: "Kitapçılar bunun yaşandığını söylüyor ve talebi doğrudan büyütüyor.",
+      actions: [
+        "Dönem başlamadan bir dersin kitabı için alıcı ve satıcı listesi topla.",
+        "Kitabın yeni ve ikinci el fiyatını yan yana gösteren basit bir sayfa hazırla.",
+      ],
     },
     {
       text: "İTÜ Çekirdek'in Pazaryeri & Platformlar dikeyi fikre doğrudan uyuyor.",
@@ -257,6 +267,10 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       impact: "medium",
       likelihood: "medium",
       reason: "Mentorluk sağlar, ama kabul garantisi yok.",
+      actions: [
+        "Başvuru sayfasındaki son tarihi ve şartları kontrol et.",
+        "Tek kampüslük denemenin sonucunu başvuruya kanıt olarak ekle.",
+      ],
     },
   ],
   threats: [
@@ -266,6 +280,11 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       impact: "high",
       likelihood: "high",
       reason: "Hepsi bugün yayında ve ücretsiz kullanılabiliyor ya da indirilebiliyor.",
+      actions: [
+        "Bu uygulamalarda kendi kampüsün için kitap ilanı var mı, bak.",
+        "Yalnızca ders kitabıyla ve tek bir kampüste başla.",
+        "Bu uygulamaları kullanan öğrencilere kitap ararken neyin eksik kaldığını sor.",
+      ],
     },
     {
       text: "Kişiye özel dijital kodlu kitaplar yeniden satılamıyor.",
@@ -273,6 +292,10 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       impact: "high",
       likelihood: "medium",
       reason: "Şimdilik belirli derslerde görülüyor, ama yayılırsa arzı keser.",
+      actions: [
+        "Hedef bölümünde hangi derslerin kodlu kitap istediğini öğren.",
+        "İlk listeni kod gerektirmeyen kitaplardan kur.",
+      ],
     },
     {
       text: "Komisyonsuz takas sunan UniGo, gelir modelini zorlaştırabilir.",
@@ -280,6 +303,11 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       impact: "medium",
       likelihood: "medium",
       reason: "Öğrenciler ücretsiz seçeneği tercih edebilir.",
+      actions: [
+        "Satıştan komisyon almadan başla.",
+        "Öğrencilere bugün kitap satarken neye para ödediklerini sor.",
+        "Öne çıkan ilan gibi isteğe bağlı bir ücreti ayrıca dene.",
+      ],
     },
   ],
   basedOn: ["competitor", "market", "grant"],
@@ -351,3 +379,35 @@ export const MOCK_INTERVIEW: InterviewQuestion[] = [
     sources: [SRC.unigo],
   },
 ];
+
+export const MOCK_FEASIBILITY: FeasibilityReport = {
+  verdict: "conditional",
+  verdictReason: {
+    text: "Talep gerçek, ama aynı öğrencilere seslenen kampüs uygulamaları var; fikir ancak kitaba odaklanıp ayrışırsa tutar.",
+    sources: [SRC.bianet, SRC.unip, SRC.unigo, SRC.esinti],
+  },
+  conditions: [
+    { text: "Öğrenciler ders koduna göre kitap aramayı, bugün kullandıkları uygulamalardan daha kolay bulmalı.", sources: [SRC.unip, SRC.unimarket] },
+    { text: "İlk kampüste alıcı ve satıcı aynı dönem başında bir araya gelmeli.", sources: [SRC.unip, SRC.unigo, SRC.esinti] },
+    { text: "Hedef derslerdeki kitapların çoğu kişiye özel kod gerektirmemeli.", sources: [SRC.evrensel, SRC.kdk] },
+  ],
+  market: [
+    { text: "Öğrenciler fiyat yüzünden kitabı alamıyor ya da fotokopi çektiriyor; ikinci ele ihtiyaç var.", sources: [SRC.bianet] },
+    { text: "Örgün lisansta 2,57 milyon öğrenci var; yalnızca ders kitabı pazarının büyüklüğü bulunamadı.", sources: [SRC.trt] },
+    { text: "İkinci el e-ticaretin 2025–2029 arasında yılda yüzde 12 büyümesi bekleniyor.", sources: [SRC.eko] },
+  ],
+  competition: [
+    { text: "Ünipazarı, UniGo ve Esinti gibi kampüs uygulamaları aynı öğrencilere sesleniyor.", sources: [SRC.unip, SRC.unigo, SRC.esinti] },
+    { text: "İncelenen uygulamaların tanıtımında ders koduna ya da ISBN'e göre arama yok; boşluk burada.", sources: [SRC.unip, SRC.unimarket, SRC.esinti] },
+  ],
+  revenueModel: [
+    { text: "UniGo komisyonsuz çalıştığı için satıştan pay almak zor olabilir.", sources: [SRC.unigo] },
+    { text: "Ünipazarı ayda 30 ilanı ücretsiz verip ek haklar için ücretli plan sunuyor; benzer bir model denenebilir.", sources: [SRC.unip] },
+  ],
+  startupCosts: [],
+  risks: [
+    { text: "Benzer bir platform olan Salgitsin 500 kullanıcıyı geçti, ama uygulama bağlantısı artık açılmıyor.", sources: [SRC.sabanci] },
+    { text: "Kodlu kitaplar yayılırsa satılacak ikinci el kitap azalır.", sources: [SRC.evrensel, SRC.kdk] },
+  ],
+  basedOn: ["competitor", "market", "grant"],
+};

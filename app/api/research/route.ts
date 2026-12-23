@@ -117,24 +117,27 @@ function resultLogFields(result: CompetitorResearchResult) {
   const competitorTokens = result.meta?.tokenUsage?.totalTokens;
   const analysisTokens = result.analysis?.meta?.tokenUsage?.totalTokens;
   const interviewTokens = result.interviewMeta?.tokenUsage?.totalTokens;
+  const feasibilityTokens = result.feasibility?.meta?.tokenUsage?.totalTokens;
   return {
     model: result.meta?.model,
     resultStatus: result.status,
     competitors: result.competitors.length,
     sources: sourceUrls.size,
-    // Total of all agents (and the SWOT step) that ran.
+    // Total of all agents and model-only steps (SWOT, interview, feasibility) that ran.
     tokens:
       competitorTokens === undefined &&
       marketTokens === undefined &&
       grantTokens === undefined &&
       analysisTokens === undefined &&
-      interviewTokens === undefined
+      interviewTokens === undefined &&
+      feasibilityTokens === undefined
         ? undefined
         : (competitorTokens ?? 0) +
           (marketTokens ?? 0) +
           (grantTokens ?? 0) +
           (analysisTokens ?? 0) +
-          (interviewTokens ?? 0),
+          (interviewTokens ?? 0) +
+          (feasibilityTokens ?? 0),
     market: market ? market.status : undefined,
     marketSize: market ? market.marketSize.length : undefined,
     grantPrograms: result.grant ? result.grant.programs.length : undefined,
@@ -157,6 +160,10 @@ function resultLogFields(result: CompetitorResearchResult) {
       : result.interviewError
         ? `error:${result.interviewError.code}`
         : undefined,
+    // Deep Analysis: the verdict (viable/conditional/weak) or "error:CODE".
+    feasibility:
+      result.feasibility?.verdict ??
+      (result.feasibilityError ? `error:${result.feasibilityError.code}` : undefined),
     agentErrors: result.agentErrors
       ? Object.entries(result.agentErrors)
           .map(([agent, failure]) => `${agent}:${failure.code}`)
@@ -424,12 +431,13 @@ export async function POST(request: Request) {
     );
 
     // 7. Cache real, complete results only: a result with a failed agent (or a
-    //    failed SWOT or interview step) must not be served again for the TTL.
+    //    failed SWOT, interview or feasibility step) must not be served again for the TTL.
     if (
       result.dataOrigin !== "mock" &&
       !result.agentErrors &&
       !result.analysisError &&
-      !result.interviewError
+      !result.interviewError &&
+      !result.feasibilityError
     ) {
       setCachedResult(cacheKey, result);
     }

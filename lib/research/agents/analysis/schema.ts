@@ -2,7 +2,7 @@ import "server-only";
 
 import { Type, type Schema } from "@google/genai";
 
-import { MAX_ITEMS_PER_QUADRANT } from "./normalize";
+import { MAX_ACTIONS, MAX_ITEMS_PER_QUADRANT } from "./normalize";
 
 /**
  * JSON schema of the SWOT step. Like the agents, the model never writes URLs:
@@ -27,8 +27,9 @@ const matrixItem: Schema = {
     impact: LEVEL,
     likelihood: LEVEL,
     reason: { type: Type.STRING },
+    actions: { type: Type.ARRAY, maxItems: String(MAX_ACTIONS), items: { type: Type.STRING } },
   },
-  required: ["text", "evidenceIds", "impact", "likelihood", "reason"],
+  required: ["text", "evidenceIds", "impact", "likelihood", "reason", "actions"],
 };
 
 const list = (items: Schema): Schema => ({

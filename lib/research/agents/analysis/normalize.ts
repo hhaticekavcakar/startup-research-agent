@@ -12,6 +12,7 @@ import { evidenceParts } from "./evidence";
  *  - its sources are the cited findings' sources (the model never writes URLs);
  *  - every number in the item must appear in a cited finding, or it is dropped
  *    (stops invented figures and years);
+ *  - a reason or an action step that breaks the number rule is dropped, the item stays;
  *  - impact/likelihood must be low/medium/high, or the item is dropped;
  *  - duplicates (across all four lists) and empty texts are dropped.
  */
@@ -19,6 +20,9 @@ import { evidenceParts } from "./evidence";
 export const MAX_ITEMS_PER_QUADRANT = 4;
 const MAX_ITEM_CHARS = 220;
 const MAX_REASON_CHARS = 220;
+/** "What to do" steps per opportunity or threat. */
+export const MAX_ACTIONS = 3;
+const MAX_ACTION_CHARS = 160;
 const MAX_SUMMARY_CHARS = 500;
 const MAX_SOURCES_PER_ITEM = 4;
 /** Fewer usable items than this → the answer is treated as invalid (retried once). */
@@ -37,13 +41,22 @@ export function numbersIn(text: string): string[] {
   return (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/[.,]/g, ""));
 }
 
-interface Context {
+export interface ItemContext {
   byId: Map<string, Evidence>;
+  /** Texts already used, so the same item never appears twice. */
   seen: Set<string>;
 }
 
-/** Common part of a SWOT and a matrix item; null when it must be dropped. */
-function baseItem(raw: unknown, ctx: Context): (SwotItem & { cited: Evidence[] }) | null {
+export const itemContext = (evidence: Evidence[]): ItemContext => ({
+  byId: new Map(evidence.map((e) => [e.id, e])),
+  seen: new Set(),
+});
+
+/**
+ * One `{ text, evidenceIds }` of the model with the sources of the findings it
+ * cites (SWOT, matrix and feasibility items); null when it must be dropped.
+ */
+export function sourcedItem(raw: unknown, ctx: ItemContext): (SwotItem & { cited: Evidence[] }) | null {
   if (!isRecord(raw)) return null;
   const text = cleanText(raw.text, MAX_ITEM_CHARS);
   if (!text) return null;
@@ -75,18 +88,31 @@ function baseItem(raw: unknown, ctx: Context): (SwotItem & { cited: Evidence[] }
   return { text, sources, cited };
 }
 
-function swotList(value: unknown, ctx: Context): SwotItem[] {
+function swotList(value: unknown, ctx: ItemContext): SwotItem[] {
   const out: SwotItem[] = [];
   if (!Array.isArray(value)) return out;
   for (const raw of value) {
     if (out.length >= MAX_ITEMS_PER_QUADRANT) break;
-    const item = baseItem(raw, ctx);
+    const item = sourcedItem(raw, ctx);
     if (item) out.push({ text: item.text, sources: item.sources });
   }
   return out;
 }
 
-function matrixList(value: unknown, ctx: Context): MatrixItem[] {
+/** Clean, distinct steps; one with a number the cited findings do not state is dropped. */
+function actionList(value: unknown, known: Set<string>): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(value)) return out;
+  for (const raw of value) {
+    if (out.length >= MAX_ACTIONS) break;
+    const step = cleanText(raw, MAX_ACTION_CHARS);
+    if (!step || out.includes(step) || numbersIn(step).some((n) => !known.has(n))) continue;
+    out.push(step);
+  }
+  return out;
+}
+
+function matrixList(value: unknown, ctx: ItemContext): MatrixItem[] {
   const out: MatrixItem[] = [];
   if (!Array.isArray(value)) return out;
   for (const raw of value) {
@@ -95,13 +121,21 @@ function matrixList(value: unknown, ctx: Context): MatrixItem[] {
     const impact = toLevel(raw.impact);
     const likelihood = toLevel(raw.likelihood);
     if (!impact || !likelihood) continue;
-    const item = baseItem(raw, ctx);
+    const item = sourcedItem(raw, ctx);
     if (!item) continue;
     let reason = cleanText(raw.reason, MAX_REASON_CHARS);
     // The reason follows the same number rule as the item.
     const known = new Set(item.cited.flatMap((e) => numbersIn(e.text)));
     if (numbersIn(reason).some((n) => !known.has(n))) reason = "";
-    out.push({ text: item.text, sources: item.sources, impact, likelihood, reason });
+    const actions = actionList(raw.actions, known);
+    out.push({
+      text: item.text,
+      sources: item.sources,
+      impact,
+      likelihood,
+      reason,
+      ...(actions.length > 0 ? { actions } : {}),
+    });
   }
   return out;
 }
@@ -112,7 +146,7 @@ export function normalizeAnalysis(input: { raw: unknown; evidence: Evidence[] })
   if (!isRecord(raw)) {
     throw new ResearchError("INVALID_AI_RESPONSE", { logNote: "swot: response is not an object." });
   }
-  const ctx: Context = { byId: new Map(evidence.map((e) => [e.id, e])), seen: new Set() };
+  const ctx = itemContext(evidence);
 
   const analysis = {
     summary: cleanText(raw.summary, MAX_SUMMARY_CHARS),

@@ -1,6 +1,7 @@
 import type { GroundedSource, TokenUsage } from "../../ai/types";
 import type {
   CompetitorResearchResult,
+  FeasibilityReport,
   GrantResearchResult,
   MarketResearchResult,
   InterviewQuestion,
@@ -45,6 +46,11 @@ export interface ResearchProvider {
   runInterview?(
     result: CompetitorResearchResult,
   ): Promise<{ questions: InterviewQuestion[]; usage?: TokenUsage } | null>;
+  /**
+   * Deep Analysis: feasibility report from the finished report (no web search).
+   * Null when there are too few sourced findings. Optional, like runInterview.
+   */
+  runFeasibility?(result: CompetitorResearchResult): Promise<FeasibilityReport | null>;
   /**
    * Deep Analysis: search result text per source URL that this request's agents
    * read (url → text), used to pick verbatim quotes. Empty when unknown.

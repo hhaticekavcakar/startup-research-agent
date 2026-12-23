@@ -5,6 +5,7 @@ import { createGeminiResearchModel } from "../../ai/gemini/research-model";
 import { createTavilySearch } from "../../ai/search/tavily";
 import type { AiResearchModel } from "../../ai/types";
 import { runSwotAnalysis } from "../agents/analysis/run";
+import { runFeasibilityReport } from "../agents/feasibility/run";
 import { runInterviewQuestions } from "../agents/interview/run";
 import { runCompetitorResearch } from "../agents/competitor/run";
 import { runGrantResearch } from "../agents/grant/run";
@@ -107,6 +108,11 @@ export const geminiProvider: ResearchProvider = {
   async runInterview(result) {
     // Model only, like the SWOT step: one call, no web search.
     return runInterviewQuestions(result, createGeminiResearchModel());
+  },
+
+  async runFeasibility(result) {
+    // Model only: one call on the report's own findings, no web search.
+    return runFeasibilityReport(result, createGeminiResearchModel());
   },
 
   snippetsFor(request) {

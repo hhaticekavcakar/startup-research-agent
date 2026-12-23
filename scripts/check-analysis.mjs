@@ -164,6 +164,15 @@ await check("normalize: a reason with an invented number is blanked, item kept",
   assert(t && t.reason === "", "reason blanked");
 });
 
+await check("normalize: actions cleaned, capped at 3; unsourced numbers and junk dropped; optional", () => {
+  const raw = good();
+  raw.threats[0].actions = ["Okullara gizlilik kurallarını sor.", "Okullara gizlilik kurallarını sor.", 5, "", "50.000 TL ayır.", "Veriyi cihazda tut.", "Bir avukata danış.", "Fazladan adım."];
+  const a = norm(raw);
+  assert(a.threats[0].actions.join("|") === "Okullara gizlilik kurallarını sor.|Veriyi cihazda tut.|Bir avukata danış.", a.threats[0].actions.join("|"));
+  assert(!("actions" in a.opportunities[0]), "absent when the model gave none");
+  assert(!("actions" in a.strengths[0]), "only on opportunities and threats");
+});
+
 await check("normalize: invalid impact/likelihood drops the matrix item", () => {
   const raw = good();
   raw.threats.push({ text: "Yeni tehdit.", evidenceIds: [E("gizliliği")], impact: "very high", likelihood: "high", reason: "" });
@@ -222,6 +231,7 @@ await check("schema: four lists, matrix items need impact/likelihood enums", () 
   const item = s.properties.threats.items;
   assert(item.properties.impact.enum.join() === "low,medium,high", "enum");
   assert(item.required.includes("likelihood") && item.required.includes("evidenceIds"), "required item fields");
+  assert(item.required.includes("actions") && !s.properties.strengths.items.properties.actions, "actions on matrix items only");
   assert(s.properties.strengths.maxItems === String(MAX_ITEMS_PER_QUADRANT), "maxItems");
 });
 
@@ -362,6 +372,21 @@ await check("translate: SWOT texts translated, scores and sources unchanged", as
   assert(out.analysis.opportunities[0].impact === "high", "score kept");
   assert(out.analysis.strengths[0].sources[0].url === analysis.strengths[0].sources[0].url, "source kept");
   assert(r.analysis.strengths[0].text === analysis.strengths[0].text, "input not changed");
+});
+
+await check("translate and PDF: actions translated in order, shown under the item, escaped", async () => {
+  const withActions = structuredClone(analysis);
+  withActions.threats[0].actions = ["Önce sor.", "<b>Sonra</b> dene."];
+  const model = { provider: "fake", model: "fake", async structuredJson(prompt) {
+    const texts = JSON.parse(prompt.slice(prompt.lastIndexOf("\n\n") + 2));
+    return { json: { texts: texts.map((t) => `EN ${t}`) } };
+  } };
+  const out = await translateResult({ ...report(), analysis: withActions }, "en", model);
+  assert(out.analysis.threats[0].actions.join("|") === "EN Önce sor.|EN <b>Sonra</b> dene.", "translated");
+  const html = buildReportHtml({ ...report(), analysis: withActions }, "tr");
+  assert(html.includes("Ne yapmalı:") && html.includes("<li>Önce sor.</li>"), "steps in the PDF");
+  assert(!html.includes("<b>Sonra</b>"), "escaped");
+  assert(!buildReportHtml({ ...report(), analysis }, "tr").includes("Ne yapmalı:"), "older results: nothing");
 });
 
 await check("translate: analysisError message and no-SWOT line switch language", async () => {
