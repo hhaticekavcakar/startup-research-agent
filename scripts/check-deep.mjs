@@ -141,6 +141,36 @@ await check("quote: an old quote is replaced, not kept, when the text no longer 
   assert(s[0].quote === undefined && s[0].url === src(1).url, "dropped");
 });
 
+await check("quote: under a figure, only a passage that states that figure", () => {
+  const url = src(20).url;
+  const text = "2024 yılında Türkiye'deki ikinci el e-ticaret pazarı büyüklüğü 1,63 milyar dolara ulaştı. İşlem hacmi 9 milyar 800 milyon TL oldu.";
+  const size = (value) => ({ value, scope: "Türkiye, ikinci el e-ticaret pazarı büyüklüğü", period: "2024", growth: null, sources: [src(20)] });
+  const quotesFor = (value, snippet) => {
+    const r = addQuotes(report({ market: { ...report().market, marketSize: [size(value)] } }), new Map([[url, snippet]]));
+    return r.market.marketSize[0].sources[0].quote;
+  };
+  assert(quotesFor("1,63 milyar dolar", text)?.includes("1,63"), "own figure");
+  assert(quotesFor("1.63 billion USD", text)?.includes("1,63"), "same figure, other separator");
+  const other = quotesFor("9 milyar 800 milyon TL", text);
+  assert(other === undefined || other.includes("9 milyar 800"), `wrong figure: ${other}`);
+  assert(quotesFor("9 milyar 800 milyon TL", text.split(" İşlem")[0]) === undefined, "figure not in the text → no quote");
+  const c = { ...report().competitors[0], revenue: { ...report().competitors[0].revenue, value: "7.2 milyon dolar" } };
+  assert(addQuotes(report({ competitors: [c] }), SNIPPETS).competitors[0].revenue.sources[0].quote === undefined, "revenue");
+});
+
+await check("sample: every quote under a market size states its figure", async () => {
+  for (const language of ["tr", "en"]) {
+    const r = await runResearch(mockProvider, { ...deep, language });
+    for (const m of r.market.marketSize) {
+      for (const s of m.sources) {
+        if (!s.quote) continue;
+        const digits = (t) => (t.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/[.,]/g, ""));
+        assert(digits(m.value).every((n) => digits(s.quote).includes(n)), `${m.value} ≠ ${s.quote}`);
+      }
+    }
+  }
+});
+
 await check("evidence: sources carry no quotes; display has no English label", () => {
   const ev = buildEvidence(addQuotes(report(), SNIPPETS));
   assert(ev.every((e) => e.sources.every((s) => s.quote === undefined)), "no quotes");
