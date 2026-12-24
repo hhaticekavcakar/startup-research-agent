@@ -106,14 +106,14 @@ export default function Home() {
             <span aria-hidden className="h-0.5 w-10 bg-brand" />
             <L tr="YENİ GİRİŞİMCİLER İÇİN YAPAY ZEKÂ ARAŞTIRMA ASİSTANI" en="AN AI RESEARCH ASSISTANT FOR NEW FOUNDERS" />
           </p>
-          <h1 className="mt-4 font-display text-[clamp(2.75rem,9.5vw,6.75rem)] font-black leading-[0.98] tracking-[-0.04em] text-ink">
+          <h1 className="mt-4 font-display text-[clamp(2.75rem,8.6vw,5.75rem)] font-black leading-[0.98] tracking-[-0.04em] text-ink">
             <L tr="Fikrini anlat." en="Describe your idea." />
             <br />
             <em className="text-brand">
-              <L tr="Rakiplerini" en="Know your" />
+              <L tr="İşe yarar mı," en="Know before you" />
             </em>{" "}
             <span className="relative inline-block">
-              <L tr="tanı." en="rivals." />
+              <L tr="öğren." en="build." />
               <SquiggleUnderline />
             </span>
           </h1>
