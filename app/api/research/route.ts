@@ -310,7 +310,7 @@ export const maxDuration = 180;
 /**
  * POST /api/research
  * Body: ResearchRequest → 200 CompetitorResearchResult | 4xx/5xx ResearchApiError
- * Error codes and messages: docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.
+ * Error codes and messages: docs/archive/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.
  */
 export async function POST(request: Request) {
   const startedAt = Date.now();

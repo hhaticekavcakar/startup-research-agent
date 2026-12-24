@@ -4,7 +4,7 @@ import type { GroundedSource } from "../../ai/types";
 import type { Language } from "../../i18n";
 import type { ResearchApiError, ResearchErrorCode } from "../types";
 
-/** HTTP status for each error code (docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.1). */
+/** HTTP status for each error code (docs/archive/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.1). */
 export const ERROR_HTTP_STATUS: Record<ResearchErrorCode, number> = {
   INVALID_JSON: 400,
   INVALID_REQUEST: 422,

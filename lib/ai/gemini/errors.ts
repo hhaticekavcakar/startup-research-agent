@@ -25,7 +25,7 @@ export function quotaWaitMs(err: unknown): number | null {
 
 /**
  * Maps any error thrown while calling Gemini to a ResearchError
- * (docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.2). Raw SDK messages stay in the
+ * (docs/archive/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.2). Raw SDK messages stay in the
  * server log (via `cause`); the client only sees the Turkish message.
  */
 export function mapGeminiError(err: unknown): ResearchError {

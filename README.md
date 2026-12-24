@@ -1,10 +1,20 @@
 # Rivalfolio
 
-Rivalfolio turns a startup idea into a sourced research report. You describe the idea in a few sentences; AI agents search the web and return competitors, the market, grants and support programs, a SWOT and an opportunity and risk matrix. Findings link to the web pages they come from.
+**Describe your idea. Know before you build.**
+
+Rivalfolio is an AI research assistant for new founders. It turns a startup idea into a sourced research report. You describe the idea in a few sentences; AI agents search the web and return one report in three parts: the **decision** (feasibility, SWOT, risks), the **evidence** (competitors, market, patents, sources) and the **next step** (to-do list, interview questions, grants). Findings link to the web pages they come from.
 
 - **Live:** [www.rivalfolio.com](https://www.rivalfolio.com) (Turkish and English)
 - **Course:** ENGR 4451, Dr. Orkun Karabaşoğlu
 - **Status:** beta. Real research needs an approved account; the sample report is open to everyone.
+
+![Rivalfolio home page](docs/images/home.png)
+
+**Contents:** [What it does](#what-it-does) · [How it works](#how-it-works) · [Architecture](#architecture) · [What one report costs](#what-one-report-costs) · [Run it locally](#run-it-locally) · [Checks](#checks) · [Project log](#project-log) · [Limits and next steps](#limits-and-next-steps) · [Team](#team)
+
+## The problem
+
+New founders spend money and time on an idea before they know who already does it and whether people need it. Checking this by hand takes many searches, and a chatbot can give figures and links that do not exist. Rivalfolio does the first check in one step and shows the source of its findings.
 
 ## What it does
 
@@ -20,6 +30,12 @@ Rivalfolio turns a startup idea into a sourced research report. You describe the
 | Similar patents and applications (a pre-search, not legal advice) | | ✓ |
 
 Also: shop research for a neighbourhood (`/dukkan-arastirmasi`), PDF report, saved history with notes, translation between Turkish and English, and an Android app that opens the site.
+
+| The decision | The evidence |
+|---|---|
+| ![Report overview with the verdict](docs/images/report.png) | ![Competitors side by side](docs/images/competitors.png) |
+
+*From a real Deep report: we asked Rivalfolio about Rivalfolio.*
 
 ## How it works
 
@@ -60,9 +76,20 @@ Model output is treated as untrusted. Code, not the prompt, enforces these rules
 
 A source can still be wrong or out of date, so the report asks readers to check the sources before deciding.
 
-## Tech stack
+## Architecture
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Google Gemini, Tavily search, Supabase (accounts, history, credits; protected with row level security), Vercel.
+| Layer | Built with | What it does |
+|---|---|---|
+| Interface | Next.js 16 (App Router), React 19, Tailwind CSS 4 | Idea form, report, history; Turkish and English |
+| Server | Next.js route handlers, TypeScript | Checks the login, credits and limits; runs the agents; keeps the keys secret |
+| Research | Tavily (search), Google Gemini (reads and writes) | Four agents, then SWOT, interview questions and feasibility |
+| Our checks | TypeScript | Links, figures and quotes are compared with the sources |
+| Data | Supabase (PostgreSQL) | Accounts, credits, history and notes; row level security, so users open only their own reports |
+| Hosting | Vercel | Serves [rivalfolio.com](https://www.rivalfolio.com) |
+
+## What one report costs
+
+One Deep report costs about **$0.09** at official prices: $0.06 for web search and $0.03 for the AI (average of 3 real reports, 24 December 2026). The beta runs on free plans, so we do not pay this today. Payments are not open; the prices on the site are drafts.
 
 ## Run it locally
 
@@ -95,10 +122,10 @@ For accounts, run the files in `supabase/migrations/` in order in the Supabase S
 
 ## Checks
 
-The check scripts run offline and use no credits.
+The checks run offline and use no credits: about 270 checks in 15 files.
 
 ```bash
-for f in scripts/check-*.mjs; do node "$f" || break; done
+npm run check
 npx tsc --noEmit
 npm run lint
 npm run build
@@ -119,7 +146,37 @@ npm run build
 | `supabase/migrations/` | Database tables, security rules and credit functions |
 | `scripts/` | Offline checks |
 | `android/` | Android app ([docs/ANDROID_APK.md](docs/ANDROID_APK.md)) |
-| `docs/` | Technical notes, in Turkish |
+| `docs/` | Android guide and the weekly working notes ([index](docs/README.md)) |
+
+## Project log
+
+| Week | What we built |
+|---|---|
+| 1 (10–13 Nov) | First interface; competitor agent with Gemini and Tavily; links only from real search results |
+| 2 (17–20 Nov) | New design and the Rivalfolio name; market agent; Turkish and English; retry for a failed agent |
+| 3 (24–26 Nov) | Accounts and research history with Supabase; English search terms for Turkish ideas |
+| 4 (1–3 Dec) | Grant agent; competitor revenue; research limit per user; privacy choice; PDF |
+| 5 (10–11 Dec) | SWOT and risk matrix; shop research; source quotes and interview questions; Android app; notes |
+| 6 (12–17 Dec) | Simpler, guided dashboard after instructor feedback; draft prices; waitlist; real sample report |
+| 7 (23–25 Dec) | Feasibility report; patent agent; Decision, Evidence and Next step menu; new PDF; stronger number checks |
+
+The details are in the [pull requests](https://github.com/hhaticekavcakar/startup-research-agent/pulls?q=is%3Apr).
+
+## Limits and next steps
+
+**Limits today**
+
+- A source can be old or wrong. The report shows it, but the reader must check it.
+- Competitor prices are not yet compared with the source by our own code.
+- The patent search is a first look, not legal advice.
+- The free AI plan handles about one Deep report at a time.
+- No structured test with real founders has been done yet.
+
+**Next**
+
+1. **Watch:** five new founders use it while we watch.
+2. **Fix:** the places where they stop, competitor price checks and closer patents.
+3. **Launch:** open payments and get the first paying founder.
 
 ## Team
 
