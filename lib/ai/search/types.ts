@@ -11,6 +11,8 @@ export interface WebSearchOptions {
   /** Country hint, e.g. "turkey" or "united states". */
   country?: string;
   maxResults?: number;
+  /** Search only these sites. */
+  includeDomains?: string[];
 }
 
 /**

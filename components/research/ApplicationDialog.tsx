@@ -69,8 +69,8 @@ export function ApplicationDialog({
             </h2>
             <p className="mt-1 text-sm leading-6 text-ink-soft">
               {t(
-                "TÜBİTAK BiGG, KOSGEB ve yarışma başvurularının pazar ve rakip bölümleri için. Köşeli parantezli [ ] yerleri sen doldur; metni kendi cümlelerinle düzenle.",
-                "For the market and competitor parts of grant, incubator and competition applications. Fill in the [ ] parts and edit the text in your own words.",
+                "Yatırımcı, kuluçka ve destek başvurularının pazar ve rakip bölümleri için. Köşeli parantezli [ ] yerleri sen doldur; metni kendi cümlelerinle düzenle.",
+                "For the market and competitor parts of investor, incubator and support applications. Fill in the [ ] parts and edit the text in your own words.",
               )}
             </p>
           </div>

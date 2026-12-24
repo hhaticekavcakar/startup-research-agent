@@ -4,6 +4,7 @@ import type {
   FeasibilityReport,
   GrantResearchResult,
   MarketResearchResult,
+  PatentResearchResult,
   InterviewQuestion,
   ResearchRequest,
   SwotAnalysis,
@@ -33,6 +34,11 @@ export interface ResearchProvider {
     request: ResearchRequest,
     presetSources?: GroundedSource[],
   ): Promise<GrantResearchResult>;
+  /** Deep Analysis: similar patents (one web search). Optional: a provider without it gives none. */
+  runPatentResearch?(
+    request: ResearchRequest,
+    presetSources?: GroundedSource[],
+  ): Promise<PatentResearchResult>;
   /**
    * SWOT + Opportunity & Risk Matrix from the finished agents' results (no web
    * search). Null when there are too few sourced findings for one.

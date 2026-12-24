@@ -76,7 +76,10 @@ export const COVERAGE: {
   },
   {
     name: { tr: "Patent ön araştırması", en: "Patent pre-search" },
-    note: { tr: "İlgili patentler ve başvurular", en: "Related patents and applications" },
-    available: false,
+    note: {
+      tr: "Deep analizde fikrine benzeyen patentler ve başvurular; hukuki görüş değildir",
+      en: "In Deep analysis, patents and applications similar to your idea; not legal advice",
+    },
+    available: true,
   },
 ];

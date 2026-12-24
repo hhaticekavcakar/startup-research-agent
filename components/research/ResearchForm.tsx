@@ -351,7 +351,7 @@ export function ResearchForm({ onLanding = false, isSubmitting, serverFieldError
               type="button"
               onClick={() => updateIdea(t(example.idea.tr, example.idea.en))}
               disabled={isSubmitting}
-              className="rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition-colors sm:min-h-0 hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t(example.label.tr, example.label.en)}
             </button>
@@ -423,7 +423,7 @@ export function ResearchForm({ onLanding = false, isSubmitting, serverFieldError
                     </span>
                     <span className="mt-0.5 block text-xs leading-5 text-ink-soft">
                       {deep
-                        ? t("8'e kadar rakip, kaynak cümleleri, görüşme soruları", "Up to 8 competitors, source sentences, interview questions")
+                        ? t("Fizibilite sonucu, benzer patentler, 8'e kadar rakip, görüşme soruları", "Feasibility verdict, similar patents, up to 8 competitors, interview questions")
                         : t("Rakipler, pazar, hibeler, SWOT", "Competitors, market, grants, SWOT")}
                     </span>
                   </span>
@@ -528,6 +528,7 @@ export function ResearchForm({ onLanding = false, isSubmitting, serverFieldError
                   <option value="market">{t("Pazar ajanı", "Market agent")}</option>
                   <option value="competitor">{t("Rakip ajanı", "Competitor agent")}</option>
                   <option value="grant">{t("Hibe ajanı", "Grant agent")}</option>
+                  <option value="patent">{t("Patent ajanı (Deep)", "Patent agent (Deep)")}</option>
                 </select>
               </label>
             </div>

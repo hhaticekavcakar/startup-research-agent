@@ -4,7 +4,7 @@ import type { AiResearchModel, StructuredJsonResult, TokenUsage } from "../../..
 import { getMarketLabel } from "../../options";
 import { isResearchError } from "../../server/errors";
 import type { CompetitorResearchResult, FeasibilityReport } from "../../types";
-import { buildEvidence } from "../analysis/evidence";
+import { buildEvidence, marketFindings } from "../analysis/evidence";
 import { MIN_EVIDENCE } from "../analysis/run";
 import { addUsage, langOf } from "../shared";
 import { normalizeFeasibility } from "./normalize";
@@ -24,7 +24,7 @@ export async function runFeasibilityReport(
 ): Promise<FeasibilityReport | null> {
   const startedAt = Date.now();
   const evidence = buildEvidence(result);
-  if (evidence.length < MIN_EVIDENCE) return null;
+  if (marketFindings(evidence).length < MIN_EVIDENCE) return null;
 
   const lang = langOf(result.request);
   const prompt = buildFeasibilityPrompt(

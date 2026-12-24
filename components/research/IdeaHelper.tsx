@@ -65,7 +65,7 @@ function subscribePhone(l: () => void) {
 }
 
 const CHIP =
-  "rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-11 rounded-full border px-3 py-1 text-xs sm:min-h-0 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * "Not sure what to write?": three short questions with ready answers to pick,

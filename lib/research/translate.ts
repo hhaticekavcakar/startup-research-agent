@@ -23,6 +23,7 @@ import type {
   InterviewQuestion,
   MarketFinding,
   MarketResearchResult,
+  PatentResearchResult,
   SwotAnalysis,
 } from "./types";
 
@@ -125,6 +126,16 @@ function collectGrant(slots: Slot[], grant: GrantResearchResult, from: Language,
   collectList(slots, grant.missingData, from, to);
 }
 
+/** Titles, numbers, owners and dates stay as the patent office published them. */
+function collectPatent(slots: Slot[], patent: PatentResearchResult, from: Language, to: Language) {
+  slots.push({ text: patent.summary, set: (v) => (patent.summary = v) });
+  for (const item of patent.patents) {
+    slots.push({ text: item.about, set: (v) => (item.about = v) });
+    slots.push({ text: item.similarity, set: (v) => (item.similarity = v) });
+  }
+  collectList(slots, patent.missingData, from, to);
+}
+
 /** SWOT texts; the scores (low/medium/high) and sources stay as they are. */
 function collectAnalysis(slots: Slot[], analysis: SwotAnalysis) {
   slots.push({ text: analysis.summary, set: (v) => (analysis.summary = v) });
@@ -188,6 +199,7 @@ function collectSlots(result: CompetitorResearchResult, from: Language, to: Lang
   collectList(slots, result.missingData, from, to);
   if (result.market) collectMarket(slots, result.market, from, to);
   if (result.grant) collectGrant(slots, result.grant, from, to);
+  if (result.patent) collectPatent(slots, result.patent, from, to);
   if (result.analysis) collectAnalysis(slots, result.analysis);
   if (result.interviewQuestions) collectInterview(slots, result.interviewQuestions);
   if (result.feasibility) collectFeasibility(slots, result.feasibility);
@@ -230,7 +242,7 @@ function batches(slots: Slot[]): Slot[][] {
 function translateErrors(errors: AgentErrors | undefined, to: Language): AgentErrors | undefined {
   if (!errors) return errors;
   const out: AgentErrors = {};
-  for (const agent of ["competitor", "market", "grant"] as const) {
+  for (const agent of ["competitor", "market", "grant", "patent"] as const) {
     const failure = errors[agent];
     if (failure) out[agent] = { ...failure, message: errorMessage(failure.code, to) };
   }

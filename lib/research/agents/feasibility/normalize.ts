@@ -53,6 +53,10 @@ export function normalizeFeasibility(input: {
   // Own context: the reason may repeat a sentence of a section.
   const reason = sourcedItem(raw.verdictReason, itemContext(evidence));
   if (!reason) throw invalid("the verdict has no sourced reason.");
+  // A pre-search cannot show that a patent stops the idea.
+  if (verdict === "weak" && reason.cited.every((e) => e.part === "patent")) {
+    throw invalid("a weak verdict rests on patents alone.");
+  }
 
   const ctx = itemContext(evidence);
   const sections = Object.fromEntries(

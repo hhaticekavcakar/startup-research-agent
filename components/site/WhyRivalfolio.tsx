@@ -54,6 +54,8 @@ const PLANS = [
     credits: 3,
     items: [
       <L key="1" tr="Quick'teki her şey" en="Everything in Quick" />,
+      <L key="5" tr="Fizibilite sonucu: tutar mı, önce neyi kanıtlamalısın?" en="Feasibility verdict: does it hold, and what to prove first" />,
+      <L key="6" tr="Fikrine benzeyen patentler" en="Patents similar to your idea" />,
       <L key="4" tr="8'e kadar rakip" en="Up to 8 competitors" />,
       <L key="2" tr="Her bulgunun kaynakta yazan cümlesi" en="The exact sentence behind each finding" />,
       <L key="3" tr="Müşterilerine sorabileceğin görüşme soruları" en="Interview questions for your customers" />,

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AnalysisInput, CompetitorResearchResult, MarketFinding, SourceLink } from "../../types";
+import { PATENT_STATUS } from "../../patent";
 import { cleanText } from "../shared";
 
 /**
@@ -20,8 +21,12 @@ export interface Evidence {
   sources: SourceLink[];
 }
 
-/** Upper limits (they keep the prompt small: one cheap model call). */
+/**
+ * Upper limits (they keep the prompt small: one cheap model call). Patents (at
+ * most 5) come on top, so a long report never pushes them out.
+ */
 export const MAX_EVIDENCE = 40;
+const MAX_PATENT_TITLE = 100;
 const MAX_COMPETITORS = 8;
 const MAX_TEXT = 300;
 
@@ -99,10 +104,23 @@ export function buildEvidence(result: CompetitorResearchResult): Evidence[] {
     }
   }
 
-  return items.slice(0, MAX_EVIDENCE).map((item, i) => ({ id: `E${i + 1}`, ...item }));
+  const kept = items.splice(0).slice(0, MAX_EVIDENCE);
+  for (const p of result.patent?.patents ?? []) {
+    const title = cleanText(p.title, MAX_PATENT_TITLE);
+    add(
+      "patent",
+      `Similar patent [${PATENT_STATUS[p.status].en}${p.date ? `, ${p.date}` : ""}]: ${title} (${p.number}). ${p.about} ${p.similarity}`,
+      p.sources,
+      `${title} (${p.number})`,
+    );
+  }
+  return [...kept, ...items].map((item, i) => ({ id: `E${i + 1}`, ...item }));
 }
+
+/** Findings about the market itself. Patents alone are never enough for a SWOT or a verdict. */
+export const marketFindings = (evidence: Evidence[]): Evidence[] => evidence.filter((e) => e.part !== "patent");
 
 /** Report parts that gave at least one piece of evidence. */
 export function evidenceParts(evidence: Evidence[]): AnalysisInput[] {
-  return (["competitor", "market", "grant"] as const).filter((part) => evidence.some((e) => e.part === part));
+  return (["competitor", "market", "grant", "patent"] as const).filter((part) => evidence.some((e) => e.part === part));
 }

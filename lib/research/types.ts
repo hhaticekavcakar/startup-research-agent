@@ -131,6 +131,8 @@ export interface CompetitorResearchResult {
   market?: MarketResearchResult;
   /** Grant Research Agent output. Absent when that agent is off or failed (see `agentErrors`). */
   grant?: GrantResearchResult;
+  /** Deep Analysis only: similar patents. Absent in Quick, when off or failed (see `agentErrors`). */
+  patent?: PatentResearchResult;
   /**
    * Set when one agent failed but the other one succeeded, so its results are
    * still delivered. When the competitor agent failed, `status` is "failed" and
@@ -230,7 +232,7 @@ export interface MatrixItem extends SwotItem {
 }
 
 /** Report parts a SWOT can be built from. */
-export type AnalysisInput = "competitor" | "market" | "grant";
+export type AnalysisInput = "competitor" | "market" | "grant" | "patent";
 
 export interface SwotAnalysis {
   /** Short overall reading (model-written). */
@@ -362,6 +364,41 @@ export interface GrantResearchResult {
   meta?: ResearchMeta;
 }
 
+/**
+ * Read from the publication number ("A1" application, "B1" granted), not from
+ * the model. "ended" only when the source itself says expired, abandoned, etc.
+ */
+export type PatentStatus = "granted" | "application" | "ended" | "unknown";
+
+export interface PatentItem {
+  /** As published, never translated. */
+  title: string;
+  /** Publication number, e.g. "US8498907B1"; always present in the cited source. */
+  number: string;
+  /** Owner, applicant or inventor; null when the source does not state it. */
+  owner: string | null;
+  /** Publication or filing date as the source writes it; null when not found. */
+  date: string | null;
+  status: PatentStatus;
+  /** What it describes, in plain words. */
+  about: string;
+  /** How it resembles the idea and where it differs. Never a legal opinion. */
+  similarity: string;
+  /** Always at least one: a patent without a source is dropped. */
+  sources: SourceLink[];
+}
+
+/** Deep Analysis: patent pre-search. Show PATENT_NOTE (lib/research/patent.ts) next to it. */
+export interface PatentResearchResult {
+  status: Exclude<ResearchStatus, "failed">;
+  /** Empty when no patent was found. */
+  summary: string;
+  patents: PatentItem[];
+  /** Information the patent research could not find. */
+  missingData: string[];
+  meta?: ResearchMeta;
+}
+
 export interface AgentFailure {
   code: ResearchErrorCode;
   /** User-facing Turkish message (same text the API uses for whole-request errors). */
@@ -379,10 +416,11 @@ export interface AgentErrors {
   competitor?: AgentFailure;
   market?: AgentFailure;
   grant?: AgentFailure;
+  patent?: AgentFailure;
 }
 
 /** Which agent a retry token re-runs. */
-export type RetryAgent = "competitor" | "market" | "grant";
+export type RetryAgent = "competitor" | "market" | "grant" | "patent";
 
 /** Response of `POST /api/research?retry=<agent>`: only that agent's fresh result. */
 export interface RetryResponse {
@@ -390,10 +428,11 @@ export interface RetryResponse {
   competitor?: CompetitorResearchResult;
   market?: MarketResearchResult;
   grant?: GrantResearchResult;
+  patent?: PatentResearchResult;
 }
 
 /** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
-export type SimulatedAgentError = "competitor" | "market" | "grant";
+export type SimulatedAgentError = RetryAgent;
 
 /** Machine-readable error codes returned by the research API. */
 export type ResearchErrorCode =

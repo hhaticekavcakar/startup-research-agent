@@ -9,6 +9,7 @@ import {
   MOCK_GRANT,
   MOCK_MARKET,
   MOCK_MISSING_DATA,
+  MOCK_PATENT,
   SAMPLE_DATE,
   SAMPLE_IDEA,
   SAMPLE_SUMMARY,
@@ -23,6 +24,7 @@ import {
   MOCK_GRANT_EN,
   MOCK_MARKET_EN,
   MOCK_MISSING_DATA_EN,
+  MOCK_PATENT_EN,
   SAMPLE_IDEA_EN,
   SAMPLE_SUMMARY_EN,
 } from "../mock-data-en";
@@ -71,6 +73,11 @@ export const mockProvider: ResearchProvider = {
   async runGrantResearch(request) {
     await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
     return pick(request.language ?? "tr", MOCK_GRANT, MOCK_GRANT_EN);
+  },
+
+  async runPatentResearch(request) {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
+    return pick(request.language ?? "tr", MOCK_PATENT, MOCK_PATENT_EN);
   },
 
   async runAnalysis(result) {

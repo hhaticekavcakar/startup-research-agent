@@ -13,6 +13,7 @@ import { evidenceParts } from "./evidence";
  *  - every number in the item must appear in a cited finding, or it is dropped
  *    (stops invented figures and years);
  *  - a reason or an action step that breaks the number rule is dropped, the item stays;
+ *  - an item resting on a patent must not state a legal conclusion, or it is dropped;
  *  - impact/likelihood must be low/medium/high, or the item is dropped;
  *  - duplicates (across all four lists) and empty texts are dropped.
  */
@@ -40,6 +41,14 @@ export function toLevel(value: unknown): MatrixLevel | null {
 export function numbersIn(text: string): string[] {
   return (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/[.,]/g, ""));
 }
+
+/** "Infringes" or "free to use" is a lawyer's call; a pre-search can never say it. */
+const LEGAL_CLAIM =
+  /[iİ]hlal|infring|serbestçe|serbest kullan|özgürce|yasal olarak|free(?:ly)?(?: to)? use|freely|legally/i;
+
+/** True when a text built on a patent finding states a legal conclusion. */
+export const isLegalClaim = (text: string, cited: Evidence[]): boolean =>
+  cited.some((e) => e.part === "patent") && LEGAL_CLAIM.test(text);
 
 export interface ItemContext {
   byId: Map<string, Evidence>;
@@ -75,6 +84,7 @@ export function sourcedItem(raw: unknown, ctx: ItemContext): (SwotItem & { cited
 
   const known = new Set(cited.flatMap((e) => numbersIn(e.text)));
   if (numbersIn(text).some((n) => !known.has(n))) return null;
+  if (isLegalClaim(text, cited)) return null;
 
   const sources: SourceLink[] = [];
   const urls = new Set<string>();
@@ -126,7 +136,7 @@ function matrixList(value: unknown, ctx: ItemContext): MatrixItem[] {
     let reason = cleanText(raw.reason, MAX_REASON_CHARS);
     // The reason follows the same number rule as the item.
     const known = new Set(item.cited.flatMap((e) => numbersIn(e.text)));
-    if (numbersIn(reason).some((n) => !known.has(n))) reason = "";
+    if (numbersIn(reason).some((n) => !known.has(n)) || isLegalClaim(reason, item.cited)) reason = "";
     const actions = actionList(raw.actions, known);
     out.push({
       text: item.text,
@@ -148,8 +158,9 @@ export function normalizeAnalysis(input: { raw: unknown; evidence: Evidence[] })
   }
   const ctx = itemContext(evidence);
 
+  const summary = cleanText(raw.summary, MAX_SUMMARY_CHARS);
   const analysis = {
-    summary: cleanText(raw.summary, MAX_SUMMARY_CHARS),
+    summary: isLegalClaim(summary, evidence) ? "" : summary,
     strengths: swotList(raw.strengths, ctx),
     weaknesses: swotList(raw.weaknesses, ctx),
     opportunities: matrixList(raw.opportunities, ctx),

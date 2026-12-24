@@ -104,7 +104,7 @@ export default function Home() {
         <section id="top" className="mx-auto max-w-6xl scroll-mt-16 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 xl:scroll-mt-6">
           <p className="flex items-center gap-3.5 font-mono text-xs tracking-wider text-ink-soft">
             <span aria-hidden className="h-0.5 w-10 bg-brand" />
-            <L tr="İLK GİRİŞİMİN İÇİN YAPAY ZEKÂ ARAŞTIRMA ASİSTANI" en="AN AI RESEARCH ASSISTANT FOR YOUR FIRST STARTUP" />
+            <L tr="YENİ GİRİŞİMCİLER İÇİN YAPAY ZEKÂ ARAŞTIRMA ASİSTANI" en="AN AI RESEARCH ASSISTANT FOR NEW FOUNDERS" />
           </p>
           <h1 className="mt-4 font-display text-[clamp(2.75rem,9.5vw,6.75rem)] font-black leading-[0.98] tracking-[-0.04em] text-ink">
             <L tr="Fikrini anlat." en="Describe your idea." />
@@ -125,23 +125,19 @@ export default function Home() {
                   <L
                     tr={
                       <>
-                        Fikrini yaz; rakipleri <strong className="font-semibold text-ink">kaynaklarıyla</strong>{" "}
-                        bulalım. Başvurunun pazar ve rakip bölümü de{" "}
-                        <strong className="font-semibold text-ink">hazır gelsin</strong>.
+                        Yeni bir iş mi kuruyorsun? Rakiplerini, pazarını ve ilk adımını{" "}
+                        <strong className="font-semibold text-ink">kaynaklarıyla</strong> gör;{" "}
+                        <strong className="font-semibold text-ink">paranı ve zamanını harcamadan önce</strong>.
                       </>
                     }
                     en={
                       <>
-                        Write your idea; we find the competitors{" "}
-                        <strong className="font-semibold text-ink">with sources</strong>. The market and
-                        competitor part of your application comes{" "}
-                        <strong className="font-semibold text-ink">ready too</strong>.
+                        Starting a business? See your competitors, your market and your first step{" "}
+                        <strong className="font-semibold text-ink">with sources</strong>,{" "}
+                        <strong className="font-semibold text-ink">before you spend money and time</strong>.
                       </>
                     }
                   />
-                  <span className="mt-2 block font-mono text-xs tracking-wider text-ink-faint">
-                    TÜBİTAK BiGG · KOSGEB · <L tr="YARIŞMALAR" en="COMPETITIONS" />
-                  </span>
                 </p>
               }
               aside={<ExampleReport />}
