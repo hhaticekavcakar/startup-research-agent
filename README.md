@@ -1,36 +1,122 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rivalfolio
 
-## Getting Started
+Rivalfolio turns a startup idea into a sourced research report. You describe the idea in a few sentences; AI agents search the web and return competitors, the market, grants and support programs, a SWOT and an opportunity and risk matrix. Findings link to the web pages they come from.
 
-First, run the development server:
+- **Live:** [www.rivalfolio.com](https://www.rivalfolio.com) (Turkish and English)
+- **Course:** ENGR 4451, Dr. Orkun Karabaşoğlu
+- **Status:** beta. Real research needs an approved account; the sample report is open to everyone.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What it does
+
+| | Quick | Deep |
+|---|---|---|
+| Competitors: features, pricing, revenue when a source states it | up to 5 | up to 8 |
+| Market: segments, needs, trends, barriers, sourced market size | ✓ | ✓ |
+| Grants, accelerators and competitions | ✓ | ✓ |
+| SWOT and opportunity and risk matrix | ✓ | ✓ |
+| The exact source sentence behind a finding, when one matches | | ✓ |
+| Customer interview questions | | ✓ |
+| Feasibility report: viable, conditional or weak | | ✓ |
+
+Also: shop research for a neighbourhood (`/dukkan-arastirmasi`), PDF report, saved history with notes, translation between Turkish and English, and an Android app that opens the site.
+
+## How it works
+
+```mermaid
+flowchart TD
+    U[Idea + market] --> API["POST /api/research"]
+    API --> C[Competitor agent]
+    API --> M[Market agent]
+    API --> G[Grant agent]
+    C --> R[One combined report]
+    M --> R
+    G --> R
+    R --> S[SWOT + matrix]
+    R --> I["Interview questions (Deep)"]
+    R --> F["Feasibility report (Deep)"]
+    S --> O[Report page and PDF]
+    I --> O
+    F --> O
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. The three agents run in parallel. Each one searches the web with Tavily and lets Gemini structure what was found.
+2. The later steps make one Gemini call each on the finished report. They never search the web.
+3. If one agent fails, the rest of the report is still delivered, and the failed part can be retried without a new search.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### How we limit made-up information
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Model output is treated as untrusted. Code, not the prompt, enforces these rules:
 
-## Learn More
+- The model never writes links. It cites source ids, and the server adds the real addresses. Unknown ids are dropped.
+- SWOT, interview and feasibility items must rest on a sourced finding of the same report.
+- A number in one of those items must appear in the finding it cites; otherwise the item is dropped.
+- Source quotes are copied word for word from the search result, never written by the model.
+- Missing information is listed as missing.
 
-To learn more about Next.js, take a look at the following resources:
+A source can still be wrong or out of date, so the report asks readers to check the sources before deciding.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Tech stack
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Google Gemini, Tavily search, Supabase (accounts, history, credits; protected with row level security), Vercel.
 
-## Deploy on Vercel
+## Run it locally
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+You need Node.js 20.9 or newer. No API key is needed: by default the app serves the sample report.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Real research
+
+Set these in `.env.local`. Never commit that file.
+
+| Variable | Purpose |
+|---|---|
+| `RESEARCH_PROVIDER=gemini` | Use real research instead of the sample |
+| `GEMINI_API_KEY`, `TAVILY_API_KEY` | AI and web search |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Accounts and history (optional locally) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret, server only: gives a credit back when a research fails |
+| `DEVELOPER_EMAILS` | Accounts without a research limit |
+| `RETRY_SIGNING_SECRET` | Signs the "try again" button; required for it in production |
+
+Most settings are explained in [.env.example](.env.example). One research uses at most 7 Tavily credits.
+
+For accounts, run the files in `supabase/migrations/` in order in the Supabase SQL editor.
+
+## Checks
+
+The check scripts run offline and use no credits.
+
+```bash
+for f in scripts/check-*.mjs; do node "$f" || break; done
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+`scripts/debug-research.mjs` and `scripts/test-research.mjs --live` call the real services and **do use credits**.
+
+## Project structure
+
+| Path | Contents |
+|---|---|
+| `app/` | Pages and API routes |
+| `components/` | User interface |
+| `lib/research/agents/` | One folder per agent or step: prompt, schema, run, normalize |
+| `lib/research/orchestrator.ts` | Runs the agents and combines their results |
+| `lib/research/print-report.ts` | PDF report |
+| `lib/ai/` | Gemini and Tavily clients |
+| `supabase/migrations/` | Database tables, security rules and credit functions |
+| `scripts/` | Offline checks |
+| `android/` | Android app ([docs/ANDROID_APK.md](docs/ANDROID_APK.md)) |
+| `docs/` | Technical notes, in Turkish |
+
+## Team
+
+- **Hatice Kavçakar:** product, design, frontend
+- **Mustafa Emir Kavçakar:** backend, database, architecture, deployment

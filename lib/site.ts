@@ -7,6 +7,9 @@ export const SITE_DESCRIPTION =
 /** Public address, used for absolute links in link previews. */
 export const SITE_URL = "https://rivalfolio.com";
 
+/** The address the site is served from (the one above redirects here); for robots.txt and the sitemap. */
+export const CANONICAL_URL = "https://www.rivalfolio.com";
+
 /** Public Instagram account (also the contact channel during the beta). */
 export const INSTAGRAM_URL = "https://www.instagram.com/rivalfolio/";
 
@@ -16,6 +19,7 @@ export const ROUTES = {
   workspace: "/calisma-alani",
   shop: "/dukkan-arastirmasi",
   privacy: "/gizlilik",
+  terms: "/kullanim-kosullari",
   login: "/giris",
 } as const;
 

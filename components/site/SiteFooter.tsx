@@ -27,6 +27,9 @@ export function SiteFooter() {
           <Link href={ROUTES.privacy} className={LINK}>
             <L tr="Gizlilik" en="Privacy" />
           </Link>
+          <Link href={ROUTES.terms} className={LINK}>
+            <L tr="Kullanım koşulları" en="Terms of use" />
+          </Link>
           <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
             Instagram ↗
           </a>
