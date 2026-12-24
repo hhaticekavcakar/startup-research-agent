@@ -313,12 +313,10 @@ const minuteLimit = (delay, id = "GenerateRequestsPerMinutePerProjectPerModel-Fr
   message: JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId: id }] }, { retryDelay: delay }] } }),
 });
 
-await checkAsync("retry: the per-minute limit is waited for as long as Google says, up to a minute", async () => {
+await checkAsync("retry: the per-minute limit is waited for as long as Google says, until the report's time is up", async () => {
   const wait = (f) => quotaWaitMs(new ApiError(f));
   assert(wait(minuteLimit("53s")) === 54_000 && wait(minuteLimit("0.5s")) === 1_500, "delay + 1 s");
   assert(wait(minuteLimit("3600s")) === null, "too long to wait");
-  const second = (waited) => quotaWaitMs(new ApiError(minuteLimit("9s")), waited);
-  assert(second(9_000) === 10_000 && second(60_000) === null, "waits again until a minute is used up");
   assert(wait(minuteLimit("5s", "GenerateRequestsPerDayPerProjectPerModel-FreeTier")) === null, "daily limit");
   assert(wait({ status: 429, message: "x" }) === null && wait(overloaded) === null, "unclear or other error");
   let calls = fakeGemini([minuteLimit("0.01s")]);
@@ -327,7 +325,12 @@ await checkAsync("retry: the per-minute limit is waited for as long as Google sa
   calls = fakeGemini(Array(6).fill(minuteLimit("0.01s")));
   let code;
   try { await createGeminiResearchModel().structuredJson("x", {}); } catch (err) { code = err.code; }
-  assert(code === "QUOTA_EXCEEDED" && calls() === 4, `gives up: code=${code} calls=${calls()}`);
+  const giveUps = calls();
+  const tooLate = fakeGemini([minuteLimit("0.01s")]);
+  let late;
+  try { await createGeminiResearchModel({ waitUntil: Date.now() + 500 }).structuredJson("x", {}); } catch (err) { late = err.code; }
+  assert(late === "QUOTA_EXCEEDED" && tooLate() === 1, `no wait past waitUntil: ${late} calls=${tooLate()}`);
+  assert(code === "QUOTA_EXCEEDED" && giveUps === 4, `gives up: code=${code} calls=${calls()}`);
 });
 
 await checkAsync("both searches reach the model, not only the first one", async () => {

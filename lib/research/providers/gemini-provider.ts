@@ -22,10 +22,28 @@ import type { ResearchProvider } from "./types";
  * Web search: Tavily by default (TAVILY_API_KEY), or Gemini's Google Search
  * grounding with GEMINI_SEARCH=google (paid tier).
  */
-export function createModel() {
+export function createModel(waitUntil?: number) {
   // Both throw CONFIG_MISSING_API_KEY (503) before any network call.
   const search = getGeminiSearchMode() === "tavily" ? createTavilySearch() : undefined;
-  return createGeminiResearchModel({ search });
+  return createGeminiResearchModel({ search, waitUntil });
+}
+
+/**
+ * All waits of one report for the AI service's per-minute limit end within this
+ * time. The route may run for 180 s (maxDuration), and a report without waits
+ * takes about 20 s: a missing part is better than losing the whole report.
+ */
+const REPORT_WAIT_MS = 110_000;
+const waitUntilByRequest = new WeakMap<ResearchRequest, number>();
+
+/** Counted from the first call of the report; every step passes the same request object. */
+function waitUntilFor(request: ResearchRequest): number {
+  let until = waitUntilByRequest.get(request);
+  if (until === undefined) {
+    until = Date.now() + REPORT_WAIT_MS;
+    waitUntilByRequest.set(request, until);
+  }
+  return until;
 }
 
 /**
@@ -38,7 +56,7 @@ const snippetsByRequest = new WeakMap<ResearchRequest, Map<string, string>>();
 
 /** The agent's model, recording the snippets of every grounded research call. */
 function recordingModel(request: ResearchRequest): AiResearchModel {
-  const model = createModel();
+  const model = createModel(waitUntilFor(request));
   return {
     provider: model.provider,
     model: model.model,
@@ -110,17 +128,17 @@ export const geminiProvider: ResearchProvider = {
 
   async runAnalysis(result) {
     // Model only: the step reads the agents' results and never searches.
-    return runSwotAnalysis(result, createGeminiResearchModel());
+    return runSwotAnalysis(result, createGeminiResearchModel({ waitUntil: waitUntilFor(result.request) }));
   },
 
   async runInterview(result) {
     // Model only, like the SWOT step: one call, no web search.
-    return runInterviewQuestions(result, createGeminiResearchModel());
+    return runInterviewQuestions(result, createGeminiResearchModel({ waitUntil: waitUntilFor(result.request) }));
   },
 
   async runFeasibility(result) {
     // Model only: one call on the report's own findings, no web search.
-    return runFeasibilityReport(result, createGeminiResearchModel());
+    return runFeasibilityReport(result, createGeminiResearchModel({ waitUntil: waitUntilFor(result.request) }));
   },
 
   snippetsFor(request) {
