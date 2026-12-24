@@ -7,6 +7,7 @@ import type {
   MarketResearchResult,
   SourceLink,
 } from "../types";
+import { numbersIn } from "./analysis/normalize";
 
 /**
  * "Where did this come from?" (Deep Analysis). For every finding and each of
@@ -16,6 +17,7 @@ import type {
  * No model call and no web search: the quote is always a verbatim substring of
  * the source text, so it cannot be invented. When no passage shares enough
  * words with the finding, the source gets no quote (better none than a wrong one).
+ * A quote under a figure (market size, revenue) must state that figure.
  */
 
 /** url → search result text, collected while the agents searched. */
@@ -109,10 +111,13 @@ function windows(text: string, span: Span): Span[] {
 
 /**
  * The passage of `snippet` that best supports `finding`, copied word for word;
- * null when no passage shares enough words with it. Pure.
+ * null when no passage shares enough words with it. With `figure`, only a
+ * passage that has every number of that figure counts: a sentence about another
+ * figure of the same source would look like proof and be wrong. Pure.
  */
-export function pickQuote(finding: string, snippet: string | undefined): string | null {
+export function pickQuote(finding: string, snippet: string | undefined, figure = ""): string | null {
   if (!snippet) return null;
+  const figureNumbers = numbersIn(figure);
   const wanted = wordKeys(finding);
   if (wanted.size === 0) return null;
 
@@ -121,6 +126,10 @@ export function pickQuote(finding: string, snippet: string | undefined): string 
     for (const span of windows(snippet, sentence)) {
       const text = snippet.slice(span.start, span.end);
       if (text.length < MIN_QUOTE_CHARS) continue;
+      if (figureNumbers.length > 0) {
+        const stated = new Set(numbersIn(text));
+        if (!figureNumbers.every((n) => stated.has(n))) continue;
+      }
       const have = wordKeys(text);
       let score = 0;
       for (const key of wanted) if (have.has(key)) score++;
@@ -135,9 +144,14 @@ export function pickQuote(finding: string, snippet: string | undefined): string 
 }
 
 /** Copies of `sources` with a quote where one was found (never mutates the input). */
-export function quoteSources(finding: string, sources: SourceLink[], snippets: SnippetMap): SourceLink[] {
+export function quoteSources(
+  finding: string,
+  sources: SourceLink[],
+  snippets: SnippetMap,
+  figure?: string,
+): SourceLink[] {
   return sources.map((source) => {
-    const quote = pickQuote(finding, snippets.get(source.url));
+    const quote = pickQuote(finding, snippets.get(source.url), figure);
     const { quote: _old, ...plain } = source; // eslint-disable-line @typescript-eslint/no-unused-vars
     return quote ? { ...plain, quote } : plain;
   });
@@ -156,6 +170,7 @@ function quoteCompetitor(c: Competitor, snippets: SnippetMap): Competitor {
               `${c.name} ${c.revenue.value} ${c.revenue.year ?? ""}`,
               c.revenue.sources,
               snippets,
+              c.revenue.value,
             ),
           },
         }
@@ -190,7 +205,7 @@ export function quoteMarket(market: MarketResearchResult, snippets: SnippetMap):
     ...(market.risks ? { risks: list(market.risks) } : {}),
     marketSize: market.marketSize.map((m) => ({
       ...m,
-      sources: quoteSources(`${m.value} ${m.scope} ${m.period} ${m.growth ?? ""}`, m.sources, snippets),
+      sources: quoteSources(`${m.value} ${m.scope} ${m.period} ${m.growth ?? ""}`, m.sources, snippets, m.value),
     })),
   };
 }
