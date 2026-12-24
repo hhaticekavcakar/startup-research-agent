@@ -4,6 +4,7 @@ import type {
   Competitor,
   CompetitorResearchResult,
   GrantResearchResult,
+  PatentResearchResult,
   MarketResearchResult,
   SourceLink,
 } from "../types";
@@ -224,6 +225,16 @@ export function quoteGrant(grant: GrantResearchResult, snippets: SnippetMap): Gr
   };
 }
 
+export function quotePatent(patent: PatentResearchResult, snippets: SnippetMap): PatentResearchResult {
+  return {
+    ...patent,
+    patents: patent.patents.map((p) => ({
+      ...p,
+      sources: quoteSources(`${p.title} ${p.owner ?? ""} ${p.about} ${p.similarity}`, p.sources, snippets),
+    })),
+  };
+}
+
 /** Adds quotes to every part of a finished report. Pure. */
 export function addQuotes(result: CompetitorResearchResult, snippets: SnippetMap): CompetitorResearchResult {
   if (snippets.size === 0) return result;
@@ -232,6 +243,7 @@ export function addQuotes(result: CompetitorResearchResult, snippets: SnippetMap
     ...out,
     ...(result.market ? { market: quoteMarket(result.market, snippets) } : {}),
     ...(result.grant ? { grant: quoteGrant(result.grant, snippets) } : {}),
+    ...(result.patent ? { patent: quotePatent(result.patent, snippets) } : {}),
   };
 }
 

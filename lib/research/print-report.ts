@@ -14,6 +14,8 @@ import {
 } from "./analysis-criteria";
 import { FEASIBILITY_EMPTY, FEASIBILITY_NOTE, FEASIBILITY_SECTIONS, FEASIBILITY_VERDICTS } from "./feasibility";
 import { getMarketLabel } from "./options";
+import { bestOpening, topThreat } from "./opening";
+import { PATENT_EMPTY, PATENT_ENDED, PATENT_NOTE, PATENT_STATUS } from "./patent";
 import type {
   CompetitorResearchResult,
   GrantKind,
@@ -430,6 +432,42 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
     section(t("Fizibilite raporu", "Feasibility report"), muted(result.feasibilityError.message));
   }
 
+  // --- Deep Analysis: similar patents
+  const pt = result.patent;
+  const patentTitle = t("Benzer patentler", "Similar patents");
+  if (pt) {
+    const unstated = esc(t("Kaynakta belirtilmemiş", "Not stated in the source"));
+    section(
+      pt.patents.length > 0 ? `${patentTitle} (${pt.patents.length})` : patentTitle,
+      `${pt.summary ? `<p class="lead">${esc(pt.summary)}</p>` : ""}
+        ${pt.patents
+          .map(
+            (p) => `<div class="card">
+              <span class="pill">${esc(PATENT_STATUS[p.status][lang])}</span>
+              <h3>${esc(p.title)}${cite(p.sources)}</h3>
+              <p class="muted">${esc(p.number)}</p>
+              ${facts([
+                [t("Sahibi / başvuran", "Owner / applicant"), p.owner ? esc(p.owner) : unstated],
+                [t("Tarih", "Date"), p.date ? esc(p.date) : unstated],
+                [t("Neyi anlatıyor", "What it describes"), esc(p.about)],
+                [t("Fikre benzeyen yanı", "Similarity to the idea"), esc(p.similarity)],
+              ])}
+              ${quotes(p.sources)}
+            </div>`,
+          )
+          .join("")}
+        ${pt.patents.length === 0 ? muted(PATENT_EMPTY[lang]) : ""}
+        ${
+          pt.patents.some((p) => p.status === "ended")
+            ? `<p><span class="label">${esc(PATENT_ENDED.title[lang])}</span> ${esc(PATENT_ENDED.text[lang])}</p>`
+            : ""
+        }
+        <p class="note">${esc(PATENT_NOTE[lang])}</p>`,
+    );
+  } else if (result.agentErrors?.patent) {
+    section(patentTitle, muted(result.agentErrors.patent.message));
+  }
+
   // --- Deep Analysis: customer interview questions
   const interviewTitle = t("Müşteri görüşme soruları", "Customer interview questions");
   if (result.interviewQuestions && result.interviewQuestions.length > 0) {
@@ -459,6 +497,7 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
     ...result.missingData,
     ...(m?.missingData ?? []),
     ...(g?.missingData ?? []),
+    ...(pt?.missingData ?? []),
   ].filter((item, i, all) => all.indexOf(item) === i);
   if (missing.length > 0) {
     section(
@@ -468,10 +507,8 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   }
 
   // --- Page 1: the answer at a glance. Plain text, no source marks (they follow in the details).
-  const topOf = (items: MatrixItem[] | undefined) =>
-    items && items.length > 0 ? [...items].sort((x, y) => matrixPriority(y) - matrixPriority(x))[0] : undefined;
-  const opportunity = topOf(a?.opportunities);
-  const threat = topOf(a?.threats);
+  const opportunity = bestOpening(result);
+  const threat = topThreat(result);
   const openGrant = g?.programs.find((p) => !p.possiblyClosed);
   const glanceRow = (label: string, value: string) =>
     value ? `<tr><th>${esc(label)}</th><td>${value}</td></tr>` : "";
@@ -484,10 +521,11 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   ].filter(Boolean) as string[];
   const glance = `<h2>${esc(t("Bir bakışta", "At a glance"))}</h2>
     <table class="glance">
+      ${glanceRow(t("Fizibilite sonucu", "Feasibility verdict"), f ? `<span class="pill ${f.verdict}">${esc(FEASIBILITY_VERDICTS[f.verdict][lang])}</span>` : "")}
+      ${glanceRow(t("Önce bunu kanıtla", "Prove this first"), f?.conditions[0] ? esc(f.conditions[0].text) : "")}
       ${glanceRow(t("En yakın rakipler", "Closest competitors"), result.competitors.slice(0, 3).map((c) => esc(c.name)).join(", ") || esc(t("Bulunamadı", "None found")))}
       ${glanceRow(t("En büyük fırsat", "Biggest opportunity"), opportunity ? esc(opportunity.text) : "")}
       ${glanceRow(t("En büyük risk", "Biggest risk"), threat ? esc(threat.text) : "")}
-      ${glanceRow(t("Fizibilite sonucu", "Feasibility verdict"), f ? `<span class="pill ${f.verdict}">${esc(FEASIBILITY_VERDICTS[f.verdict][lang])}</span>` : "")}
       ${glanceRow(t("Başvurabileceğin destek", "Support you could apply for"), openGrant ? esc(openGrant.name) : "")}
     </table>
     <h2>${esc(t("Sıradaki adımların", "Your next steps"))}</h2>

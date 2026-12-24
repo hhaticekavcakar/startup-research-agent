@@ -14,6 +14,7 @@ import type {
   InterviewQuestion,
   MarketFinding,
   MarketResearchResult,
+  PatentResearchResult,
   SourceLink,
   SwotAnalysis,
 } from "./types";
@@ -42,6 +43,9 @@ const SRC = {
   itu: { title: "ITU Cekirdek — 2027 applications", url: "https://basvuru.itucekirdek.com/tr" },
   bigg: { title: "TUBITAK — BiGG Investment 2026-2 call", url: "https://tubitak.gov.tr/tr/duyuru/turkiyenin-ilk-yatirim-tabanli-girisimcilik-destek-programi-olan-bigg-yatirim-programinin-2026-2-cagrisi-acildi" },
   kosgeb: { title: "Turkgun — KOSGEB support terms (November 2026)", url: "https://www.turkgun.com/ekonomi/kosgeb-225-milyon-tl-girisimci-destegi-basvuru/417317" },
+  patent1: { title: "US8498907B1 — Google Patents", url: "https://patents.google.com/patent/US8498907B1/en" },
+  patent2: { title: "US20070033112A1 — Google Patents", url: "https://patents.google.com/patent/US20070033112A1/en" },
+  patent3: { title: "US20160343053A1 — Google Patents", url: "https://patents.google.com/patent/US20160343053A1/en" },
 } satisfies Record<string, SourceLink>;
 
 /** True from the day after `date`, so an old deadline is never shown as open. */
@@ -224,6 +228,44 @@ export const MOCK_GRANT_EN: GrantResearchResult = {
   missingData: ["No cash amount was found on the ITU Cekirdek application page"],
 };
 
+export const MOCK_PATENT_EN: PatentResearchResult = {
+  status: "completed",
+  summary: "Selling and swapping textbooks between students has been described in patents before. According to their pages, none of these three is in force today.",
+  patents: [
+    {
+      title: "Method, medium, and system for an online textbook exchange",
+      number: "US8498907B1",
+      owner: "Luai Ali Alsadiq, Rafid Ali Alsadiq",
+      date: "30 July 2013",
+      status: "ended",
+      about: "A textbook marketplace that compares the course and book details a seller enters with what a buyer looks for, and gives a match score.",
+      similarity: "The idea of matching books by course is the same. The scoring method is its own.",
+      sources: [SRC.patent1],
+    },
+    {
+      title: "Internet textbook exchange",
+      number: "US20070033112A1",
+      owner: "Patrick Nagle, Will DeSantis",
+      date: "8 February 2007",
+      status: "ended",
+      about: "A system where students swap books by ISBN and each book gets a trade point value.",
+      similarity: "Both let students exchange books. It uses points instead of money.",
+      sources: [SRC.patent2],
+    },
+    {
+      title: "Book exchange platform, system and method for an electronic device",
+      number: "US20160343053A1",
+      owner: "Christopher Taylor Scott Domey",
+      date: "24 November 2016",
+      status: "ended",
+      about: "A book selling and swapping app with search by distance and an alert when a wanted book appears.",
+      similarity: "Both sell books between people nearby. It is not specific to courses or a campus.",
+      sources: [SRC.patent3],
+    },
+  ],
+  missingData: ["TURKPATENT records were not searched"],
+};
+
 export const MOCK_ANALYSIS_EN: SwotAnalysis = {
   summary: "Demand is proven, but the field is not empty. Starting at one university with book search by course code is stronger than another general campus market.",
   strengths: [
@@ -233,6 +275,7 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
   weaknesses: [
     { text: "Demand peaks at the start of term; usage may drop for the rest of the year.", sources: [SRC.bianet] },
     { text: "Rivals already have student verification and chat; these alone will not stand out.", sources: [SRC.unimarket, SRC.unip] },
+    { text: "Matching books by course is not a new idea; a patent has described something similar before.", sources: [SRC.patent1] },
   ],
   opportunities: [
     {
@@ -307,7 +350,7 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       ],
     },
   ],
-  basedOn: ["competitor", "market", "grant"],
+  basedOn: ["competitor", "market", "grant", "patent"],
 };
 
 /**
@@ -406,6 +449,7 @@ export const MOCK_FEASIBILITY_EN: FeasibilityReport = {
   risks: [
     { text: "A similar platform, Salgitsin, passed 500 users, but its app link no longer works.", sources: [SRC.sabanci] },
     { text: "If books with codes spread, there will be fewer used books to sell.", sources: [SRC.evrensel, SRC.kdk] },
+    { text: "Old patents already describe book swaps between students; the execution has to stand out, not the idea.", sources: [SRC.patent1, SRC.patent2] },
   ],
-  basedOn: ["competitor", "market", "grant"],
+  basedOn: ["competitor", "market", "grant", "patent"],
 };

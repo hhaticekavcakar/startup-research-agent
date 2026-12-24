@@ -1,8 +1,10 @@
+import type { GroundedSource } from "@/lib/ai/types";
 import { isLanguage, type Language } from "@/lib/i18n";
 import {
   isAnalysisEnabled,
   isGrantAgentEnabled,
   isMarketAgentEnabled,
+  isPatentAgentEnabled,
   runResearch,
   toFailure,
   withPartQuotes,
@@ -18,6 +20,7 @@ import type {
   ResearchApiError,
   ResearchErrorCode,
   ResearchMode,
+  ResearchRequest,
   RetryAgent,
   RetryResponse,
   SimulatedAgentError,
@@ -114,6 +117,7 @@ function resultLogFields(result: CompetitorResearchResult) {
   const market = result.market;
   const marketTokens = market?.meta?.tokenUsage?.totalTokens;
   const grantTokens = result.grant?.meta?.tokenUsage?.totalTokens;
+  const patentTokens = result.patent?.meta?.tokenUsage?.totalTokens;
   const competitorTokens = result.meta?.tokenUsage?.totalTokens;
   const analysisTokens = result.analysis?.meta?.tokenUsage?.totalTokens;
   const interviewTokens = result.interviewMeta?.tokenUsage?.totalTokens;
@@ -128,6 +132,7 @@ function resultLogFields(result: CompetitorResearchResult) {
       competitorTokens === undefined &&
       marketTokens === undefined &&
       grantTokens === undefined &&
+      patentTokens === undefined &&
       analysisTokens === undefined &&
       interviewTokens === undefined &&
       feasibilityTokens === undefined
@@ -135,12 +140,14 @@ function resultLogFields(result: CompetitorResearchResult) {
         : (competitorTokens ?? 0) +
           (marketTokens ?? 0) +
           (grantTokens ?? 0) +
+          (patentTokens ?? 0) +
           (analysisTokens ?? 0) +
           (interviewTokens ?? 0) +
           (feasibilityTokens ?? 0),
     market: market ? market.status : undefined,
     marketSize: market ? market.marketSize.length : undefined,
     grantPrograms: result.grant ? result.grant.programs.length : undefined,
+    patents: result.patent ? result.patent.patents.length : undefined,
     // e.g. "1/3": competitors with a source-backed revenue figure (absent when not searched).
     revenueFound: result.competitors.some((c) => c.revenue !== undefined)
       ? `${result.competitors.filter((c) => c.revenue).length}/${result.competitors.length}`
@@ -172,6 +179,9 @@ function resultLogFields(result: CompetitorResearchResult) {
   };
 }
 
+const AGENT_NAMES: readonly string[] = ["competitor", "market", "grant", "patent"] satisfies RetryAgent[];
+const isAgentName = (value: string | null): value is RetryAgent => value !== null && AGENT_NAMES.includes(value);
+
 /** Development only: makes one agent fail on purpose so the partial-result UI can be shown. */
 function withSimulatedFailure(
   provider: ResearchProvider,
@@ -193,12 +203,20 @@ function withSimulatedFailure(
       ? { runMarketResearch: fail }
       : agent === "grant"
         ? { runGrantResearch: fail }
-        : { runCompetitorResearch: fail }),
+        : agent === "patent"
+          ? { runPatentResearch: fail }
+          : { runCompetitorResearch: fail }),
   };
 }
 
+/** The patent agent is optional in a provider, so a retry has to check for it. */
+async function retryPatent(provider: ResearchProvider, request: ResearchRequest, sources: GroundedSource[]) {
+  if (!provider.runPatentResearch) throw new ResearchError("INTERNAL_ERROR");
+  return withPartQuotes(provider, request, "patent", await provider.runPatentResearch(request, sources));
+}
+
 /**
- * POST /api/research?retry=competitor|market|grant  Body: { retryToken }
+ * POST /api/research?retry=competitor|market|grant|patent  Body: { retryToken }
  * Re-runs ONE agent with the search results of its failed attempt (no new web
  * search, no search credits). The token is signed, so the results cannot be forged.
  */
@@ -255,15 +273,17 @@ async function handleRetry(
                 await provider.runMarketResearch(verified.request, verified.sources),
               ),
             }
-          : {
-              agent,
-              grant: withPartQuotes(
-                provider,
-                verified.request,
+          : agent === "grant"
+            ? {
                 agent,
-                await provider.runGrantResearch(verified.request, verified.sources),
-              ),
-            };
+                grant: withPartQuotes(
+                  provider,
+                  verified.request,
+                  agent,
+                  await provider.runGrantResearch(verified.request, verified.sources),
+                ),
+              }
+            : { agent, patent: await retryPatent(provider, verified.request, verified.sources) };
     logRequest({
       provider: provider.name,
       httpStatus: 200,
@@ -302,7 +322,7 @@ export async function POST(request: Request) {
 
   // Retry of one failed agent (see handleRetry).
   const retryParam = new URL(request.url).searchParams.get("retry");
-  if (retryParam === "competitor" || retryParam === "market" || retryParam === "grant") {
+  if (isAgentName(retryParam)) {
     const modeValue = new URL(request.url).searchParams.get("mode");
     return handleRetry(
       request,
@@ -329,12 +349,10 @@ export async function POST(request: Request) {
     );
   }
 
-  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor|grant).
+  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor|grant|patent).
   const agentParam = url.searchParams.get("simulateAgentError");
   const simulatedAgent: SimulatedAgentError | undefined =
-    process.env.NODE_ENV !== "production" && (agentParam === "market" || agentParam === "competitor" || agentParam === "grant")
-      ? agentParam
-      : undefined;
+    process.env.NODE_ENV !== "production" && isAgentName(agentParam) ? agentParam : undefined;
 
   // Mode chosen in the UI (?mode=live|demo). Missing → RESEARCH_PROVIDER as-is.
   const modeParam = url.searchParams.get("mode");
@@ -418,7 +436,7 @@ export async function POST(request: Request) {
       usageId = credit.usageId;
     }
 
-    // 6. Run the research: competitor, market and grant agents in parallel. If one
+    // 6. Run the research: competitor, market, grant (and in Deep, patent) agents in parallel. If one
     //    fails, the other's results are still returned (see orchestrator).
     const result = await runResearch(
       simulatedAgent ? withSimulatedFailure(provider, simulatedAgent) : provider,
@@ -426,6 +444,7 @@ export async function POST(request: Request) {
       {
         includeMarket: isMarketAgentEnabled(),
         includeGrant: isGrantAgentEnabled(),
+        includePatent: isPatentAgentEnabled(),
         includeAnalysis: isAnalysisEnabled(),
       },
     );

@@ -44,6 +44,7 @@ const INPUT_LABELS: Record<AnalysisInput, { tr: string; en: string }> = {
   competitor: { tr: "rakip", en: "competitor" },
   market: { tr: "pazar", en: "market" },
   grant: { tr: "hibe", en: "grant" },
+  patent: { tr: "patent", en: "patent" },
 };
 
 /** High → low on the vertical axis, low → high on the horizontal axis. */
@@ -193,7 +194,7 @@ type Tr = { tr: string; en: string };
 
 /**
  * General next steps by kind and priority. These are guidance patterns, not
- * findings; item-specific advice can replace them once the analysis returns it.
+ * findings; used when the analysis returned no steps of its own (`actions`).
  */
 function guidance(item: Coded): { label: Tr; steps: Tr[] } {
   const priority = matrixPriority(item);
@@ -252,7 +253,10 @@ function WhatToDo({ item }: { item: Coded }) {
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const open = pinned || hover;
-  const { label, steps } = guidance(item);
+  const { label, steps: general } = guidance(item);
+  // Steps written for this item; older saved results fall back to general advice.
+  const own = item.actions?.length ? item.actions : null;
+  const steps = own ?? general.map((step) => step[lang]);
   const id = `todo-${item.code}`;
   return (
     <span className="relative mt-1 inline-block" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
@@ -280,12 +284,14 @@ function WhatToDo({ item }: { item: Coded }) {
             {steps.map((step, i) => (
               <span key={i} className="flex gap-2 text-xs leading-5 text-ink-soft">
                 <span className="font-mono font-semibold text-brand">{i + 1}.</span>
-                <span>{step[lang]}</span>
+                <span>{step}</span>
               </span>
             ))}
           </span>
           <span className="mt-2 block border-t border-line pt-1.5 text-[11px] leading-4 text-ink-faint">
-            {t("Genel öneri; kendi durumuna göre uyarla.", "General advice; adapt it to your case.")}
+            {own
+              ? t("Yapay zekâ önerisi; kendi durumuna göre uyarla.", "AI suggestion; adapt it to your case.")
+              : t("Genel öneri; kendi durumuna göre uyarla.", "General advice; adapt it to your case.")}
           </span>
         </span>
       )}
@@ -381,6 +387,7 @@ export function AnalysisSection({ analysis, failure, refNumbers, refPrefix = "ka
     kind: "threat",
   }));
   const ranked = [...opportunities, ...threats].sort((a, b) => matrixPriority(b) - matrixPriority(a));
+  // Patents are left out: Quick never has them, so they are not "missing" there.
   const missingInputs = (["competitor", "market", "grant"] as const).filter(
     (input) => !hideInputs && analysis && !analysis.basedOn.includes(input),
   );

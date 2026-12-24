@@ -17,6 +17,7 @@ Rivalfolio turns a startup idea into a sourced research report. You describe the
 | The exact source sentence behind a finding, when one matches | | ✓ |
 | Customer interview questions | | ✓ |
 | Feasibility report: viable, conditional or weak | | ✓ |
+| Similar patents and applications (a pre-search, not legal advice) | | ✓ |
 
 Also: shop research for a neighbourhood (`/dukkan-arastirmasi`), PDF report, saved history with notes, translation between Turkish and English, and an Android app that opens the site.
 
@@ -28,9 +29,11 @@ flowchart TD
     API --> C[Competitor agent]
     API --> M[Market agent]
     API --> G[Grant agent]
+    API --> P["Patent agent (Deep)"]
     C --> R[One combined report]
     M --> R
     G --> R
+    P --> R
     R --> S[SWOT + matrix]
     R --> I["Interview questions (Deep)"]
     R --> F["Feasibility report (Deep)"]
@@ -39,7 +42,7 @@ flowchart TD
     F --> O
 ```
 
-1. The three agents run in parallel. Each one searches the web with Tavily and lets Gemini structure what was found.
+1. The three agents (four in Deep) run in parallel. Each one searches the web with Tavily and lets Gemini structure what was found.
 2. The later steps make one Gemini call each on the finished report. They never search the web.
 3. If one agent fails, the rest of the report is still delivered, and the failed part can be retried without a new search.
 
@@ -51,6 +54,8 @@ Model output is treated as untrusted. Code, not the prompt, enforces these rules
 - SWOT, interview and feasibility items must rest on a sourced finding of the same report.
 - A number in one of those items must appear in the finding it cites; otherwise the item is dropped.
 - Source quotes are copied word for word from the search result, never written by the model.
+- An item that rests on a patent is dropped when it states a legal conclusion, such as "infringes" or "free to use".
+- A patent is never a scored threat, the reason for the verdict or a condition, because one search cannot tell whether it is still in force.
 - Missing information is listed as missing.
 
 A source can still be wrong or out of date, so the report asks readers to check the sources before deciding.
@@ -84,7 +89,7 @@ Set these in `.env.local`. Never commit that file.
 | `DEVELOPER_EMAILS` | Accounts without a research limit |
 | `RETRY_SIGNING_SECRET` | Signs the "try again" button; required for it in production |
 
-Most settings are explained in [.env.example](.env.example). One research uses at most 7 Tavily credits.
+Most settings are explained in [.env.example](.env.example). One Quick research uses at most 7 Tavily credits, one Deep research at most 8.
 
 For accounts, run the files in `supabase/migrations/` in order in the Supabase SQL editor.
 

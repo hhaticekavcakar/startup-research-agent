@@ -10,6 +10,7 @@ import { runInterviewQuestions } from "../agents/interview/run";
 import { runCompetitorResearch } from "../agents/competitor/run";
 import { runGrantResearch } from "../agents/grant/run";
 import { runMarketResearch } from "../agents/market/run";
+import { runPatentResearch } from "../agents/patent/run";
 import { addRevenueToCompetitors, isRevenueLookupEnabled } from "../agents/revenue/run";
 import { needsEnglishTerms, translateSearchTerms } from "../agents/search-terms";
 import type { ResearchRequest } from "../types";
@@ -98,6 +99,12 @@ export const geminiProvider: ResearchProvider = {
     const model = recordingModel(request);
     const terms = presetSources ? null : await englishTermsFor(request, model);
     return runGrantResearch(request, model, presetSources, terms);
+  },
+
+  async runPatentResearch(request, presetSources) {
+    const model = recordingModel(request);
+    const terms = presetSources ? null : await englishTermsFor(request, model);
+    return runPatentResearch(request, model, presetSources, terms);
   },
 
   async runAnalysis(result) {

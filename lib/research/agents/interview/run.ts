@@ -4,7 +4,7 @@ import type { AiResearchModel, StructuredJsonResult, TokenUsage } from "../../..
 import { getMarketLabel } from "../../options";
 import { isResearchError } from "../../server/errors";
 import type { CompetitorResearchResult, InterviewQuestion } from "../../types";
-import { buildEvidence } from "../analysis/evidence";
+import { buildEvidence, marketFindings } from "../analysis/evidence";
 import { MIN_EVIDENCE } from "../analysis/run";
 import { addUsage, langOf } from "../shared";
 import { normalizeInterview } from "./normalize";
@@ -27,7 +27,8 @@ export async function runInterviewQuestions(
   result: CompetitorResearchResult,
   model: AiResearchModel,
 ): Promise<InterviewOutcome | null> {
-  const evidence = buildEvidence(result);
+  // Customers cannot answer questions about patents, so those findings are left out.
+  const evidence = marketFindings(buildEvidence(result));
   if (evidence.length < MIN_EVIDENCE) return null;
 
   const lang = langOf(result.request);

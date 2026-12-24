@@ -14,6 +14,7 @@ import type {
   InterviewQuestion,
   MarketFinding,
   MarketResearchResult,
+  PatentResearchResult,
   SourceLink,
   SwotAnalysis,
 } from "./types";
@@ -45,6 +46,9 @@ const SRC = {
   itu: { title: "İTÜ Çekirdek — 2027 başvuruları", url: "https://basvuru.itucekirdek.com/tr" },
   bigg: { title: "TÜBİTAK — BiGG Yatırım 2026-2 çağrısı", url: "https://tubitak.gov.tr/tr/duyuru/turkiyenin-ilk-yatirim-tabanli-girisimcilik-destek-programi-olan-bigg-yatirim-programinin-2026-2-cagrisi-acildi" },
   kosgeb: { title: "Türkgün — KOSGEB destek şartları (Kasım 2026)", url: "https://www.turkgun.com/ekonomi/kosgeb-225-milyon-tl-girisimci-destegi-basvuru/417317" },
+  patent1: { title: "US8498907B1 — Google Patents", url: "https://patents.google.com/patent/US8498907B1/en" },
+  patent2: { title: "US20070033112A1 — Google Patents", url: "https://patents.google.com/patent/US20070033112A1/en" },
+  patent3: { title: "US20160343053A1 — Google Patents", url: "https://patents.google.com/patent/US20160343053A1/en" },
 } satisfies Record<string, SourceLink>;
 
 /** True from the day after `date`, so an old deadline is never shown as open. */
@@ -227,6 +231,48 @@ export const MOCK_GRANT: GrantResearchResult = {
   missingData: ["İTÜ Çekirdek için nakit destek tutarı başvuru sayfasında bulunamadı"],
 };
 
+/**
+ * Similar patents, read on 24 December 2026 from their Google Patents pages
+ * (number, inventors, publication date and legal status as shown there).
+ */
+export const MOCK_PATENT: PatentResearchResult = {
+  status: "completed",
+  summary: "Öğrenciler arasında ders kitabı satışı ve takası daha önce patentlerde anlatılmış. Sayfalarına göre bu üçünün hiçbiri bugün geçerli değil.",
+  patents: [
+    {
+      title: "Method, medium, and system for an online textbook exchange",
+      number: "US8498907B1",
+      owner: "Luai Ali Alsadiq, Rafid Ali Alsadiq",
+      date: "30 Temmuz 2013",
+      status: "ended",
+      about: "Satıcının girdiği ders ve kitap bilgisini alıcının aradığıyla karşılaştırıp eşleşme puanı veren bir ders kitabı pazarı.",
+      similarity: "Kitabı derse göre buluşturma fikri aynı. Puanlama yöntemi ona özgü.",
+      sources: [SRC.patent1],
+    },
+    {
+      title: "Internet textbook exchange",
+      number: "US20070033112A1",
+      owner: "Patrick Nagle, Will DeSantis",
+      date: "8 Şubat 2007",
+      status: "ended",
+      about: "Öğrencilerin ISBN girerek kitap takas ettiği, her kitaba puan değeri veren bir sistem.",
+      similarity: "Öğrenciler arası kitap değişimi ortak. Para yerine puan kullanması farklı.",
+      sources: [SRC.patent2],
+    },
+    {
+      title: "Book exchange platform, system and method for an electronic device",
+      number: "US20160343053A1",
+      owner: "Christopher Taylor Scott Domey",
+      date: "24 Kasım 2016",
+      status: "ended",
+      about: "Kitap satma ve takas uygulaması: konuma göre arama ve aranan kitap çıkınca bildirim.",
+      similarity: "Yakındaki kişiler arasında kitap satışı ortak. Ders koduna ya da kampüse özel değil.",
+      sources: [SRC.patent3],
+    },
+  ],
+  missingData: ["TÜRKPATENT kayıtlarında arama yapılmadı"],
+};
+
 export const MOCK_ANALYSIS: SwotAnalysis = {
   summary: "Talep kanıtlı ama alan boş değil. Genel bir kampüs pazarı yerine tek bir üniversitede, ders koduna göre kitap bulmayla başlamak en güçlü yol.",
   strengths: [
@@ -236,6 +282,7 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
   weaknesses: [
     { text: "Talep dönem başlarında yoğunlaşıyor; yılın kalanında kullanım düşebilir.", sources: [SRC.bianet] },
     { text: "Öğrenci doğrulaması ve mesajlaşma rakiplerde zaten var; tek başına fark yaratmaz.", sources: [SRC.unimarket, SRC.unip] },
+    { text: "Kitabı derse göre eşleştirmek yeni bir fikir değil; benzeri daha önce bir patentte anlatılmış.", sources: [SRC.patent1] },
   ],
   opportunities: [
     {
@@ -310,7 +357,7 @@ export const MOCK_ANALYSIS: SwotAnalysis = {
       ],
     },
   ],
-  basedOn: ["competitor", "market", "grant"],
+  basedOn: ["competitor", "market", "grant", "patent"],
 };
 
 /**
@@ -408,6 +455,7 @@ export const MOCK_FEASIBILITY: FeasibilityReport = {
   risks: [
     { text: "Benzer bir platform olan Salgitsin 500 kullanıcıyı geçti, ama uygulama bağlantısı artık açılmıyor.", sources: [SRC.sabanci] },
     { text: "Kodlu kitaplar yayılırsa satılacak ikinci el kitap azalır.", sources: [SRC.evrensel, SRC.kdk] },
+    { text: "Öğrenciler arası kitap takası eski patentlerde de var; fikrin kendisi değil, uygulaması fark yaratmalı.", sources: [SRC.patent1, SRC.patent2] },
   ],
-  basedOn: ["competitor", "market", "grant"],
+  basedOn: ["competitor", "market", "grant", "patent"],
 };

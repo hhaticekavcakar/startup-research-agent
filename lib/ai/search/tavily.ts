@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ResearchError } from "../../research/server/errors";
-import type { WebSearchProvider, WebSearchResult } from "./types";
+import type { WebSearchOptions, WebSearchProvider, WebSearchResult } from "./types";
 
 /**
  * Tavily web search (https://docs.tavily.com). Free plan: 1,000 credits per
@@ -63,7 +63,7 @@ export function createTavilySearch(): WebSearchProvider {
     });
   }
 
-  async function searchOnce(query: string, country?: string, maxResults?: number) {
+  async function searchOnce(query: string, { country, maxResults, includeDomains }: WebSearchOptions) {
     let response: Response;
     try {
       response = await fetch(TAVILY_URL, {
@@ -76,6 +76,7 @@ export function createTavilySearch(): WebSearchProvider {
           max_results: maxResults ?? DEFAULT_MAX_RESULTS,
           include_answer: false,
           ...(country ? { country } : {}),
+          ...(includeDomains?.length ? { include_domains: includeDomains } : {}),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -102,7 +103,7 @@ export function createTavilySearch(): WebSearchProvider {
     async search(query, options = {}) {
       for (let attempt = 1; ; attempt++) {
         try {
-          return await searchOnce(query, options.country, options.maxResults);
+          return await searchOnce(query, options);
         } catch (err) {
           const retryable = err instanceof ResearchError && err.retryable;
           if (attempt >= 2 || !retryable) throw err;

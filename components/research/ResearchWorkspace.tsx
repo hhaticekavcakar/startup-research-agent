@@ -558,7 +558,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
               <button
                 type="button"
                 onClick={focusIdeaField}
-                className="shrink-0 rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5"
+                className="shrink-0 rounded-ctl border border-line-strong bg-surface px-3 py-2 text-sm font-semibold text-ink-soft transition-colors hover:border-brand hover:text-brand"
               >
                 {t("Yeni araştırma", "New research")}
               </button>
@@ -712,7 +712,7 @@ function PdfButton({
     return () => window.removeEventListener(OPEN_APPLICATION_EVENT, open);
   }, []);
   return (
-    <div className="mb-6 flex flex-col items-end gap-2">
+    <div className="mb-4 flex flex-col items-end gap-2 sm:mb-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
       <button
         type="button"
@@ -738,7 +738,7 @@ function PdfButton({
           if (signedOut) setAsked(true);
           else onPrint();
         }}
-        className="rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 hover:text-brand disabled:opacity-50"
+        className="order-last rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:opacity-50"
       >
         {t("PDF indir", "Download PDF")} <span aria-hidden>↓</span>
       </button>
@@ -746,7 +746,8 @@ function PdfButton({
         type="button"
         disabled={disabled}
         onClick={() => setApplication(true)}
-        className="rounded-ctl border border-line-strong bg-brand px-4 py-2 text-sm font-bold text-brand-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+        // Phones: it is a step in "To do" instead, so the report starts higher.
+        className="hidden rounded-ctl border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-hard-sm transition-transform hover:-translate-y-0.5 hover:text-brand disabled:opacity-50 sm:block"
       >
         {t("Başvuru metnini hazırla", "Prepare application text")} <span aria-hidden>✎</span>
       </button>

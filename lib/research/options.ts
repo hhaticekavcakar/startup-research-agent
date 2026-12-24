@@ -29,9 +29,9 @@ export const ANALYSIS_TYPES: AnalysisTypeOption[] = [
     value: "deep",
     label: "Deep Analysis",
     description:
-      "Quick'teki her şey, artı her bulgunun kaynakta yazan cümlesi ve müşterilerine sorabileceğin görüşme soruları.",
+      "Quick'teki her şey, artı fizibilite sonucu, benzer patentler, bulguların kaynakta yazan cümleleri ve müşterilerine sorabileceğin görüşme soruları.",
     descriptionEn:
-      "Everything in Quick, plus the exact sentence behind each finding and interview questions to ask your customers.",
+      "Everything in Quick, plus a feasibility verdict, similar patents, the source sentences behind the findings and interview questions to ask your customers.",
     available: true,
   },
 ];

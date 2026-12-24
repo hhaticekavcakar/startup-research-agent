@@ -5,7 +5,7 @@ import { getMarketLabel } from "../../options";
 import { isResearchError } from "../../server/errors";
 import type { CompetitorResearchResult, SwotAnalysis } from "../../types";
 import { addUsage, langOf } from "../shared";
-import { buildEvidence } from "./evidence";
+import { buildEvidence, marketFindings } from "./evidence";
 import { normalizeAnalysis } from "./normalize";
 import { buildAnalysisPrompt } from "./prompts";
 import { ANALYSIS_RESPONSE_SCHEMA } from "./schema";
@@ -27,7 +27,7 @@ export async function runSwotAnalysis(
 ): Promise<SwotAnalysis | null> {
   const startedAt = Date.now();
   const evidence = buildEvidence(result);
-  if (evidence.length < MIN_EVIDENCE) return null;
+  if (marketFindings(evidence).length < MIN_EVIDENCE) return null;
 
   const lang = langOf(result.request);
   const prompt = buildAnalysisPrompt(

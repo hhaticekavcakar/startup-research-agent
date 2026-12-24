@@ -333,7 +333,7 @@ function SignupForm() {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             disabled={pending}
-            placeholder={t("Örn: TÜBİTAK BiGG başvurum için rakip analizi", "E.g. competitor analysis for a grant application")}
+            placeholder={t("Örn: Kurmak istediğim işin rakiplerini görmek", "E.g. see the competitors of the business I want to start")}
             className={INPUT}
           />
         </div>

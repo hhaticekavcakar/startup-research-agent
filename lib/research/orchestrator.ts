@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ResearchProvider } from "./providers/types";
 import { pick } from "../i18n";
-import { addQuotes, quoteCompetitorPart, quoteGrant, quoteMarket } from "./agents/quotes";
+import { addQuotes, quoteCompetitorPart, quoteGrant, quoteMarket, quotePatent } from "./agents/quotes";
 import { addMissing, noAnalysisMessage, noFeasibilityMessage, noInterviewMessage } from "./agents/shared";
 import { errorMessage, isResearchError } from "./server/errors";
 import { issueRetryToken } from "./server/retry-token";
@@ -12,7 +12,9 @@ import type {
   CompetitorResearchResult,
   GrantResearchResult,
   MarketResearchResult,
+  PatentResearchResult,
   ResearchRequest,
+  RetryAgent,
 } from "./types";
 
 /**
@@ -39,7 +41,15 @@ export function isAnalysisEnabled(): boolean {
   return process.env.RESEARCH_SWOT?.trim().toLowerCase() !== "off";
 }
 
-type AgentName = "competitor" | "market" | "grant";
+/**
+ * The Patent Research Agent runs in Deep Analysis only: one web search (1
+ * Tavily credit) and 2 model calls. Set RESEARCH_PATENT_AGENT=off to turn it off.
+ */
+export function isPatentAgentEnabled(): boolean {
+  return process.env.RESEARCH_PATENT_AGENT?.trim().toLowerCase() !== "off";
+}
+
+type AgentName = RetryAgent;
 
 /**
  * Turns an agent error into the failure info the client may see; details stay
@@ -63,11 +73,11 @@ export function toFailure(agent: AgentName, err: unknown, request: ResearchReque
   return { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) };
 }
 
-/** Result shape when only the market and/or grant agent succeeded: no competitors, status "failed". */
+/** Result shape when the competitor agent failed but another one succeeded: no competitors, status "failed". */
 function competitorFailedResult(
   provider: ResearchProvider,
   request: ResearchRequest,
-  other: MarketResearchResult | GrantResearchResult,
+  other: MarketResearchResult | GrantResearchResult | PatentResearchResult,
 ): CompetitorResearchResult {
   return {
     id: crypto.randomUUID(),
@@ -137,7 +147,7 @@ export function withQuotes(
 }
 
 /** Deep only: quotes for one retried agent's result (retry route). */
-export function withPartQuotes<T extends CompetitorResearchResult | MarketResearchResult | GrantResearchResult>(
+export function withPartQuotes<T extends CompetitorResearchResult | MarketResearchResult | GrantResearchResult | PatentResearchResult>(
   provider: ResearchProvider,
   request: ResearchRequest,
   agent: AgentName,
@@ -148,6 +158,7 @@ export function withPartQuotes<T extends CompetitorResearchResult | MarketResear
   if (snippets.size === 0) return part;
   if (agent === "market") return quoteMarket(part as MarketResearchResult, snippets) as T;
   if (agent === "grant") return quoteGrant(part as GrantResearchResult, snippets) as T;
+  if (agent === "patent") return quotePatent(part as PatentResearchResult, snippets) as T;
   return quoteCompetitorPart(part as CompetitorResearchResult, snippets) as T;
 }
 
@@ -239,9 +250,9 @@ async function attempt<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Runs the competitor, market and grant agents in parallel and combines the
- * results into the API response (the competitor result plus `market`, `grant`
- * and `agentErrors`).
+ * Runs the competitor, market and grant agents (and, in Deep Analysis, the
+ * patent agent) in parallel and combines the results into the API response (the
+ * competitor result plus `market`, `grant`, `patent` and `agentErrors`).
  *
  *  - All succeed → competitor result with `market` and `grant`.
  *  - Some fail → the others' results are still returned (HTTP 200) and each
@@ -255,16 +266,19 @@ async function attempt<T>(run: () => Promise<T>): Promise<T> {
 export async function runResearch(
   provider: ResearchProvider,
   request: ResearchRequest,
-  options: { includeMarket?: boolean; includeGrant?: boolean; includeAnalysis?: boolean } = {},
+  options: { includeMarket?: boolean; includeGrant?: boolean; includePatent?: boolean; includeAnalysis?: boolean } = {},
 ): Promise<CompetitorResearchResult> {
   const includeMarket = options.includeMarket ?? true;
   const includeGrant = options.includeGrant ?? true;
+  // Deep only; a provider without the agent (e.g. a test double) has no patent part.
+  const includePatent = (options.includePatent ?? true) && isDeep(request);
   const includeAnalysis = options.includeAnalysis ?? true;
 
-  const [competitorOutcome, marketOutcome, grantOutcome] = await Promise.allSettled([
+  const [competitorOutcome, marketOutcome, grantOutcome, patentOutcome] = await Promise.allSettled([
     attempt(() => provider.runCompetitorResearch(request)),
     includeMarket ? attempt(() => provider.runMarketResearch(request)) : Promise.resolve(undefined),
     includeGrant ? attempt(() => provider.runGrantResearch(request)) : Promise.resolve(undefined),
+    includePatent ? attempt(async () => provider.runPatentResearch?.(request)) : Promise.resolve(undefined),
   ]);
 
   const agentErrors: AgentErrors = {};
@@ -280,13 +294,20 @@ export async function runResearch(
   } else {
     agentErrors.grant = toFailure("grant", grantOutcome.reason, request);
   }
+  let patent: PatentResearchResult | undefined;
+  if (patentOutcome.status === "fulfilled") {
+    patent = patentOutcome.value;
+  } else {
+    agentErrors.patent = toFailure("patent", patentOutcome.reason, request);
+  }
 
+  const other = market ?? grant ?? patent;
   let result: CompetitorResearchResult;
   if (competitorOutcome.status === "fulfilled") {
     result = competitorOutcome.value;
-  } else if (market || grant) {
+  } else if (other) {
     agentErrors.competitor = toFailure("competitor", competitorOutcome.reason, request);
-    result = competitorFailedResult(provider, request, (market ?? grant)!);
+    result = competitorFailedResult(provider, request, other);
   } else {
     // Nothing to show: keep the single-agent behavior (the route maps this error).
     throw competitorOutcome.reason;
@@ -296,7 +317,8 @@ export async function runResearch(
     ...result,
     ...(market ? { market } : {}),
     ...(grant ? { grant } : {}),
-    ...(agentErrors.competitor || agentErrors.market || agentErrors.grant ? { agentErrors } : {}),
+    ...(patent ? { patent } : {}),
+    ...(Object.keys(agentErrors).length > 0 ? { agentErrors } : {}),
   };
   // Deep Analysis: quotes first (no model call), then the SWOT, interview
   // and feasibility steps in parallel. All read the same finished report; none searches.

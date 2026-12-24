@@ -53,10 +53,10 @@ export function ExampleReport() {
         <p className="font-mono text-[11px] font-medium tracking-wider text-ink-faint">
           <L tr="KISA HÜKÜM" en="IN SHORT" />
         </p>
-        <p className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-ink">
-          <span aria-hidden className="size-2.5 rounded-full bg-brand" />
-          <L tr="Kalabalık pazar" en="Crowded market" />
-          <span className="font-sans text-sm font-medium text-ink-soft">
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 font-display text-lg font-bold text-ink">
+          <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-mark" />
+          <L tr="Kalabalık, ama boşluk var" en="Crowded, but with a gap" />
+          <span className="whitespace-nowrap font-sans text-sm font-medium text-ink-soft">
             · <L tr="5 rakip" en="5 competitors" />
           </span>
         </p>

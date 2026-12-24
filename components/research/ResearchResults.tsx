@@ -4,13 +4,16 @@ import { useState } from "react";
 
 import { useLang } from "@/components/i18n/Language";
 import { localeFor, type Language } from "@/lib/i18n";
-import { matrixPriority } from "@/lib/research/analysis-criteria";
+import { FEASIBILITY_VERDICTS } from "@/lib/research/feasibility";
+import { bestOpening, topThreat } from "@/lib/research/opening";
 import { ANALYSIS_TYPES, getMarketLabel } from "@/lib/research/options";
 import { CAUTION_KINDS, classifySource, sourceKindLabel } from "@/lib/research/source-kind";
 import type {
   Competitor,
   CompetitorResearchResult,
+  FeasibilityReport,
   GrantResearchResult,
+  PatentResearchResult,
   MarketFinding,
   MarketResearchResult,
   ResearchStatus,
@@ -28,8 +31,10 @@ import {
   sourceHost,
 } from "./CompetitorCard";
 import { AnalysisSection } from "./AnalysisSection";
+import { FeasibilitySection } from "./FeasibilitySection";
 import { InterviewSection } from "./InterviewSection";
 import { GrantSection } from "./GrantSection";
+import { PatentSection } from "./PatentSection";
 import { FindingList, MarketSection } from "./MarketSection";
 import { ReportTabs, type ReportTab } from "./ReportTabs";
 import { OPEN_APPLICATION_EVENT } from "./ApplicationDialog";
@@ -69,7 +74,7 @@ interface IndexedSource {
 /**
  * Numbers every unique source URL once, in order of first appearance.
  * Competitor sources come first, so their numbers do not depend on the market
- * results; market sources continue the numbering, then grant sources.
+ * results; market sources continue the numbering, then grant and patent sources.
  */
 function buildSourceIndex(
   competitors: Competitor[],
@@ -78,6 +83,7 @@ function buildSourceIndex(
   gaps: MarketFinding[] = [],
   gapsCitedBy = "",
   grant?: GrantResearchResult,
+  patent?: PatentResearchResult,
 ): IndexedSource[] {
   const byUrl = new Map<string, IndexedSource>();
   const add = (source: SourceLink, citedBy: string) => {
@@ -112,6 +118,9 @@ function buildSourceIndex(
   }
   for (const program of grant?.programs ?? []) {
     for (const source of program.sources) add(source, program.name);
+  }
+  for (const item of patent?.patents ?? []) {
+    for (const source of item.sources) add(source, item.number);
   }
   return [...byUrl.values()];
 }
@@ -170,6 +179,9 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
   const grant = result.grant;
   const grantFailure = result.agentErrors?.grant;
   const grantMissing = grant?.missingData ?? [];
+  const patent = result.patent;
+  const patentFailure = result.agentErrors?.patent;
+  const patentMissing = patent?.missingData ?? [];
 
   const sources = buildSourceIndex(
     result.competitors,
@@ -178,6 +190,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
     result.gaps,
     t("Rakiplerin eksikleri", "Competitor gaps"),
     grant,
+    patent,
   );
   const refNumbers = new Map(sources.map((source) => [source.url, source.number]));
   /** The revenue column only exists when the revenue lookup ran. */
@@ -202,13 +215,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
 
   const isDeep = result.request.analysisType === "deep";
   const analysis = result.analysis;
-  const topOpportunity = analysis?.opportunities.length
-    ? [...analysis.opportunities].sort((a, b) => matrixPriority(b) - matrixPriority(a))[0]
-    : undefined;
-  const topThreat = analysis?.threats.length
-    ? [...analysis.threats].sort((a, b) => matrixPriority(b) - matrixPriority(a))[0]
-    : undefined;
-  const missingCount = result.missingData.length + marketMissing.length + grantMissing.length;
+  const missingCount = result.missingData.length + marketMissing.length + grantMissing.length + patentMissing.length;
 
   const go = (id: string) => setTab(id);
 
@@ -254,8 +261,11 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           <Verdict
             competitorCount={result.competitors.length}
             crowdedAt={isDeep ? 7 : 5}
-            opportunity={topOpportunity?.text}
-            threat={topThreat?.text}
+            hasGap={Boolean(result.gaps?.length)}
+            feasibility={result.feasibility}
+            opportunity={bestOpening(result)?.text}
+            threat={topThreat(result)?.text}
+            onFeasibility={() => go("feasibility")}
           />
 
           <p className="mt-5 max-w-4xl text-base leading-7 text-ink-soft">
@@ -265,75 +275,14 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
 
       </section>
 
-      {/* The overview is only the decision (above) and the next steps; details live in the tabs. */}
-      {/* What to do next: a short guided path for first-time founders */}
-      <section
-        aria-labelledby="next-heading"
-        className="rounded-card border-[1.5px] border-line-strong bg-tag p-5 text-tag-ink sm:p-6"
+      <button
+        type="button"
+        onClick={() => go("plan")}
+        className="flex w-full items-center justify-between gap-3 rounded-card border-[1.5px] border-line-strong bg-tag px-5 py-4 text-left font-display text-xl font-bold text-tag-ink shadow-hard-sm transition-transform hover:-translate-y-0.5"
       >
-        <h3 id="next-heading" className="font-display text-2xl font-bold tracking-tight">
-          {t("Sırada ne var?", "What next?")}
-        </h3>
-        <ol className="mt-4 space-y-3">
-          {[
-            {
-              text: t("Rakipleri incele: ne sunuyorlar, ne kadar istiyorlar?", "Study the competitors: what they offer and what they charge."),
-              tab: "competitors",
-              show: result.competitors.length > 0,
-            },
-            {
-              text: t("Başvuru metnini hazırla: pazar ve rakip bölümü kopyalanmaya hazır.", "Prepare the application text: the market and competitor part, ready to copy."),
-              tab: "application",
-              show: result.competitors.length > 0 || Boolean(result.market),
-            },
-            {
-              text: t("Risk matrisinde \u201cÖnce ilgilen\u201d kutusuna bak: ilk işin bunlar.", "Check the \u201cAct first\u201d cell of the risk matrix: these come first."),
-              tab: "swot",
-              show: Boolean(analysis),
-            },
-            {
-              text: isDeep
-                ? t("Görüşme sorularıyla en az 5 olası müşteriyle konuş.", "Talk to at least 5 possible customers with the interview questions.")
-                : t("Müşterilerle konuşmaya hazır sorular için Deep analiz yap.", "Run a Deep analysis to get ready-made customer interview questions."),
-              tab: "interview",
-              show: true,
-            },
-            {
-              text: t("Uygun destek programlarının son tarihlerini not al.", "Note the deadlines of the support programs that fit."),
-              tab: "grants",
-              show: Boolean(grant?.programs.length),
-            },
-            {
-              text: t("Aklına gelenleri sağ alttaki \u201cNotlarım\u201d kutusuna yaz; PDF'e eklenir.", "Jot your thoughts in \u201cMy notes\u201d at the bottom right; they go into the PDF."),
-              tab: "",
-              show: true,
-            },
-          ]
-            .filter((step) => step.show)
-            .map((step, i) => (
-              <li key={step.tab || "notes"} className="flex items-start gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-current font-mono text-sm font-bold">
-                  {i + 1}
-                </span>
-                {step.tab ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      step.tab === "application"
-                        ? window.dispatchEvent(new Event(OPEN_APPLICATION_EVENT))
-                        : go(step.tab)
-                    }
-                    className="pt-0.5 text-left text-sm font-semibold leading-6 underline decoration-current/30 underline-offset-4 hover:decoration-current"
-                  >
-                    {step.text} <span aria-hidden>→</span>
-                  </button>
-                ) : (
-                  <p className="pt-0.5 text-sm font-semibold leading-6">{step.text}</p>
-                )}
-              </li>
-            ))}
-        </ol>
-      </section>
+        {t("Sırada ne var?", "What next?")}
+        <span aria-hidden>→</span>
+      </button>
 
       {!isDeep && (
       <DeepCompare
@@ -341,6 +290,8 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
         competitorCount={result.competitors.length}
         quoteCount={result.competitors.reduce((n, c) => n + c.sources.filter((src) => src.quote).length, 0)}
         questionCount={result.interviewQuestions?.length ?? 0}
+        hasFeasibility={Boolean(result.feasibility)}
+        patentCount={patent?.patents.length ?? 0}
         onDeep={onNewResearch}
       />
       )}
@@ -361,6 +312,77 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
         </dl>
       </details>
     </>
+  );
+
+  /* What to do next: a short guided path for first-time founders. */
+  const plan = (
+    <section
+      aria-labelledby="next-heading"
+      className="rounded-card border-[1.5px] border-line-strong bg-tag p-5 text-tag-ink sm:p-6"
+    >
+      <h3 id="next-heading" className="font-display text-2xl font-bold tracking-tight">
+        {t("Sırada ne var?", "What next?")}
+      </h3>
+      <ol className="mt-4 space-y-3">
+        {[
+          {
+            text: t("Rakipleri incele: ne sunuyorlar, ne kadar istiyorlar?", "Study the competitors: what they offer and what they charge."),
+            tab: "competitors",
+            show: result.competitors.length > 0,
+          },
+          {
+            text: t("Başvuru metnini hazırla: pazar ve rakip bölümü kopyalanmaya hazır.", "Prepare the application text: the market and competitor part, ready to copy."),
+            tab: "application",
+            show: result.competitors.length > 0 || Boolean(result.market),
+          },
+          {
+            text: t("Risk matrisinde \u201cÖnce ilgilen\u201d kutusuna bak: ilk işin bunlar.", "Check the \u201cAct first\u201d cell of the risk matrix: these come first."),
+            tab: "swot",
+            show: Boolean(analysis),
+          },
+          {
+            text: isDeep
+              ? t("Görüşme sorularıyla en az 5 olası müşteriyle konuş.", "Talk to at least 5 possible customers with the interview questions.")
+              : t("Müşterilerle konuşmaya hazır sorular için Deep analiz yap.", "Run a Deep analysis to get ready-made customer interview questions."),
+            tab: "interview",
+            show: true,
+          },
+          {
+            text: t("Uygun destek programlarının son tarihlerini not al.", "Note the deadlines of the support programs that fit."),
+            tab: "grants",
+            show: Boolean(grant?.programs.length),
+          },
+          {
+            text: t("Aklına gelenleri sağ alttaki \u201cNotlarım\u201d kutusuna yaz; PDF'e eklenir.", "Jot your thoughts in \u201cMy notes\u201d at the bottom right; they go into the PDF."),
+            tab: "",
+            show: true,
+          },
+        ]
+          .filter((step) => step.show)
+          .map((step, i) => (
+            <li key={step.tab || "notes"} className="flex items-start gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-current font-mono text-sm font-bold">
+                {i + 1}
+              </span>
+              {step.tab ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    step.tab === "application"
+                      ? window.dispatchEvent(new Event(OPEN_APPLICATION_EVENT))
+                      : go(step.tab)
+                  }
+                  className="pt-0.5 text-left text-sm font-semibold leading-6 underline decoration-current/30 underline-offset-4 hover:decoration-current"
+                >
+                  {step.text} <span aria-hidden>→</span>
+                </button>
+              ) : (
+                <p className="pt-0.5 text-sm font-semibold leading-6">{step.text}</p>
+              )}
+            </li>
+          ))}
+      </ol>
+    </section>
   );
 
   const deepLocked = (
@@ -398,6 +420,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
 
   const tabs: ReportTab[] = [
     { id: "overview", label: t("Genel bakış", "Overview"), panel: overview },
+    { id: "plan", label: t("Yapılacaklar", "To do"), panel: plan },
     {
       id: "competitors",
       label: t("Rakipler", "Competitors"),
@@ -428,7 +451,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
               title={t("Rakip araştırması tamamlanamadı", "Competitor research could not be completed")}
               failure={competitorFailure}
               detail={
-                market || grant
+                market || grant || patent
                   ? t(
                       "Diğer araştırma sonuçları bundan etkilenmedi.",
                       "The other research results were not affected.",
@@ -604,6 +627,23 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           panel: <AnalysisSection analysis={result.analysis} failure={result.analysisError} refNumbers={refNumbers} />,
         }]
       : []),
+    ...(result.feasibility || result.feasibilityError
+      ? [{
+          id: "feasibility",
+          label: t("Fizibilite", "Feasibility"),
+          warn: Boolean(result.feasibilityError),
+          panel: <FeasibilitySection report={result.feasibility} failure={result.feasibilityError} refNumbers={refNumbers} />,
+        }]
+      : []),
+    ...(patent || patentFailure
+      ? [{
+          id: "patents",
+          label: t("Patentler", "Patents"),
+          count: patent?.patents.length,
+          warn: Boolean(patentFailure),
+          panel: <PatentSection patent={patent} failure={patentFailure} refNumbers={refNumbers} onRetryAgent={onRetryAgent} />,
+        }]
+      : []),
     result.interviewQuestions?.length || result.interviewError
       ? {
           id: "interview",
@@ -621,7 +661,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           panel: (
             <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_19rem] @4xl:items-start">
               {/* Missing data */}
-              {(result.missingData.length > 0 || marketMissing.length > 0 || grantMissing.length > 0) && (
+              {missingCount > 0 && (
                 <section
                   aria-labelledby="missing-heading"
                   className="rounded-card border-[1.5px] border-dashed border-line-strong bg-surface/70 p-5"
@@ -637,11 +677,12 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
                   </p>
                   {[
                     {
-                      label: market || grant ? t("Rakipler", "Competitors") : undefined,
+                      label: market || grant || patent ? t("Rakipler", "Competitors") : undefined,
                       items: result.missingData,
                     },
                     { label: t("Pazar araştırması", "Market research"), items: marketMissing },
                     { label: t("Hibe ve destek programları", "Grants & support programs"), items: grantMissing },
+                    { label: t("Patentler", "Patents"), items: patentMissing },
                   ]
                     .filter((group) => group.items.length > 0)
                     .map((group) => (
@@ -716,6 +757,13 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
       : []),
   ];
 
+  /** Decide → check the evidence → act. A part that is not in this report is simply left out. */
+  const groups = [
+    { id: "decision", label: t("Karar", "Decision"), tabs: ["overview", "feasibility", "swot"] },
+    { id: "evidence", label: t("Kanıt", "Evidence"), tabs: ["competitors", "market", "patents", "sources"] },
+    { id: "next", label: t("Sıradaki adım", "Next step"), tabs: ["plan", "interview", "grants"] },
+  ];
+
   return (
     <div className="animate-rise space-y-6">
       {result.dataOrigin === "mock" && (
@@ -726,10 +774,13 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           <span className="rounded-full bg-warn px-2 py-px font-mono text-[10px] font-bold tracking-wider text-white">
             {t("DEMO", "DEMO")}
           </span>
-          {t(
-            "İkinci el ders kitabı uygulaması fikri için demo rapor.",
-            "Demo report for a second-hand textbook app idea.",
-          )}
+          {/* Phones: the idea card right above already says "sample idea". */}
+          <span className="hidden sm:inline">
+            {t(
+              "İkinci el ders kitabı uygulaması fikri için demo rapor.",
+              "Demo report for a second-hand textbook app idea.",
+            )}
+          </span>
           {onNewResearch && (
             <button
               type="button"
@@ -751,7 +802,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
         </p>
       )}
 
-      <ReportTabs tabs={tabs} sourcesTab="sources" active={tab} onChange={setTab} />
+      <ReportTabs tabs={tabs} groups={groups} sourcesTab="sources" active={tab} onChange={setTab} />
     </div>
   );
 }
@@ -763,12 +814,16 @@ function DeepCompare({
   competitorCount,
   quoteCount,
   questionCount,
+  hasFeasibility,
+  patentCount,
   onDeep,
 }: {
   isDeep: boolean;
   competitorCount: number;
   quoteCount: number;
   questionCount: number;
+  hasFeasibility: boolean;
+  patentCount: number;
   onDeep?: () => void;
 }) {
   const { t } = useLang();
@@ -792,10 +847,16 @@ function DeepCompare({
       yours: isDeep ? String(questionCount) : "—",
     },
     {
-      label: t("Fizibilite özeti", "Feasibility summary"),
+      label: t("Fizibilite raporu", "Feasibility report"),
       quick: "—",
-      deep: t("yakında", "soon"),
-      yours: "—",
+      deep: "✓",
+      yours: hasFeasibility ? "✓" : "—",
+    },
+    {
+      label: t("Benzer patentler", "Similar patents"),
+      quick: "—",
+      deep: t("en fazla 5", "up to 5"),
+      yours: isDeep ? String(patentCount) : "—",
     },
   ];
   return (
@@ -846,23 +907,39 @@ function DeepCompare({
   );
 }
 
+/** The feasibility verdict as an answer to "does this idea hold?". */
+const VERDICT_HEADLINES: Record<FeasibilityReport["verdict"], { tr: string; en: string; tone: string }> = {
+  viable: { tr: "ilk adımı atabilirsin", en: "you can take the first step", tone: "bg-sky-700" },
+  conditional: { tr: "önce birkaç şeyi kanıtla", en: "prove a few things first", tone: "bg-mark" },
+  weak: { tr: "bu haliyle zor görünüyor", en: "it looks hard as it stands", tone: "bg-brand" },
+};
+
 /**
- * The answer first: how crowded the market is, the opening and the main risk.
- * Built from the report's own findings by fixed rules (no extra AI call).
+ * The answer first. Deep: the feasibility verdict and what to prove first.
+ * Quick: how crowded the market is and whether the competitors leave a gap (a
+ * count alone says little: many competitors also mean there is demand). Built
+ * from the report's own findings by fixed rules (no extra AI call).
  */
 function Verdict({
   competitorCount,
   crowdedAt,
+  hasGap,
+  feasibility,
   opportunity,
   threat,
+  onFeasibility,
 }: {
   competitorCount: number;
   /** Reaching the search limit (5 in Quick, 7+ in Deep) means there are probably more. */
   crowdedAt: number;
+  /** The sources state something the competitors leave open. */
+  hasGap: boolean;
+  feasibility?: FeasibilityReport;
   opportunity?: string;
   threat?: string;
+  onFeasibility: () => void;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const level =
     competitorCount === 0
       ? { label: t("Doğrudan rakip bulunamadı", "No direct competitor found"), tone: "bg-sky-700" }
@@ -870,17 +947,32 @@ function Verdict({
         ? { label: t("Az rakip var", "Few competitors"), tone: "bg-sky-700" }
         : competitorCount < crowdedAt
           ? { label: t("Rekabet orta düzeyde", "Moderate competition"), tone: "bg-mark" }
-          : { label: t("Kalabalık pazar", "Crowded market"), tone: "bg-brand" };
+          : hasGap
+            ? { label: t("Kalabalık pazar, ama boşluk var", "Crowded market, but there is a gap"), tone: "bg-mark" }
+            : { label: t("Kalabalık pazar", "Crowded market"), tone: "bg-brand" };
+  const headline = feasibility && VERDICT_HEADLINES[feasibility.verdict];
+  const firstCondition = feasibility?.conditions[0]?.text;
   return (
     <div className="mt-5 rounded-card border-[1.5px] border-line-strong bg-surface-2 p-4 sm:p-5">
-      <p className={LABEL}>{t("Kısa hüküm", "In short")}</p>
+      <p className={LABEL}>
+        {feasibility ? t("Bu fikir tutar mı?", "Does this idea hold?") : t("Kısa hüküm", "In short")}
+      </p>
       <p className="mt-2 flex flex-wrap items-center gap-2 font-display text-xl font-bold text-ink sm:text-2xl">
-        <span aria-hidden className={`size-3 rounded-full ${level.tone}`} />
-        {level.label}
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span aria-hidden className={`size-3 shrink-0 rounded-full ${headline?.tone ?? level.tone}`} />
+          <span>{feasibility && headline ? `${FEASIBILITY_VERDICTS[feasibility.verdict][lang]}: ${headline[lang]}` : level.label}</span>
+        </span>
         <span className="font-sans text-sm font-medium text-ink-soft">
           · {t(`${competitorCount} rakip bulundu`, `${competitorCount} competitors found`)}
         </span>
       </p>
+      {feasibility && <p className="mt-2 text-sm leading-6 text-ink-soft">{feasibility.verdictReason.text}</p>}
+      {firstCondition && (
+        <p className="mt-3 rounded-ctl bg-tag px-4 py-3 text-sm leading-6 text-tag-ink">
+          <strong className="block font-bold">{t("Önce bunu kanıtla", "Prove this first")}</strong>
+          {firstCondition}
+        </p>
+      )}
       <dl className="mt-3 grid gap-3 text-sm leading-6 @2xl:grid-cols-2">
         {opportunity && (
           <div className="border-l-2 border-sky-700 pl-3">
@@ -895,6 +987,15 @@ function Verdict({
           </div>
         )}
       </dl>
+      {feasibility && (
+        <button
+          type="button"
+          onClick={onFeasibility}
+          className="mt-4 text-sm font-semibold text-brand underline underline-offset-4"
+        >
+          {t("Fizibilite raporunun tamamı", "Full feasibility report")} <span aria-hidden>→</span>
+        </button>
+      )}
       <p className="mt-3 text-[11px] leading-4 text-ink-faint">
         {t("Bu rapordaki bulgulardan çıkarıldı; son karar senin.", "Drawn from this report's findings; the final call is yours.")}
       </p>

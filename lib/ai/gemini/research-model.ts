@@ -143,6 +143,7 @@ export function createGeminiResearchModel(
               ...(await search.search(query, {
                 country: researchOptions.country,
                 maxResults: researchOptions.maxResults,
+                includeDomains: researchOptions.includeDomains,
               })),
             );
           }

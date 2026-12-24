@@ -17,16 +17,20 @@ export function mergeRetryResult(
     next = { ...current, market: retried.market };
   } else if (retried.agent === "grant" && retried.grant) {
     next = { ...current, grant: retried.grant };
+  } else if (retried.agent === "patent" && retried.patent) {
+    next = { ...current, patent: retried.patent };
   } else if (retried.agent === "competitor" && retried.competitor) {
-    // Competitor fields come from the fresh result; market and grants stay as they were.
-    const { market: _m, grant: _g, agentErrors: _e, ...competitor } = retried.competitor;
+    // Competitor fields come from the fresh result; market, grants and patents stay as they were.
+    const { market: _m, grant: _g, patent: _p, agentErrors: _e, ...competitor } = retried.competitor;
     void _m;
     void _g;
+    void _p;
     void _e;
     next = {
       ...competitor,
       ...(current.market ? { market: current.market } : {}),
       ...(current.grant ? { grant: current.grant } : {}),
+      ...(current.patent ? { patent: current.patent } : {}),
       // The SWOT was built before the retry; it stays (its `basedOn` says from what).
       ...(current.analysis ? { analysis: current.analysis } : {}),
       ...(current.analysisError ? { analysisError: current.analysisError } : {}),
