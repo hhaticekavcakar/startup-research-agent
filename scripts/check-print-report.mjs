@@ -77,5 +77,24 @@ check("User notes go into the PDF, escaped; nothing without notes", () => {
   assert(buildReportHtml(en, "en", "hi").includes("My notes"), "English heading missing");
 });
 
+check("Colours print even with background graphics off; page numbers in the footer", () => {
+  assert(htmlTr.includes("print-color-adjust: exact"), "backgrounds may be left out");
+  assert(htmlTr.includes("counter(page)"), "no page numbers");
+});
+check("Contents list matches the numbered sections", () => {
+  for (const html of [htmlTr, htmlEn]) {
+    const toc = [...html.matchAll(/<li><a href="#(s\d+)">([^<]*)<\/a>/g)].map((x) => `${x[1]} ${x[2]}`);
+    const found = [...html.matchAll(/<section id="(s\d+)"><h2><span class="no">\d+<\/span> ([^<]*)</g)].map((x) => `${x[1]} ${x[2]}`);
+    assert(toc.length > 3 && toc.join("|") === found.join("|"), `${toc.join("|")} != ${found.join("|")}`);
+  }
+});
+check("Only web addresses become links", () => {
+  const bad = structuredClone(tr);
+  bad.competitors[0].sources = [{ title: "x", url: "javascript:alert(1)" }];
+  const html = buildReportHtml(bad, "tr");
+  assert(html.includes("javascript:alert(1)") && !/href="javascript:/i.test(html), "unsafe link");
+  assert(/<a href="https:\/\//.test(htmlTr), "sources are not clickable");
+});
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll print-report checks passed");
 process.exit(failed ? 1 : 0);
