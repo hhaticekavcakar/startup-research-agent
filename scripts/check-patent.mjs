@@ -31,6 +31,7 @@ const { buildAnalysisPrompt } = await import("../lib/research/agents/analysis/pr
 const { buildFeasibilityPrompt } = await import("../lib/research/agents/feasibility/prompts.ts");
 const { normalizeFeasibility } = await import("../lib/research/agents/feasibility/normalize.ts");
 const { runSwotAnalysis } = await import("../lib/research/agents/analysis/run.ts");
+const { bestOpening } = await import("../lib/research/opening.ts");
 const { runInterviewQuestions } = await import("../lib/research/agents/interview/run.ts");
 
 let failed = 0;
@@ -317,6 +318,17 @@ await check("feasibility: patents alone cannot make the verdict weak", () => {
   assert(code === "INVALID_AI_RESPONSE", "patent only");
   const r = normalizeFeasibility({ raw: raw([patentId, marketId]), evidence });
   assert(r.verdict === "weak" && r.risks.length === 1 && r.basedOn.includes("patent"), "with another finding");
+});
+
+await check("the opening shown first is not a support program when the idea has its own", () => {
+  const link = (url) => [{ title: "x", url }];
+  const item = (text, url, impact) => ({ text, sources: link(url), impact, likelihood: "high", reason: "" });
+  const grantUrl = deep.grant.programs[0].sources[0].url;
+  const grant = item("Hibeye başvurabilir.", grantUrl, "high");
+  const need = item("Karşılanmayan ihtiyaç.", "https://example.org/need", "medium");
+  const open = (opportunities) => bestOpening({ ...deep, gaps: [], analysis: { ...deep.analysis, opportunities } })?.text;
+  assert(open([grant, need]) === need.text, "the need wins over a higher grant");
+  assert(open([grant]) === grant.text && open([]) === undefined, "a grant only when nothing else is left");
 });
 
 await check("patents do not replace market findings and stay out of the interview", async () => {

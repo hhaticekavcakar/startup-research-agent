@@ -10,10 +10,10 @@ import {
 import { ResearchError, withRetrySources } from "../../research/server/errors";
 import { formatSearchResultsBlock } from "../search/format";
 import type { WebSearchProvider, WebSearchResult } from "../search/types";
-import { buildSourceList } from "../sources";
+import { buildSourceList, interleave } from "../sources";
 import type { AiResearchModel, GroundedSource, TokenUsage } from "../types";
 import { getGeminiClient, getGeminiModel, thinkingConfigFor } from "./client";
-import { mapGeminiError } from "./errors";
+import { mapGeminiError, quotaWaitMs } from "./errors";
 import { extractGroundedSources, extractSearchQueries } from "./grounding";
 
 const GROUNDED_TIMEOUT_MS = 45_000;
@@ -27,6 +27,9 @@ const MAX_OUTPUT_TOKENS = 4096;
  * is repeated: the web search is not, so retries cost no search credits.
  */
 export const RETRY_DELAYS_MS = [2_000, 5_000];
+
+/** Waits of one call for the per-minute limit; their total is capped in quotaWaitMs. */
+const MAX_QUOTA_WAITS = 3;
 
 /** Finish reasons that mean the answer was blocked or unusable. */
 const BLOCKED_FINISH_REASONS = new Set<string>([
@@ -65,8 +68,9 @@ function requireText(response: GenerateContentResponse, step: string): string {
 
 /**
  * Calls Gemini; on a retryable error (5xx / network) waits and tries again,
- * up to RETRY_DELAYS_MS.length more times (2s, then 5s). Quota (429), bad key
- * and timeout errors are never retried.
+ * up to RETRY_DELAYS_MS.length more times (2s, then 5s). The per-minute limit
+ * (429) is waited for, at most MAX_QUOTA_WAITS times, see quotaWaitMs. A used-up daily quota, a bad key
+ * and timeouts are never retried.
  */
 async function generateWithRetry(
   contents: string,
@@ -76,6 +80,8 @@ async function generateWithRetry(
   const ai = getGeminiClient();
   const model = getGeminiModel();
 
+  let quotaWaits = 0;
+  let quotaWaited = 0;
   for (let attempt = 0; ; attempt++) {
     try {
       return await ai.models.generateContent({
@@ -84,6 +90,15 @@ async function generateWithRetry(
         config: { ...config, abortSignal: AbortSignal.timeout(timeoutMs) },
       });
     } catch (err) {
+      const quotaWait = quotaWaits < MAX_QUOTA_WAITS ? quotaWaitMs(err, quotaWaited) : null;
+      if (quotaWait !== null) {
+        quotaWaits++;
+        quotaWaited += quotaWait;
+        attempt--; // not one of the 5xx retries
+        console.warn(`[research] Gemini per-minute limit reached; waiting ${Math.round(quotaWait / 1000)}s`);
+        await new Promise((resolve) => setTimeout(resolve, quotaWait));
+        continue;
+      }
       const mapped = mapGeminiError(err);
       const delay = RETRY_DELAYS_MS[attempt];
       if (!mapped.retryable || delay === undefined) throw mapped;
@@ -137,19 +152,20 @@ export function createGeminiResearchModel(
             .map((q) => q.trim())
             .filter(Boolean)
             .slice(0, MAX_SEARCH_QUERIES);
-          const results: WebSearchResult[] = [];
+          const perQuery: WebSearchResult[][] = [];
           for (const query of queries) {
-            results.push(
-              ...(await search.search(query, {
+            perQuery.push(
+              await search.search(query, {
                 country: researchOptions.country,
                 maxResults: researchOptions.maxResults,
                 includeDomains: researchOptions.includeDomains,
-              })),
+              }),
             );
           }
+          const results = interleave(perQuery);
 
           // 2) Number the real results S1..Sn; only these URLs can reach the user.
-          sources = buildSourceList(results).map((s) => ({ ...s }));
+          sources = buildSourceList(results, researchOptions.maxSources).map((s) => ({ ...s }));
           for (const r of results) {
             try {
               const url = new URL(r.url).toString();

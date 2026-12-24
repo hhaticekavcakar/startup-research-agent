@@ -12,7 +12,7 @@ import { runGrantResearch } from "../agents/grant/run";
 import { runMarketResearch } from "../agents/market/run";
 import { runPatentResearch } from "../agents/patent/run";
 import { addRevenueToCompetitors, isRevenueLookupEnabled } from "../agents/revenue/run";
-import { needsEnglishTerms, translateSearchTerms } from "../agents/search-terms";
+import { needsEnglishTerms, translateSearchTerms, type SearchTerms } from "../agents/search-terms";
 import type { ResearchRequest } from "../types";
 import type { ResearchProvider } from "./types";
 
@@ -64,10 +64,10 @@ function recordingModel(request: ResearchRequest): AiResearchModel {
  * each): one extra Gemini call, the same number of Tavily searches. An idea
  * already in English, and a retry (no new search), make no extra call.
  */
-const termsByRequest = new WeakMap<ResearchRequest, Promise<string | null>>();
+const termsByRequest = new WeakMap<ResearchRequest, Promise<SearchTerms>>();
 
-function englishTermsFor(request: ResearchRequest, model: AiResearchModel): Promise<string | null> {
-  if (!needsEnglishTerms(request.idea)) return Promise.resolve(null);
+function englishTermsFor(request: ResearchRequest, model: AiResearchModel): Promise<SearchTerms> {
+  if (!needsEnglishTerms(request.idea)) return Promise.resolve({ terms: null, patentTerms: null });
   let terms = termsByRequest.get(request);
   if (!terms) {
     terms = translateSearchTerms(model, request.idea);
@@ -81,7 +81,7 @@ export const geminiProvider: ResearchProvider = {
 
   async runCompetitorResearch(request, presetSources) {
     const model = recordingModel(request);
-    const terms = presetSources ? null : await englishTermsFor(request, model);
+    const terms = presetSources ? null : (await englishTermsFor(request, model)).terms;
     const result = await runCompetitorResearch(request, model, presetSources, terms);
     // One extra search for all competitors' revenue. Skipped on a retry, which
     // must not search (or spend credits) again.
@@ -91,19 +91,20 @@ export const geminiProvider: ResearchProvider = {
 
   async runMarketResearch(request, presetSources) {
     const model = recordingModel(request);
-    const terms = presetSources ? null : await englishTermsFor(request, model);
+    const terms = presetSources ? null : (await englishTermsFor(request, model)).terms;
     return runMarketResearch(request, model, presetSources, terms);
   },
 
   async runGrantResearch(request, presetSources) {
     const model = recordingModel(request);
-    const terms = presetSources ? null : await englishTermsFor(request, model);
+    const terms = presetSources ? null : (await englishTermsFor(request, model)).terms;
     return runGrantResearch(request, model, presetSources, terms);
   },
 
   async runPatentResearch(request, presetSources) {
     const model = recordingModel(request);
-    const terms = presetSources ? null : await englishTermsFor(request, model);
+    const english = presetSources ? null : await englishTermsFor(request, model);
+    const terms = english && (english.patentTerms ?? english.terms);
     return runPatentResearch(request, model, presetSources, terms);
   },
 

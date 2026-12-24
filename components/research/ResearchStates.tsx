@@ -68,8 +68,8 @@ export function LoadingState({ mode, elapsedSeconds, onCancel }: LoadingStatePro
                 {isLive
                   ? slow
                     ? t(
-                        "Beklenenden uzun sürüyor. İstek en fazla 2 dakika beklenecek.",
-                        "Taking longer than expected. The request will wait up to 2 minutes.",
+                        "Yapay zekâ servisi şu an yoğun, sıramızı bekliyoruz. En fazla 3 dakika sürer; sayfayı açık tut.",
+                        "The AI service is busy and we are waiting for our turn. It takes 3 minutes at most; keep the page open.",
                       )
                     : t(
                         "Raporun hazırlanıyor. Sayfayı açık tut.",

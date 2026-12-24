@@ -1,5 +1,6 @@
 import "server-only";
 
+import { MAX_SOURCES_DEEP } from "../../../ai/sources";
 import type { AiResearchModel, GroundedSource, StructuredJsonResult } from "../../../ai/types";
 import { getMarketLabel } from "../../options";
 import { isResearchError, withRetrySources } from "../../server/errors";
@@ -50,6 +51,7 @@ export async function runCompetitorResearch(
       presetSources,
       // More results per query for more competitors; Tavily basic still costs 1 credit per query.
       maxResults: request.analysisType === "deep" ? 10 : 8,
+      maxSources: request.analysisType === "deep" ? MAX_SOURCES_DEEP : undefined,
     },
   );
 
