@@ -5,7 +5,7 @@ import { ResearchError } from "../../server/errors";
 import type { FeasibilityReport, FeasibilitySectionKey, FeasibilityVerdict, SwotItem } from "../../types";
 import type { Evidence } from "../analysis/evidence";
 import { evidenceParts } from "../analysis/evidence";
-import { itemContext, sourcedItem, type ItemContext } from "../analysis/normalize";
+import { isPatentPoint, itemContext, sourcedItem, type ItemContext } from "../analysis/normalize";
 import { isRecord } from "../shared";
 
 export const MAX_ITEMS_PER_SECTION = 3;
@@ -21,13 +21,13 @@ function toVerdict(value: unknown): FeasibilityVerdict | null {
   return VERDICTS.has(verdict) ? verdict : null;
 }
 
-function itemList(value: unknown, ctx: ItemContext, max: number): SwotItem[] {
+function itemList(value: unknown, ctx: ItemContext, max: number, allowPatents = true): SwotItem[] {
   const out: SwotItem[] = [];
   if (!Array.isArray(value)) return out;
   for (const raw of value) {
     if (out.length >= max) break;
     const item = sourcedItem(raw, ctx);
-    if (item) out.push({ text: item.text, sources: item.sources });
+    if (item && (allowPatents || !isPatentPoint(item.text, item.cited))) out.push({ text: item.text, sources: item.sources });
   }
   return out;
 }
@@ -38,7 +38,8 @@ const invalid = (note: string) => new ResearchError("INVALID_AI_RESPONSE", { log
  * Turns the model's untrusted JSON into a feasibility report, by the same rules
  * as a SWOT item: no known finding cited, or a number the cited findings do not
  * state → the item is dropped. The verdict needs a reason that passes the same
- * rules, and "conditional" needs at least one condition. Throws
+ * rules, and "conditional" needs at least one condition; neither may be about a
+ * patent. Throws
  * INVALID_AI_RESPONSE otherwise, or when fewer than MIN_SECTIONS have an item.
  */
 export function normalizeFeasibility(input: {
@@ -53,10 +54,8 @@ export function normalizeFeasibility(input: {
   // Own context: the reason may repeat a sentence of a section.
   const reason = sourcedItem(raw.verdictReason, itemContext(evidence));
   if (!reason) throw invalid("the verdict has no sourced reason.");
-  // A pre-search cannot show that a patent stops the idea.
-  if (verdict === "weak" && reason.cited.every((e) => e.part === "patent")) {
-    throw invalid("a weak verdict rests on patents alone.");
-  }
+  // A pre-search cannot show that a patent stops the idea, or makes it conditional.
+  if (isPatentPoint(reason.text, reason.cited)) throw invalid("the verdict rests on a patent.");
 
   const ctx = itemContext(evidence);
   const sections = Object.fromEntries(
@@ -65,7 +64,7 @@ export function normalizeFeasibility(input: {
   const filled = Object.values(sections).filter((items) => items.length > 0).length;
   if (filled < MIN_SECTIONS) throw invalid(`only ${filled} section(s) with a usable item.`);
 
-  const conditions = itemList(raw.conditions, ctx, MAX_CONDITIONS);
+  const conditions = itemList(raw.conditions, ctx, MAX_CONDITIONS, false);
   if (verdict === "conditional" && conditions.length === 0) throw invalid("conditional without a condition.");
 
   return {

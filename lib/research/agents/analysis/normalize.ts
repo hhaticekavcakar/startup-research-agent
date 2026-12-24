@@ -14,6 +14,7 @@ import { evidenceParts } from "./evidence";
  *    (stops invented figures and years);
  *  - a reason or an action step that breaks the number rule is dropped, the item stays;
  *  - an item resting on a patent must not state a legal conclusion, or it is dropped;
+ *  - an opportunity or threat that is about a patent is dropped (see isPatentPoint);
  *  - impact/likelihood must be low/medium/high, or the item is dropped;
  *  - duplicates (across all four lists) and empty texts are dropped.
  */
@@ -49,6 +50,15 @@ const LEGAL_CLAIM =
 /** True when a text built on a patent finding states a legal conclusion. */
 export const isLegalClaim = (text: string, cited: Evidence[]): boolean =>
   cited.some((e) => e.part === "patent") && LEGAL_CLAIM.test(text);
+
+/**
+ * True when the point itself is a patent. A pre-search does not know whether a
+ * patent is in force or how close it is, so it may be a weakness or a risk to
+ * look into, but never a scored threat, a verdict's reason or a condition:
+ * those are the lines the report opens with.
+ */
+export const isPatentPoint = (text: string, cited: Evidence[]): boolean =>
+  cited.some((e) => e.part === "patent") && (cited.every((e) => e.part === "patent") || /patent/i.test(text));
 
 export interface ItemContext {
   byId: Map<string, Evidence>;
@@ -132,7 +142,7 @@ function matrixList(value: unknown, ctx: ItemContext): MatrixItem[] {
     const likelihood = toLevel(raw.likelihood);
     if (!impact || !likelihood) continue;
     const item = sourcedItem(raw, ctx);
-    if (!item) continue;
+    if (!item || isPatentPoint(item.text, item.cited)) continue;
     let reason = cleanText(raw.reason, MAX_REASON_CHARS);
     // The reason follows the same number rule as the item.
     const known = new Set(item.cited.flatMap((e) => numbersIn(e.text)));

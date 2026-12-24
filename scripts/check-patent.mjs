@@ -26,7 +26,7 @@ const { translateResult } = await import("../lib/research/translate.ts");
 const { PATENT_NOTE, PATENT_EMPTY, PATENT_ENDED } = await import("../lib/research/patent.ts");
 
 const { buildEvidence, evidenceParts, marketFindings, MAX_EVIDENCE } = await import("../lib/research/agents/analysis/evidence.ts");
-const { normalizeAnalysis } = await import("../lib/research/agents/analysis/normalize.ts");
+const { isPatentPoint, normalizeAnalysis } = await import("../lib/research/agents/analysis/normalize.ts");
 const { buildAnalysisPrompt } = await import("../lib/research/agents/analysis/prompts.ts");
 const { buildFeasibilityPrompt } = await import("../lib/research/agents/feasibility/prompts.ts");
 const { normalizeFeasibility } = await import("../lib/research/agents/feasibility/normalize.ts");
@@ -263,15 +263,47 @@ await check("prompts: patent rules only when there are patents", () => {
 
 await check("SWOT: a patent item gets the patent's link; legal conclusions are dropped", () => {
   const item = (text, id = patentId) => ({ text, evidenceIds: [id] });
-  const threat = { ...item("Benzer bir patent var."), impact: "medium", likelihood: "low", reason: "Fikir bu patenti ihlal ediyor.", actions: ["Patent vekiline ihlal riskini sor."] };
+  const threat = { text: "Benzer bir fikir daha önce anlatılmış.", evidenceIds: [patentId, marketId], impact: "medium", likelihood: "low", reason: "Fikir bu patenti ihlal ediyor.", actions: ["Patent vekiline ihlal riskini sor."] };
   const a = normalizeAnalysis({ evidence, raw: {
     summary: "Fikir yasal olarak kullanılabilir.",
     strengths: [item("Patent bittiği için serbestçe kullanılabilir."), item("Öğrenciler özgürce kitap satabilir.", marketId)],
     weaknesses: [item("İhlal ediyor."), item("The idea infringes this patent.")],
-    opportunities: [], threats: [threat, { ...threat, text: "İkinci benzer patent." }],
+    opportunities: [], threats: [threat, { ...threat, text: "İkinci benzer fikir." }],
   } });
   assert(a.strengths.length === 1 && a.weaknesses.length === 0 && a.summary === "", JSON.stringify(a));
   assert(a.threats[0].sources[0].url.includes("patents.google.com") && a.threats[0].reason === "" && a.threats[0].actions.length === 1, "threat");
+});
+
+await check("SWOT: a patent is never a scored threat or opportunity, but may be a weakness", () => {
+  const scored = (text, ids) => ({ text, evidenceIds: ids, impact: "high", likelihood: "high", reason: "" });
+  const a = normalizeAnalysis({ evidence, raw: {
+    summary: "", strengths: [], weaknesses: [{ text: "Benzer bir patent var.", evidenceIds: [patentId] }],
+    opportunities: [scored("Patenti bitmiş bir fikir.", [patentId])],
+    threats: [
+      scored("Benzer bir başvuru bulunuyor.", [patentId]),
+      scored("Rakipler ve patent başvuruları var.", [patentId, marketId]),
+      scored("Güçlü rakipler var.", [marketId]),
+    ],
+  } });
+  assert(a.weaknesses.length === 1 && a.opportunities.length === 0, "weakness kept, opportunity dropped");
+  assert(a.threats.length === 1 && a.threats[0].text === "Güçlü rakipler var.", JSON.stringify(a.threats));
+  const market = evidence.filter((e) => e.id === marketId);
+  assert(!isPatentPoint("Patent başvurusu pahalı.", market), "a market finding may mention patents");
+});
+
+await check("feasibility: a patent is never the verdict's reason or a condition", () => {
+  const item = (text, ...ids) => ({ text, evidenceIds: ids });
+  const run = (reason, conditions) => normalizeFeasibility({ evidence, raw: {
+    verdict: "conditional", verdictReason: reason, conditions, revenueModel: [], startupCosts: [], competition: [],
+    market: [item("Talep var.", marketId)], risks: [item("Benzer patent var.", patentId)],
+  } });
+  const fails = (...args) => { try { run(...args); } catch (err) { return err.code === "INVALID_AI_RESPONSE"; } return false; };
+  const good = item("Öğrenciler kitabı uygulamadan almalı.", marketId);
+  const aboutPatent = item("Patent vekili onay vermeli.", patentId);
+  assert(fails(item("Rakipler ve patentler nedeniyle koşullu.", marketId, patentId), [good]), "reason");
+  assert(fails(item("Talep var ama rakip çok.", marketId), [aboutPatent]), "only a patent condition");
+  const r = run(item("Talep var ama rakip çok.", marketId), [aboutPatent, good]);
+  assert(r.conditions.length === 1 && r.conditions[0].text === good.text && r.risks.length === 1, "condition dropped, risk kept");
 });
 
 await check("feasibility: patents alone cannot make the verdict weak", () => {

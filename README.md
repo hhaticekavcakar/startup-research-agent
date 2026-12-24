@@ -55,6 +55,7 @@ Model output is treated as untrusted. Code, not the prompt, enforces these rules
 - A number in one of those items must appear in the finding it cites; otherwise the item is dropped.
 - Source quotes are copied word for word from the search result, never written by the model.
 - An item that rests on a patent is dropped when it states a legal conclusion, such as "infringes" or "free to use".
+- A patent is never a scored threat, the reason for the verdict or a condition, because one search cannot tell whether it is still in force.
 - Missing information is listed as missing.
 
 A source can still be wrong or out of date, so the report asks readers to check the sources before deciding.

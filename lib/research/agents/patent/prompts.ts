@@ -46,7 +46,8 @@ Fikre en çok benzeyen en fazla 5 patent veya başvuru yaz. Her biri için yaln�
 5. Kaynak artık geçerli olmadığını açıkça söylüyor mu (ör. "Expired", "Abandoned", "Lapsed", "Withdrawn").
    Söylemiyorsa "belirtilmemiş" yaz; eski tarihli olmasından sonuç çıkarma.
 6. Neyi anlattığı: bir iki kısa cümle, sade dille.
-7. Bu fikirle benzeyen yanı ve kaynaktan görülen farkı: bir iki kısa cümle.
+7. Bu fikirle benzeyen yanı ve kaynaktan görülen farkı: bir iki kısa cümle. Farkı, patentin neye
+   odaklandığını söyleyerek anlat. Patentin yalnızca bir bölümünü görüyorsun: "şu özellik yok" yazma.
 
 Kurallar:
 - Yalnızca bir arama sonucunun açıkça anlattığı patentleri yaz. Numara, sahip veya tarih uydurma.
@@ -94,6 +95,7 @@ Kurallar:
   açıkça söylüyorsa true; aksi halde false.
 - about: neyi anlattığı, en fazla iki kısa cümle.
 - similarity: bu fikirle benzeyen yanı ve farkı, en fazla iki kısa cümle. Hukuki yorum yazma.
+  Patentte bir özelliğin bulunmadığını yazma ("yoktur", "sunmaz"); yalnızca neye odaklandığını yaz.
 - summary: bulunan patentlerin fikirle ilgisini anlatan bir iki cümle. Hukuki sonuç yazma.
 - Notlarda olmayan ama kullanıcı için önemli eksikleri missingData alanına yaz.
 - Notlarda hiç patent yoksa patents boş dizi [] olsun.
