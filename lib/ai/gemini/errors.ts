@@ -4,6 +4,25 @@ import { ApiError } from "@google/genai";
 
 import { ResearchError } from "../../research/server/errors";
 
+/** Longest single wait for the per-minute limit; it resets within a minute. */
+export const MAX_QUOTA_WAIT_MS = 65_000;
+
+/**
+ * How long to wait before calling Gemini again after a 429, or null when
+ * waiting does not help. The free tier allows 15 requests per minute and one
+ * Deep Analysis makes about 14, so two researches in the same minute pass the
+ * limit; Google then says when the minute is over (RetryInfo). A used-up daily
+ * limit, or a 429 that does not say which limit it is, is never waited for.
+ */
+export function quotaWaitMs(err: unknown): number | null {
+  if (!(err instanceof ApiError) || err.status !== 429) return null;
+  if (/PerDay/i.test(err.message) || !/PerMinute/i.test(err.message)) return null;
+  const delay = err.message.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  // One second more, so the call does not land on the edge of the old minute.
+  const ms = (delay ? Number(delay[1]) * 1_000 : 60_000) + 1_000;
+  return ms <= MAX_QUOTA_WAIT_MS ? ms : null;
+}
+
 /**
  * Maps any error thrown while calling Gemini to a ResearchError
  * (docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 14.2). Raw SDK messages stay in the

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { MAX_SOURCES_DEEP as MAX_SOURCES } from "../../ai/sources";
 import type { GroundedSource } from "../../ai/types";
 import type { ResearchRequest, RetryAgent } from "../types";
 import { validateResearchRequest } from "../validation";
@@ -24,7 +25,6 @@ import { validateResearchRequest } from "../validation";
  */
 
 const TOKEN_TTL_MS = 10 * 60 * 1000;
-const MAX_SOURCES = 10;
 
 let devSecret: string | undefined;
 

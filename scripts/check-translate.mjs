@@ -42,6 +42,7 @@ await check("Turkish ideas need English terms, English ideas do not", () => {
 
 await check("search terms are cleaned (no links, quotes; null when unusable)", () => {
   assert(normalizeSearchTerms({ terms: ' "AI swim coach app" https://x.com ' }) === "AI swim coach app", "cleaned");
+  assert(normalizeSearchTerms({ terms: "a b c", patentTerms: "stroke analysis from video" }, "patentTerms") === "stroke analysis from video", "patent phrase");
   assert(normalizeSearchTerms({ terms: "" }) === null && normalizeSearchTerms(null) === null, "unusable → null");
 });
 

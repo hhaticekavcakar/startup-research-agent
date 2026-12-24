@@ -34,7 +34,12 @@ Sections (at most ${MAX_ITEMS_PER_SECTION} items each):
   support program is money the founder may receive, not a cost: never present it as a cost.
 - risks: what could make the idea fail.
 - conditions: up to ${MAX_CONDITIONS} things that must hold, or that the founder must prove first, for the
-  idea to work. Each one can be checked by the founder.
+  idea to work; the one that would end the idea if it fails comes first. Write each one as a
+  claim the founder can test with real customers in a few weeks: name WHO (the customer group) and
+  WHAT they must do, pay for or prefer, and the competitor or habit in the findings it is measured
+  against (pattern: "<customer group> must <do, pay for or prefer this> instead of <competitor or habit>").
+  Never a general one such as "must differ from competitors", "must offer unique features" or
+  "must prove there is demand". Only what the findings support.
 
 Verdict:
 - "viable": the findings show demand AND room next to the competitors, and no risk that could
@@ -44,7 +49,8 @@ Verdict:
 - "weak": the findings show little demand, no room next to the competitors, or a risk that
   could stop the idea and that the founder cannot influence.
 - Do not flatter: when in doubt between two verdicts, choose the lower one.
-- verdictReason: one sentence with the finding(s) that decide the verdict.
+- verdictReason: one sentence with the finding(s) that decide the verdict. State what was found
+  (who wants it, which competitors already do it); do not name the verdict or say that a decision was made.
 
 Rules:
 - Each item: one short sentence (max ~25 words) about THIS idea, and evidenceIds with the

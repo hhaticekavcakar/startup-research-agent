@@ -10,8 +10,11 @@ import type {
   SimulatedAgentError,
 } from "./types";
 
-/** Real research usually takes 15–40 s; the server's own timeouts are below this. */
-export const RESEARCH_CLIENT_TIMEOUT_MS = 120_000;
+/**
+ * Real research usually takes 15–40 s. When the AI service's per-minute limit
+ * is reached the server waits up to a minute; `maxDuration` of the route is the same.
+ */
+export const RESEARCH_CLIENT_TIMEOUT_MS = 180_000;
 
 /** Server error codes plus failures that only the browser can see. */
 export type ClientErrorCode = ResearchErrorCode | "CLIENT_TIMEOUT" | "NETWORK_ERROR";
@@ -91,8 +94,8 @@ export async function startResearch(
       throw new ResearchRequestError(
         pick(
           lang,
-          "Araştırma 2 dakika içinde tamamlanamadı. Lütfen daha sonra tekrar deneyin.",
-          "The research could not be completed within 2 minutes. Please try again later.",
+          "Araştırma 3 dakika içinde tamamlanamadı. Lütfen daha sonra tekrar deneyin.",
+          "The research could not be completed within 3 minutes. Please try again later.",
         ),
         { code: "CLIENT_TIMEOUT" },
       );
@@ -131,7 +134,7 @@ export async function startResearch(
 }
 
 /** Translation of a finished result is one or a few model calls; well below this. */
-export const TRANSLATE_CLIENT_TIMEOUT_MS = 60_000;
+export const TRANSLATE_CLIENT_TIMEOUT_MS = 120_000;
 
 /**
  * Returns `result` in `language` (written text translated by the server with

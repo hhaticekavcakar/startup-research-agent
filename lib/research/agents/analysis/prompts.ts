@@ -52,6 +52,8 @@ Definitions:
 - opportunities: external conditions in the findings that can help (trends, unmet needs,
   growing segments, support programs the idea can apply to). Put what the competitors leave open
   first. Never give a trend alone ("prices are rising"): say what THIS idea can do with it.
+  Give at least one opportunity that comes from a customer need or a competitor's limit; at most
+  one item may be a support program, and it comes last.
 - threats: external conditions in the findings that can hurt (strong or free competitors,
   regulation, barriers to entry, risks). When a competitor in the findings already offers what the
   idea offers, name the closest one here first, and what its lead means for THIS idea; then do not

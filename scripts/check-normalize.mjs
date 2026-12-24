@@ -15,7 +15,7 @@ const { extractGroundedSources } = await import("../lib/ai/gemini/grounding.ts")
 const { buildGroundedResearchPrompt, buildSearchQueries } = await import(
   "../lib/research/agents/competitor/prompts.ts"
 );
-const { buildSourceList } = await import("../lib/ai/sources.ts");
+const { buildSourceList, interleave, MAX_SOURCES, MAX_SOURCES_DEEP } = await import("../lib/ai/sources.ts");
 const { parseTavilyResults } = await import("../lib/ai/search/tavily.ts");
 const { formatSearchResultsBlock } = await import("../lib/ai/search/format.ts");
 
@@ -259,6 +259,7 @@ async function checkAsync(name, fn) {
 process.env.GEMINI_API_KEY = "offline-test-key";
 const { ApiError } = await import("@google/genai");
 const { getGeminiClient } = await import("../lib/ai/gemini/client.ts");
+const { quotaWaitMs } = await import("../lib/ai/gemini/errors.ts");
 const { createGeminiResearchModel, RETRY_DELAYS_MS } = await import("../lib/ai/gemini/research-model.ts");
 
 const realDelays = [...RETRY_DELAYS_MS];
@@ -305,6 +306,44 @@ await checkAsync("retry: quota (429) and bad key (400) are never retried", async
       assert(err.code === code && calls() === 1, `status=${status} code=${err.code} calls=${calls()}`);
     }
   }
+});
+
+const minuteLimit = (delay, id = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier") => ({
+  status: 429,
+  message: JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId: id }] }, { retryDelay: delay }] } }),
+});
+
+await checkAsync("retry: the per-minute limit is waited for as long as Google says, until the report's time is up", async () => {
+  const wait = (f) => quotaWaitMs(new ApiError(f));
+  assert(wait(minuteLimit("53s")) === 54_000 && wait(minuteLimit("0.5s")) === 1_500, "delay + 1 s");
+  assert(wait(minuteLimit("3600s")) === null, "too long to wait");
+  assert(wait(minuteLimit("5s", "GenerateRequestsPerDayPerProjectPerModel-FreeTier")) === null, "daily limit");
+  assert(wait({ status: 429, message: "x" }) === null && wait(overloaded) === null, "unclear or other error");
+  let calls = fakeGemini([minuteLimit("0.01s")]);
+  const { json } = await createGeminiResearchModel().structuredJson("x", {});
+  assert(json.ok === true && calls() === 2, `calls=${calls()}`);
+  calls = fakeGemini(Array(6).fill(minuteLimit("0.01s")));
+  let code;
+  try { await createGeminiResearchModel().structuredJson("x", {}); } catch (err) { code = err.code; }
+  const giveUps = calls();
+  const tooLate = fakeGemini([minuteLimit("0.01s")]);
+  let late;
+  try { await createGeminiResearchModel({ waitUntil: Date.now() + 500 }).structuredJson("x", {}); } catch (err) { late = err.code; }
+  assert(late === "QUOTA_EXCEEDED" && tooLate() === 1, `no wait past waitUntil: ${late} calls=${tooLate()}`);
+  assert(code === "QUOTA_EXCEEDED" && giveUps === 4, `gives up: code=${code} calls=${calls()}`);
+});
+
+await checkAsync("both searches reach the model, not only the first one", async () => {
+  assert(interleave([[1, 2, 3], ["a"]]).join() === "1,a,2,3" && interleave([]).length === 0, "by rank");
+  const hits = (q) => Array.from({ length: 10 }, (_, i) => ({ title: `${q}${i}`, url: `https://${q}.example/${i}`, content: "x" }));
+  const search = { name: "fake", search: async (q) => hits(q) };
+  const read = async (options) => {
+    fakeGemini([]);
+    const { sources } = await createGeminiResearchModel({ search }).groundedResearch("x", { searchQueries: ["tr", "en"], ...options });
+    return ["tr", "en"].map((q) => sources.filter((s) => s.domain.startsWith(q)).length).join();
+  };
+  assert((await read({})) === `${MAX_SOURCES / 2},${MAX_SOURCES / 2}`, await read({}));
+  assert((await read({ maxSources: MAX_SOURCES_DEEP })) === "8,8", "Deep reads more");
 });
 
 console.warn = originalWarn;

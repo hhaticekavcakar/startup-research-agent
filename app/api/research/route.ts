@@ -304,6 +304,9 @@ async function handleRetry(
   }
 }
 
+/** Seconds. Leaves room for one wait on the AI service's per-minute limit. */
+export const maxDuration = 180;
+
 /**
  * POST /api/research
  * Body: ResearchRequest → 200 CompetitorResearchResult | 4xx/5xx ResearchApiError

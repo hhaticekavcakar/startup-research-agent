@@ -63,6 +63,8 @@ export interface GroundedResearchOptions {
   includeDomains?: string[];
   /** Results per search query (Tavily basic costs 1 credit whatever this is). */
   maxResults?: number;
+  /** Sources the model reads, from all queries together (default 10, see lib/ai/sources.ts). */
+  maxSources?: number;
 }
 
 export interface AiResearchModel {
