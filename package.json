@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check": "node scripts/check-all.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.1.0",

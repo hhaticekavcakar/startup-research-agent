@@ -1,4 +1,4 @@
-// API tests for POST /api/research (docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 16).
+// API tests for POST /api/research (docs/archive/BACKEND_GEMINI_TALIMAT.md, Bölüm 16).
 // No dependencies: uses Node's built-in fetch and child_process.
 //
 // The script starts its own `next dev` server on port 3101 for each env setup

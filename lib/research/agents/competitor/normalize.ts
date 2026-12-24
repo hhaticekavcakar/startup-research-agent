@@ -33,7 +33,7 @@ export { AI_DISCLAIMER, NO_SOURCES_MESSAGE };
  *
  * The model output is treated as UNTRUSTED input even if it matches the
  * schema. Pure function (no I/O) so it can be tested without Gemini.
- * Rules: docs/BACKEND_GEMINI_TALIMAT.md, Bölüm 8.5 and 9.3–9.4.
+ * Rules: docs/archive/BACKEND_GEMINI_TALIMAT.md, Bölüm 8.5 and 9.3–9.4.
  */
 
 /** Quick shows a first look; Deep goes wider (same number of web searches). */

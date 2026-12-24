@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: SITE_NAME,
     locale: "tr_TR",
-    title: `${SITE_NAME} — Fikrini anlat, rakiplerini tanı`,
+    title: `${SITE_NAME} — Fikrini anlat. İşe yarar mı, öğren`,
     description: SITE_DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },
