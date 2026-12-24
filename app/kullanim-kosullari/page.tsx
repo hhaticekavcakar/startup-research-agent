@@ -76,8 +76,8 @@ export default function TermsPage() {
               </li>
               <li>
                 <L
-                  tr="Örnek rapor tek bir fikir için elle hazırlanmıştır; senin fikrinin sonucu değildir."
-                  en="The sample report was prepared by hand for one idea; it is not a result for your idea."
+                  tr="Örnek rapor tek bir fikir için yapılmış bir araştırmadır; senin fikrinin sonucu değildir."
+                  en="The sample report is research done for one idea; it is not a result for your idea."
                 />
               </li>
             </ul>
