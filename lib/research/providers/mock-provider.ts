@@ -2,6 +2,7 @@ import { pick } from "../../i18n";
 import {
   MOCK_ANALYSIS,
   MOCK_COMPETITORS,
+  MOCK_FEASIBILITY,
   MOCK_INTERVIEW,
   MOCK_SNIPPETS,
   MOCK_GAPS,
@@ -15,6 +16,7 @@ import {
 import {
   MOCK_ANALYSIS_EN,
   MOCK_COMPETITORS_EN,
+  MOCK_FEASIBILITY_EN,
   MOCK_INTERVIEW_EN,
   MOCK_SNIPPETS_EN,
   MOCK_GAPS_EN,
@@ -82,6 +84,11 @@ export const mockProvider: ResearchProvider = {
     return {
       questions: structuredClone(pick(result.request.language ?? "tr", MOCK_INTERVIEW, MOCK_INTERVIEW_EN)),
     };
+  },
+
+  async runFeasibility(result) {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_ANALYSIS_DELAY_MS));
+    return structuredClone(pick(result.request.language ?? "tr", MOCK_FEASIBILITY, MOCK_FEASIBILITY_EN));
   },
 
   snippetsFor(request) {

@@ -3,7 +3,7 @@ import "server-only";
 import type { ResearchProvider } from "./providers/types";
 import { pick } from "../i18n";
 import { addQuotes, quoteCompetitorPart, quoteGrant, quoteMarket } from "./agents/quotes";
-import { addMissing, noAnalysisMessage, noInterviewMessage } from "./agents/shared";
+import { addMissing, noAnalysisMessage, noFeasibilityMessage, noInterviewMessage } from "./agents/shared";
 import { errorMessage, isResearchError } from "./server/errors";
 import { issueRetryToken } from "./server/retry-token";
 import type {
@@ -197,6 +197,42 @@ export async function runInterviewStep(
   }
 }
 
+type FeasibilityStep = Pick<CompetitorResearchResult, "feasibility" | "feasibilityError"> & {
+  missing?: string;
+};
+
+/**
+ * Deep only: feasibility report. Never throws: a failure becomes
+ * `feasibilityError` and the report stays as it is.
+ */
+export async function runFeasibilityStep(
+  provider: ResearchProvider,
+  result: CompetitorResearchResult,
+): Promise<FeasibilityStep> {
+  const request = result.request;
+  if (typeof provider.runFeasibility !== "function") return {};
+  try {
+    const feasibility = await provider.runFeasibility(result);
+    return feasibility ? { feasibility } : { missing: noFeasibilityMessage(request.language ?? "tr") };
+  } catch (err) {
+    if (isResearchError(err)) {
+      const note = err.logNote ? ` note="${err.logNote}"` : "";
+      console.warn(`[research] step=feasibility failed code=${err.code}${note}`);
+      return {
+        feasibilityError: {
+          code: err.code,
+          message: errorMessage(err.code, request.language),
+          retryAfterSeconds: err.retryAfterSeconds,
+        },
+      };
+    }
+    console.error('Research step "feasibility" failed:', err);
+    return {
+      feasibilityError: { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) },
+    };
+  }
+}
+
 /** Runs an agent so that a synchronous throw also becomes a rejected promise. */
 async function attempt<T>(run: () => Promise<T>): Promise<T> {
   return run();
@@ -262,17 +298,19 @@ export async function runResearch(
     ...(grant ? { grant } : {}),
     ...(agentErrors.competitor || agentErrors.market || agentErrors.grant ? { agentErrors } : {}),
   };
-  // Deep Analysis: quotes first (no model call), then the SWOT and interview
-  // steps in parallel. Both read the same finished report; neither searches.
+  // Deep Analysis: quotes first (no model call), then the SWOT, interview
+  // and feasibility steps in parallel. All read the same finished report; none searches.
   const deep = isDeep(request);
   const quoted = deep ? withQuotes(provider, combined) : combined;
-  const [analyzed, interview] = await Promise.all([
+  const [analyzed, interview, feasibility] = await Promise.all([
     includeAnalysis ? addAnalysis(provider, quoted) : Promise.resolve(quoted),
     deep ? runInterviewStep(provider, quoted) : Promise.resolve<InterviewStep>({}),
+    deep ? runFeasibilityStep(provider, quoted) : Promise.resolve<FeasibilityStep>({}),
   ]);
-  const { missing, ...interviewFields } = interview;
-  if (!missing && Object.keys(interviewFields).length === 0) return analyzed;
+  const { missing: noQuestions, ...interviewFields } = interview;
+  const { missing: noFeasibility, ...feasibilityFields } = feasibility;
   const missingData = [...analyzed.missingData];
-  if (missing) addMissing(missingData, missing);
-  return { ...analyzed, ...interviewFields, missingData };
+  if (noQuestions) addMissing(missingData, noQuestions);
+  if (noFeasibility) addMissing(missingData, noFeasibility);
+  return { ...analyzed, ...interviewFields, ...feasibilityFields, missingData };
 }

@@ -9,13 +9,16 @@ import {
   cleanText,
   isRecord,
   noAnalysisMessage,
+  noFeasibilityMessage,
   noInterviewMessage,
   noSourcesMessage,
 } from "./agents/shared";
+import { FEASIBILITY_SECTIONS } from "./feasibility";
 import { errorMessage } from "./server/errors";
 import type {
   AgentErrors,
   CompetitorResearchResult,
+  FeasibilityReport,
   GrantResearchResult,
   InterviewQuestion,
   MarketFinding,
@@ -72,6 +75,7 @@ function fixedText(text: string, from: Language, to: Language): string | null {
   if (text === noSourcesMessage(from)) return noSourcesMessage(to);
   if (text === noAnalysisMessage(from)) return noAnalysisMessage(to);
   if (text === noInterviewMessage(from)) return noInterviewMessage(to);
+  if (text === noFeasibilityMessage(from)) return noFeasibilityMessage(to);
   return null;
 }
 
@@ -130,6 +134,8 @@ function collectAnalysis(slots: Slot[], analysis: SwotAnalysis) {
   for (const item of [...analysis.opportunities, ...analysis.threats]) {
     slots.push({ text: item.text, set: (v) => (item.text = v) });
     slots.push({ text: item.reason, set: (v) => (item.reason = v) });
+    const actions = item.actions ?? [];
+    actions.forEach((step, i) => slots.push({ text: step, set: (v) => (actions[i] = v) }));
   }
 }
 
@@ -142,6 +148,16 @@ function collectInterview(slots: Slot[], questions: InterviewQuestion[]) {
     slots.push({ text: q.question, set: (v) => (q.question = v) });
     slots.push({ text: q.basedOn, set: (v) => (q.basedOn = v) });
   }
+}
+
+/** Feasibility texts; the verdict itself is a fixed value and stays. */
+function collectFeasibility(slots: Slot[], report: FeasibilityReport) {
+  const items = [
+    report.verdictReason,
+    ...FEASIBILITY_SECTIONS.flatMap(({ key }) => report[key]),
+    ...report.conditions,
+  ];
+  for (const item of items) slots.push({ text: item.text, set: (v) => (item.text = v) });
 }
 
 /**
@@ -174,6 +190,7 @@ function collectSlots(result: CompetitorResearchResult, from: Language, to: Lang
   if (result.grant) collectGrant(slots, result.grant, from, to);
   if (result.analysis) collectAnalysis(slots, result.analysis);
   if (result.interviewQuestions) collectInterview(slots, result.interviewQuestions);
+  if (result.feasibility) collectFeasibility(slots, result.feasibility);
 
   return slots.filter((slot) => slot.text.trim() !== "");
 }
@@ -263,6 +280,9 @@ export async function translateResult(
       : {}),
     ...(copy.interviewError
       ? { interviewError: { ...copy.interviewError, message: errorMessage(copy.interviewError.code, to) } }
+      : {}),
+    ...(copy.feasibilityError
+      ? { feasibilityError: { ...copy.feasibilityError, message: errorMessage(copy.feasibilityError.code, to) } }
       : {}),
     translatedFrom: result.translatedFrom ?? from,
   };

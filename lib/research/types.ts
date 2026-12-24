@@ -173,6 +173,14 @@ export interface CompetitorResearchResult {
   interviewError?: AgentFailure;
   /** Technical details of the interview step (model, tokens, duration). */
   interviewMeta?: ResearchMeta;
+  /**
+   * Deep Analysis only: feasibility report built from the sourced findings (one
+   * model call, no web search). Absent in Quick, when the report has too few
+   * sourced findings (see `missingData`) or when it failed.
+   */
+  feasibility?: FeasibilityReport;
+  /** Set when the feasibility step failed; the rest of the report is still valid. */
+  feasibilityError?: AgentFailure;
 }
 
 /**
@@ -214,6 +222,11 @@ export interface MatrixItem extends SwotItem {
   likelihood: MatrixLevel;
   /** One sentence: why these scores, based on the findings. May be empty. */
   reason: string;
+  /**
+   * What to do about it: up to 3 short steps, in order. Advice, not a finding.
+   * Absent in older saved results and when the model gave no usable step.
+   */
+  actions?: string[];
 }
 
 /** Report parts a SWOT can be built from. */
@@ -230,6 +243,30 @@ export interface SwotAnalysis {
   opportunities: MatrixItem[];
   /** External threats (matrix: red side). */
   threats: MatrixItem[];
+  /** Report parts it was built from; a failed or disabled agent's part is missing. */
+  basedOn: AnalysisInput[];
+  meta?: ResearchMeta;
+}
+
+// --- Feasibility report (Deep Analysis) --------------------------------------
+
+/** Uygulanabilir / koşullu / zayıf (labels: `lib/research/feasibility.ts`). */
+export type FeasibilityVerdict = "viable" | "conditional" | "weak";
+
+export type FeasibilitySectionKey = "market" | "competition" | "revenueModel" | "startupCosts" | "risks";
+
+/**
+ * Every item rests on at least one sourced finding of the same report. A
+ * section is empty when the findings say nothing about it; it is never filled
+ * with unsourced text.
+ */
+export interface FeasibilityReport extends Record<FeasibilitySectionKey, SwotItem[]> {
+  /** An AI assessment of the findings, not a fact. */
+  verdict: FeasibilityVerdict;
+  /** One sentence: the findings that decide the verdict. */
+  verdictReason: SwotItem;
+  /** What must hold for the idea to work; at least one when "conditional". */
+  conditions: SwotItem[];
   /** Report parts it was built from; a failed or disabled agent's part is missing. */
   basedOn: AnalysisInput[];
   meta?: ResearchMeta;

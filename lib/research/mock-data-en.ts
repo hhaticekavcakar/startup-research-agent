@@ -9,6 +9,7 @@
  */
 import type {
   Competitor,
+  FeasibilityReport,
   GrantResearchResult,
   InterviewQuestion,
   MarketFinding,
@@ -240,6 +241,11 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       impact: "high",
       likelihood: "medium",
       reason: "It sets you apart directly, but rivals could add it quickly.",
+      actions: [
+        "List the required books of one department by course code.",
+        "Ask students of that department to find a book with it and note where they get stuck.",
+        "Search for the same book in rival apps and write down the difference.",
+      ],
     },
     {
       text: "Rising book prices push students towards used books.",
@@ -247,6 +253,10 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       impact: "high",
       likelihood: "high",
       reason: "Booksellers say this is happening, and it directly grows demand.",
+      actions: [
+        "Before term starts, collect buyers and sellers for one course's book.",
+        "Make a simple page that shows the new and used price side by side.",
+      ],
     },
     {
       text: "The Marketplaces & Platforms track of ITU Cekirdek fits the idea directly.",
@@ -254,6 +264,10 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       impact: "medium",
       likelihood: "medium",
       reason: "It brings mentoring, but acceptance is not guaranteed.",
+      actions: [
+        "Check the deadline and the rules on the application page.",
+        "Add the result of your one-campus trial to the application as proof.",
+      ],
     },
   ],
   threats: [
@@ -263,6 +277,11 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       impact: "high",
       likelihood: "high",
       reason: "They are live today, most of them free to download or use.",
+      actions: [
+        "Check whether these apps have book listings for your own campus.",
+        "Start with textbooks only, on a single campus.",
+        "Ask students who use these apps what was missing when they looked for a book.",
+      ],
     },
     {
       text: "Books with personal digital codes cannot be resold.",
@@ -270,6 +289,10 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       impact: "high",
       likelihood: "medium",
       reason: "Seen in certain courses for now, but it would cut supply if it spreads.",
+      actions: [
+        "Find out which courses in your target department require a book with a code.",
+        "Build your first list from books that need no code.",
+      ],
     },
     {
       text: "UniGo's commission-free swaps may make the revenue model harder.",
@@ -277,6 +300,11 @@ export const MOCK_ANALYSIS_EN: SwotAnalysis = {
       impact: "medium",
       likelihood: "medium",
       reason: "Students may prefer the free option.",
+      actions: [
+        "Start without a commission on sales.",
+        "Ask students what they pay for today when they sell a book.",
+        "Test an optional fee, such as a featured listing, separately.",
+      ],
     },
   ],
   basedOn: ["competitor", "market", "grant"],
@@ -349,3 +377,35 @@ export const MOCK_INTERVIEW_EN: InterviewQuestion[] = [
     sources: [SRC.unigo],
   },
 ];
+
+export const MOCK_FEASIBILITY_EN: FeasibilityReport = {
+  verdict: "conditional",
+  verdictReason: {
+    text: "Demand is real, but campus apps already target the same students; the idea works only if it stands out by focusing on books.",
+    sources: [SRC.bianet, SRC.unip, SRC.unigo, SRC.esinti],
+  },
+  conditions: [
+    { text: "Students must find book search by course code easier than the apps they use today.", sources: [SRC.unip, SRC.unimarket] },
+    { text: "Buyers and sellers must come together at the start of the same term on the first campus.", sources: [SRC.unip, SRC.unigo, SRC.esinti] },
+    { text: "Most books in the target courses must not need a personal code.", sources: [SRC.evrensel, SRC.kdk] },
+  ],
+  market: [
+    { text: "Students go without the book or photocopy it because of the price, so used books are needed.", sources: [SRC.bianet] },
+    { text: "There are 2.57 million on-campus undergraduates; the size of the textbook market alone was not found.", sources: [SRC.trt] },
+    { text: "Second-hand e-commerce is expected to grow 12% a year between 2025 and 2029.", sources: [SRC.eko] },
+  ],
+  competition: [
+    { text: "Campus apps such as Unipazari, UniGo and Esinti target the same students.", sources: [SRC.unip, SRC.unigo, SRC.esinti] },
+    { text: "The apps we checked do not mention search by course code or ISBN; this is the gap.", sources: [SRC.unip, SRC.unimarket, SRC.esinti] },
+  ],
+  revenueModel: [
+    { text: "UniGo works without commission, so taking a share of sales may be hard.", sources: [SRC.unigo] },
+    { text: "Unipazari gives 30 free listings a month and sells paid plans for more; a similar model could be tested.", sources: [SRC.unip] },
+  ],
+  startupCosts: [],
+  risks: [
+    { text: "A similar platform, Salgitsin, passed 500 users, but its app link no longer works.", sources: [SRC.sabanci] },
+    { text: "If books with codes spread, there will be fewer used books to sell.", sources: [SRC.evrensel, SRC.kdk] },
+  ],
+  basedOn: ["competitor", "market", "grant"],
+};

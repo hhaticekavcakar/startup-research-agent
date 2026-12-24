@@ -44,6 +44,14 @@ export const noInterviewMessage = (lang: Language) =>
     "Not enough sourced findings for customer interview questions",
   );
 
+/** Shown in "missing information" when Deep Analysis has too few sourced findings for a feasibility report. */
+export const noFeasibilityMessage = (lang: Language) =>
+  pick(
+    lang,
+    "Fizibilite raporu için yeterli kaynaklı bulgu bulunamadı",
+    "Not enough sourced findings for a feasibility report",
+  );
+
 /** The "write in this language" rule of the model prompts. */
 export const outputLanguageRule = (lang: Language) =>
   pick(
