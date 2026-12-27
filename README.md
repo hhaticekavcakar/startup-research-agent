@@ -122,7 +122,7 @@ For accounts, run the files in `supabase/migrations/` in order in the Supabase S
 
 ## Checks
 
-The checks run offline and use no credits: about 270 checks in 15 files.
+The checks run offline and use no credits: about 280 checks in 16 files.
 
 ```bash
 npm run check
@@ -167,7 +167,7 @@ The details are in the [pull requests](https://github.com/hhaticekavcakar/startu
 **Limits today**
 
 - A source can be old or wrong. The report shows it, but the reader must check it.
-- Competitor prices are not yet compared with the source by our own code.
+- A price is shown only when a source states it, but a source can be out of date or list several products.
 - The patent search is a first look, not legal advice.
 - The free AI plan handles about one Deep report at a time.
 - No structured test with real founders has been done yet.
@@ -175,7 +175,7 @@ The details are in the [pull requests](https://github.com/hhaticekavcakar/startu
 **Next**
 
 1. **Watch:** five new founders use it while we watch.
-2. **Fix:** the places where they stop, competitor price checks and closer patents.
+2. **Fix:** the places where they stop, and closer patents.
 3. **Launch:** open payments and get the first paying founder.
 
 ## Team
