@@ -60,6 +60,11 @@ export interface PricingInfo {
   model: PricingModel;
   /** Human-readable detail, e.g. "Aylık ₺149". */
   details: string;
+  /**
+   * Site that states the amount, set only when it is not the competitor's own
+   * site (e.g. a comparison page), where a price is often out of date.
+   */
+  sourceHost?: string;
 }
 
 export interface Competitor {

@@ -193,6 +193,14 @@ export function CompetitorCard({ competitor, position, refNumbers }: CompetitorC
                 competitor.pricing?.details.trim().toLocaleLowerCase("tr-TR") ===
                 label.toLocaleLowerCase("tr-TR"),
             ) && competitor.pricing.details}
+            {competitor.pricing.sourceHost && (
+              <span className="mt-1 block break-words text-xs leading-5 text-ink-faint">
+                {t(
+                  `Fiyat ${competitor.pricing.sourceHost} sitesinden alındı; güncel fiyatı rakibin kendi sitesinden kontrol et.`,
+                  `Price taken from ${competitor.pricing.sourceHost}; check the current price on the competitor's own site.`,
+                )}
+              </span>
+            )}
           </p>
         ) : (
           <p className="mt-2">
