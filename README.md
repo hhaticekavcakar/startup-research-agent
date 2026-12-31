@@ -167,7 +167,7 @@ The details are in the [pull requests](https://github.com/hhaticekavcakar/startu
 **Limits today**
 
 - A source can be old or wrong. The report shows it, but the reader must check it.
-- A price is shown only when a source states it, but a source can be out of date or list several products.
+- A price is shown only when a source states it, but a source can be out of date or list several products. A price from another site is marked with that site.
 - The patent search is a first look, not legal advice.
 - The free AI plan handles about one Deep report at a time.
 - No structured test with real founders has been done yet.

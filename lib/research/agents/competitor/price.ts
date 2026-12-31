@@ -1,4 +1,7 @@
+import { domainToUnicode } from "node:url";
+
 import type { GroundedSource } from "../../../ai/types";
+import { nameCandidates } from "../shared";
 
 /**
  * Compares a competitor's price with the text of its sources (the search
@@ -72,4 +75,41 @@ export function priceInSources(price: string, sources: GroundedSource[]): boolea
   return wanted.every((w) =>
     stated.some((s) => s.amount === w.amount && (s.currency === w.currency || s.currency === ANY_CURRENCY)),
   );
+}
+
+/** Shops where the maker sets the price itself. */
+const APP_STORES = new Set(["apps.apple.com", "play.google.com"]);
+
+const plain = (text: string) =>
+  text
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .normalize("NFKD")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** True when the address looks like the competitor's own site: it has the name, or one longer word of it. */
+function isOwnSite(name: string, host: string): boolean {
+  if (APP_STORES.has(host)) return true;
+  const address = plain(domainToUnicode(host) || host);
+  const words = name.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4);
+  return [...nameCandidates(name), ...words].map(plain).some((part) => address.includes(part));
+}
+
+/**
+ * The site that states the amounts of `price` when none of the sources that do
+ * is the competitor's own; undefined when one is, or without an amount. A guess
+ * from the address: when unsure it says nothing.
+ */
+export function priceHost(name: string, price: string, cited: GroundedSource[]): string | undefined {
+  if (!/\d/.test(price)) return undefined;
+  const stating = cited.filter((s) => priceInSources(price, [s]));
+  // Amounts can also come from two sources together.
+  const from = (stating.length > 0 ? stating : cited).flatMap((s) => {
+    try {
+      return [new URL(s.url).hostname.replace(/^www\./, "")];
+    } catch {
+      return [];
+    }
+  });
+  return from.some((host) => isOwnSite(name, host)) ? undefined : from[0];
 }

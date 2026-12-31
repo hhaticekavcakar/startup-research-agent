@@ -221,7 +221,13 @@ export function buildReportHtml(result: CompetitorResearchResult, lang: Language
   // --- Competitors
   const competitors = result.competitors
     .map((c) => {
-      const pricing = c.pricing ? esc(c.pricing.details) : esc(t("Fiyat bilgisi bulunamadı", "No pricing found"));
+      const pricing = c.pricing
+        ? `${esc(c.pricing.details)}${
+            c.pricing.sourceHost
+              ? ` · ${esc(t(`${c.pricing.sourceHost} sitesinden; güncel fiyatı kontrol et`, `from ${c.pricing.sourceHost}; check the current price`))}`
+              : ""
+          }`
+        : esc(t("Fiyat bilgisi bulunamadı", "No pricing found"));
       let revenue = "";
       if (c.revenue === null) revenue = esc(t("Ciro bulunamadı", "Revenue not found"));
       else if (c.revenue) {

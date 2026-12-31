@@ -4,8 +4,9 @@ import { register } from "node:module";
 
 register("./ts-hooks.mjs", import.meta.url);
 
-const { priceInSources, amountKey } = await import("../lib/research/agents/competitor/price.ts");
+const { priceHost, priceInSources, amountKey } = await import("../lib/research/agents/competitor/price.ts");
 const { normalizeCompetitorResult } = await import("../lib/research/agents/competitor/normalize.ts");
+const { buildReportHtml } = await import("../lib/research/print-report.ts");
 
 let failed = 0;
 function check(name, fn) {
@@ -92,6 +93,30 @@ check("report: a price read in an uncited source adds that source", () => {
   assert(r.competitors[0].pricing.details === "$19 per month" && r.competitors[0].sources.length === 2, "source added");
   const other = run({ model: "subscription", details: "$19 per month" }, [src("Acme is a tool"), src("Beta costs $19", "S2")]);
   assert(!JSON.stringify(other.competitors).includes("$19"), "another product's page does not count");
+});
+
+check("price from another site: its address is given; the competitor's own site needs no note", () => {
+  const at = (url, snippet) => ({ id: "S1", title: "Page", url, domain: new URL(url).hostname, snippet });
+  const list = at("https://www.softwareworld.co/x", "Fresha $4.40 Per month");
+  assert(priceHost("Fresha", "$4.40 per month", [list]) === "softwareworld.co", "comparison site");
+  assert(priceHost("Fresha", "$4.40 per month", [list, at("https://www.fresha.com/pricing", "Costs $4.40")]) === undefined, "own site states it too");
+  assert(priceHost("Fresha", "$4.40 per month", [list, at("https://www.fresha.com/", "Book a salon")]) === "softwareworld.co", "own site cited, but without the price");
+  assert(priceHost("Asistan Panel", "Aylık 419 TL", [at("https://www.kuaforasistan.com/x", "Aylık 419 TL")]) === undefined, "one word of the name");
+  assert(priceHost("Randevu Asistanım", "1.299 ₺", [at("https://xn--randevuasistanm-llc.com/", "Aylık 1.299 ₺")]) === undefined, "Turkish letters in the address");
+  assert(priceHost("Çiçek Işığı", "99 TL", [at("https://cicekisigi.com/", "99 TL")]) === undefined, "Turkish letters in the name");
+  assert(priceHost("Dosecast", "2.99$", [at("https://apps.apple.com/app/1", "2.99$ a month")]) === undefined, "app store");
+  assert(priceHost("Acme", "Free plan", [list]) === undefined && priceHost("Acme", "$9", []) === undefined, "nothing to say");
+  assert(priceHost("Acme", "$9 and $49", [at("https://a.example/", "Basic $9"), at("https://b.example/", "Pro $49")]) === "a.example", "two sources together");
+});
+
+check("report and PDF: the note appears only for a price from another site", () => {
+  const other = run({ model: "subscription", details: "$19 per month" }, [src("Acme costs $19 per month")]);
+  assert(other.competitors[0].pricing.sourceHost === "example.com", "host in the report");
+  assert(buildReportHtml(other, "tr").includes("example.com sitesinden") && buildReportHtml(other, "en").includes("from example.com"), "PDF");
+  const own = run({ model: "subscription", details: "$19 per month" }, [{ ...src("Acme costs $19 per month"), url: "https://acme.com/pricing", domain: "acme.com" }]);
+  assert(!("sourceHost" in own.competitors[0].pricing) && !buildReportHtml(own, "tr").includes("sitesinden;"), "own site: no note");
+  const dropped = run({ model: "subscription", details: "$79" }, [src("Acme costs $19 per month")]);
+  assert(!dropped.competitors[0].pricing.sourceHost, "unconfirmed amount: no note");
 });
 
 check("report: no excerpts at all → nothing to compare, price stays", () => {

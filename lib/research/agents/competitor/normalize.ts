@@ -24,7 +24,7 @@ import {
   resolveSources,
   sourcesMentionName,
 } from "../shared";
-import { priceInSources } from "./price";
+import { priceHost, priceInSources } from "./price";
 
 // Kept here so existing imports of these constants keep working.
 export { AI_DISCLAIMER, NO_SOURCES_MESSAGE };
@@ -171,6 +171,12 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
                 };
         }
       }
+    }
+
+    if (pricing && !priceDropped && snippetByUrl.size > 0) {
+      const cited = input.sources.filter((s) => sources.some((link) => link.url === s.url));
+      const sourceHost = priceHost(name, pricing.details, cited);
+      if (sourceHost) pricing = { ...pricing, sourceHost };
     }
 
     const sourceMismatch =
