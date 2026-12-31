@@ -5,11 +5,13 @@ import { register } from "node:module";
 register("./ts-hooks.mjs", import.meta.url);
 process.env.RETRY_SIGNING_SECRET = "test-secret-1234567890-abcdef";
 
-const { issueRetryToken, verifyRetryToken } = await import("../lib/research/server/retry-token.ts");
-const { mergeRetryResult } = await import("../lib/research/merge-retry.ts");
+const { issueRetryToken, verifyRetryToken, issueStepToken, verifyStepToken } = await import("../lib/research/server/retry-token.ts");
+const { mergeRetryResult, mergeStepResult } = await import("../lib/research/merge-retry.ts");
 const { runMarketResearch } = await import("../lib/research/agents/market/run.ts");
 const { runCompetitorResearch } = await import("../lib/research/agents/competitor/run.ts");
-const { runResearch } = await import("../lib/research/orchestrator.ts");
+const { runResearch, runStep } = await import("../lib/research/orchestrator.ts");
+const { mockProvider } = await import("../lib/research/providers/mock-provider.ts");
+const { saveResearch } = await import("../lib/history/store.ts");
 const { ResearchError } = await import("../lib/research/server/errors.ts");
 
 let failed = 0;
@@ -153,6 +155,66 @@ await check("merge: competitor retry replaces competitors, keeps the market, kee
   const merged = mergeRetryResult(current, { agent: "competitor", competitor: fresh });
   assert(merged.status === "completed" && merged.competitors.length === 1 && merged.market === market, "fresh competitors, same market");
   assert(merged.agentErrors?.competitor === undefined && merged.agentErrors?.market?.message === "m", "only the competitor error is cleared");
+});
+
+// --- Model-only steps: SWOT, interview questions, feasibility
+const deepRequest = { ...request, analysisType: "deep" };
+const STEPS = { analysis: ["runAnalysis", "analysisError"], interview: ["runInterview", "interviewError"], feasibility: ["runFeasibility", "feasibilityError"] };
+const FIELD = { analysis: "analysis", interview: "interviewQuestions", feasibility: "feasibility" };
+const busy = async () => { throw new ResearchError("UPSTREAM_ERROR"); };
+const report = await runResearch(mockProvider, deepRequest);
+
+await check("step token: round trip; tampered, other step, expired, agent token → rejected", () => {
+  const token = issueStepToken("analysis", report);
+  assert(JSON.stringify(verifyStepToken(token, "analysis")) === JSON.stringify(report), "same report back");
+  assert(token.length < 50_000, `small enough to send (${token.length})`);
+  assert(verifyStepToken(token, "feasibility") === null, "bound to its step");
+  assert(verifyStepToken(issueStepToken("analysis", report, Date.now() - 11 * 60 * 1000), "analysis") === null, "expires");
+  const [body, sig] = token.split(".");
+  const otherBody = issueStepToken("analysis", { ...report, summary: "Changed" }).split(".")[0];
+  for (const junk of [undefined, "", "a.b", `${otherBody}.${sig}`, `${body}.`, issueRetryToken("market", request, sources)]) {
+    assert(verifyStepToken(junk, "analysis") === null, `rejected: ${String(junk).slice(0, 20)}`);
+  }
+  assert(verifyRetryToken(token, "market") === null, "a step token is no agent token");
+});
+
+await check("step: each failed step can run again alone; the rest of the report stays", async () => {
+  for (const [step, [method, errorField]] of Object.entries(STEPS)) {
+    const failedReport = await runResearch({ ...mockProvider, [method]: busy }, deepRequest);
+    const token = failedReport[errorField]?.retryToken;
+    assert(token && failedReport[FIELD[step]] === undefined, `${step}: failed with a token`);
+    let searched = 0;
+    const search = async () => { searched++; };
+    const only = { ...mockProvider, runCompetitorResearch: search, runMarketResearch: search, runGrantResearch: search, runPatentResearch: search };
+    const seen = verifyStepToken(token, step);
+    assert(seen.competitors.length === failedReport.competitors.length && seen.market && seen.patent, `${step}: reads the whole report`);
+    const merged = mergeStepResult(failedReport, { step, ...(await runStep(only, step, seen)) });
+    assert(merged[FIELD[step]] && !(errorField in merged) && searched === 0, `${step}: added, error cleared, nothing searched`);
+    assert(merged.competitors === failedReport.competitors && merged.id === failedReport.id, `${step}: rest untouched`);
+    for (const other of Object.keys(STEPS)) assert(merged[FIELD[other]], `${step}: ${other} still there`);
+  }
+});
+
+await check("step: too few findings on the second try → a missing-data line instead of the error", async () => {
+  const failedReport = await runResearch({ ...mockProvider, runAnalysis: busy }, deepRequest);
+  const out = await runStep({ ...mockProvider, runAnalysis: async () => null }, "analysis", failedReport);
+  const merged = mergeStepResult(failedReport, { step: "analysis", ...out });
+  assert(!merged.analysisError && !merged.analysis && merged.missingData.includes(out.missing), "line added");
+  assert(!("missing" in merged) && !("step" in merged), "no helper fields in the report");
+});
+
+await check("step: an unexpected error gives no token; the token is not saved to the account", async () => {
+  const origError = console.error;
+  console.error = () => {}; // expected here
+  const broken = await runResearch({ ...mockProvider, runAnalysis: async () => { throw new Error("bug"); } }, deepRequest);
+  console.error = origError;
+  assert(broken.analysisError.code === "INTERNAL_ERROR" && !broken.analysisError.retryToken, "no token");
+  const failedReport = await runResearch({ ...mockProvider, runAnalysis: busy }, deepRequest);
+  let row;
+  const db = { from: () => ({ insert: (r) => { row = r; return { select: () => ({ single: async () => ({ data: { id: "h1" } }) }) }; } }) };
+  await saveResearch(db, { id: "u1", email: "a@example.com" }, failedReport);
+  assert(row.result.analysisError.code === "UPSTREAM_ERROR" && !JSON.stringify(row).includes("retryToken"), "stored without the token");
+  assert(failedReport.analysisError.retryToken, "still in the answer to the browser");
 });
 
 console.warn = origWarn;

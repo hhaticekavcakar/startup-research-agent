@@ -6,7 +6,9 @@ import {
   isMarketAgentEnabled,
   isPatentAgentEnabled,
   runResearch,
+  runStep,
   toFailure,
+  toStepFailure,
   withPartQuotes,
 } from "@/lib/research/orchestrator";
 import { countQuotes } from "@/lib/research/agents/quotes";
@@ -14,16 +16,18 @@ import { getResearchProvider, type ResearchProvider } from "@/lib/research/provi
 import { buildCacheKey, getCachedResult, setCachedResult } from "@/lib/research/server/cache";
 import { ResearchError, errorBody, isResearchError } from "@/lib/research/server/errors";
 import { checkRateLimit, clientKey } from "@/lib/research/server/rate-limit";
-import { verifyRetryToken } from "@/lib/research/server/retry-token";
+import { verifyRetryToken, verifyStepToken } from "@/lib/research/server/retry-token";
 import type {
   CompetitorResearchResult,
   ResearchApiError,
   ResearchErrorCode,
   ResearchMode,
   ResearchRequest,
+  ResearchStep,
   RetryAgent,
   RetryResponse,
   SimulatedAgentError,
+  StepRetryResponse,
 } from "@/lib/research/types";
 import { validateResearchRequest } from "@/lib/research/validation";
 import { saveResearch } from "@/lib/history/store";
@@ -181,8 +185,10 @@ function resultLogFields(result: CompetitorResearchResult) {
 
 const AGENT_NAMES: readonly string[] = ["competitor", "market", "grant", "patent"] satisfies RetryAgent[];
 const isAgentName = (value: string | null): value is RetryAgent => value !== null && AGENT_NAMES.includes(value);
+const STEP_NAMES: readonly string[] = ["analysis", "interview", "feasibility"] satisfies ResearchStep[];
+const isStepName = (value: string | null): value is ResearchStep => value !== null && STEP_NAMES.includes(value);
 
-/** Development only: makes one agent fail on purpose so the partial-result UI can be shown. */
+/** Development only: makes one agent or step fail on purpose so the partial-result UI can be shown. */
 function withSimulatedFailure(
   provider: ResearchProvider,
   agent: SimulatedAgentError,
@@ -205,7 +211,13 @@ function withSimulatedFailure(
         ? { runGrantResearch: fail }
         : agent === "patent"
           ? { runPatentResearch: fail }
-          : { runCompetitorResearch: fail }),
+          : agent === "analysis"
+            ? { runAnalysis: fail }
+            : agent === "interview"
+              ? { runInterview: fail }
+              : agent === "feasibility"
+                ? { runFeasibility: fail }
+                : { runCompetitorResearch: fail }),
   };
 }
 
@@ -304,6 +316,55 @@ async function handleRetry(
   }
 }
 
+/**
+ * POST /api/research?retry=analysis|interview|feasibility  Body: { retryToken }
+ * Runs ONE model-only step again on the report inside the signed token (no web
+ * search, no credits). The report cannot be changed by the browser.
+ */
+async function handleStepRetry(
+  request: Request,
+  body: unknown,
+  step: ResearchStep,
+  mode: ResearchMode | undefined,
+  startedAt: number,
+): Promise<Response> {
+  const auth = await requireUserForRealResearch(mode, requestLanguage(request, body));
+  if (!auth.ok) return auth.response;
+
+  const token = (body as { retryToken?: unknown } | null)?.retryToken;
+  const report = verifyStepToken(token, step);
+  if (!report) {
+    logRequest({ httpStatus: 410, code: "RETRY_EXPIRED", retry: step });
+    return errorResponse("RETRY_EXPIRED", { language: requestLanguage(request, body) });
+  }
+  const { language } = report.request;
+
+  if (mode !== "demo") {
+    const limit = checkRateLimit(clientKey(request.headers));
+    if (!limit.allowed) {
+      logRequest({ httpStatus: 429, code: "RATE_LIMITED", retry: step });
+      return Response.json(errorBody("RATE_LIMITED", { retryToken: token as string }, language), {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      });
+    }
+  }
+
+  try {
+    const provider = getResearchProvider(mode);
+    const response: StepRetryResponse = { step, ...(await runStep(provider, step, report)) };
+    logRequest({ provider: provider.name, httpStatus: 200, retry: step, durationMs: Date.now() - startedAt });
+    return Response.json(response);
+  } catch (err) {
+    const failure = toStepFailure(step, err, report);
+    logRequest({ httpStatus: 502, code: failure.code, retry: step, durationMs: Date.now() - startedAt });
+    return Response.json(errorBody(failure.code, { retryToken: failure.retryToken }, language), {
+      status: isResearchError(err) ? err.httpStatus : 500,
+      headers: failure.retryAfterSeconds ? { "Retry-After": String(failure.retryAfterSeconds) } : undefined,
+    });
+  }
+}
+
 /** Seconds. Leaves room for one wait on the AI service's per-minute limit. */
 export const maxDuration = 180;
 
@@ -323,17 +384,14 @@ export async function POST(request: Request) {
     return errorResponse("INVALID_JSON");
   }
 
-  // Retry of one failed agent (see handleRetry).
+  // Retry of one failed agent or step (see handleRetry and handleStepRetry).
   const retryParam = new URL(request.url).searchParams.get("retry");
-  if (isAgentName(retryParam)) {
+  if (isAgentName(retryParam) || isStepName(retryParam)) {
     const modeValue = new URL(request.url).searchParams.get("mode");
-    return handleRetry(
-      request,
-      body,
-      retryParam,
-      modeValue === "live" || modeValue === "demo" ? modeValue : undefined,
-      startedAt,
-    );
+    const retryMode = modeValue === "live" || modeValue === "demo" ? modeValue : undefined;
+    return isStepName(retryParam)
+      ? handleStepRetry(request, body, retryParam, retryMode, startedAt)
+      : handleRetry(request, body, retryParam, retryMode, startedAt);
   }
 
   // 2. Validate (shared with the browser). Deep Analysis adds quotes and interview questions.
@@ -352,10 +410,10 @@ export async function POST(request: Request) {
     );
   }
 
-  // Demo-only: fail exactly one agent (?simulateAgentError=market|competitor|grant|patent).
+  // Demo-only: fail exactly one agent or step (?simulateAgentError=market|competitor|grant|patent|analysis|interview|feasibility).
   const agentParam = url.searchParams.get("simulateAgentError");
   const simulatedAgent: SimulatedAgentError | undefined =
-    process.env.NODE_ENV !== "production" && isAgentName(agentParam) ? agentParam : undefined;
+    process.env.NODE_ENV !== "production" && (isAgentName(agentParam) || isStepName(agentParam)) ? agentParam : undefined;
 
   // Mode chosen in the UI (?mode=live|demo). Missing → RESEARCH_PROVIDER as-is.
   const modeParam = url.searchParams.get("mode");

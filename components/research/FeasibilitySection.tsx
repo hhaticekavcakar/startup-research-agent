@@ -7,7 +7,7 @@ import {
   FEASIBILITY_SECTIONS,
   FEASIBILITY_VERDICTS,
 } from "@/lib/research/feasibility";
-import type { AgentFailure, FeasibilityReport, FeasibilityVerdict, SwotItem } from "@/lib/research/types";
+import type { AgentFailure, FeasibilityReport, FeasibilityVerdict, ResearchStep, SwotItem } from "@/lib/research/types";
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
 import { SourceRef } from "./CompetitorCard";
@@ -26,11 +26,13 @@ interface FeasibilitySectionProps {
   /** Deep Analysis only; absent in Quick and in older saved results. */
   report?: FeasibilityReport;
   failure?: AgentFailure;
+  /** Re-runs only this step on the same report. Omitted when a retry is not possible. */
+  onRetryStep?: (step: ResearchStep) => Promise<void>;
   refNumbers: ReadonlyMap<string, number>;
 }
 
 /** Deep Analysis: can this idea work? Built from the sourced findings. */
-export function FeasibilitySection({ report, failure, refNumbers }: FeasibilitySectionProps) {
+export function FeasibilitySection({ report, failure, refNumbers, onRetryStep }: FeasibilitySectionProps) {
   const { lang, t } = useLang();
   if (!report && !failure) return null;
 
@@ -53,6 +55,7 @@ export function FeasibilitySection({ report, failure, refNumbers }: FeasibilityS
           <AgentFailureNotice
             title={t("Fizibilite raporu hazırlanamadı", "The feasibility report could not be prepared")}
             failure={failure}
+            onRetry={failure.retryToken && onRetryStep ? () => onRetryStep("feasibility") : undefined}
             detail={t("Raporun geri kalanı bundan etkilenmedi.", "The rest of the report is not affected.")}
           />
         </div>

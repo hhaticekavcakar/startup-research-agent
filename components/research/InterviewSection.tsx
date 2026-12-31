@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { useLang } from "@/components/i18n/Language";
-import type { AgentFailure, InterviewQuestion } from "@/lib/research/types";
+import type { AgentFailure, InterviewQuestion, ResearchStep } from "@/lib/research/types";
 
 import { AgentFailureNotice } from "./AgentFailureNotice";
 import { SourceRef } from "./CompetitorCard";
@@ -16,11 +16,13 @@ interface InterviewSectionProps {
   /** Deep Analysis only; absent in Quick and in older saved results. */
   questions?: InterviewQuestion[];
   failure?: AgentFailure;
+  /** Re-runs only this step on the same report. Omitted when a retry is not possible. */
+  onRetryStep?: (step: ResearchStep) => Promise<void>;
   refNumbers: ReadonlyMap<string, number>;
 }
 
 /** Deep Analysis: customer interview questions built from the sourced findings. */
-export function InterviewSection({ questions, failure, refNumbers }: InterviewSectionProps) {
+export function InterviewSection({ questions, failure, refNumbers, onRetryStep }: InterviewSectionProps) {
   const { t } = useLang();
   const [copied, setCopied] = useState(false);
   if (!questions?.length && !failure) return null;
@@ -58,6 +60,7 @@ export function InterviewSection({ questions, failure, refNumbers }: InterviewSe
           <AgentFailureNotice
             title={t("Görüşme soruları hazırlanamadı", "The interview questions could not be prepared")}
             failure={failure}
+            onRetry={failure.retryToken && onRetryStep ? () => onRetryStep("interview") : undefined}
             detail={t("Raporun geri kalanı bundan etkilenmedi.", "The rest of the report is not affected.")}
           />
         </div>

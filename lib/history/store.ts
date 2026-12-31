@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { STEP_ERROR_FIELD } from "../research/types";
 import type {
   AuthUser,
   CompetitorResearchResult,
@@ -51,6 +52,10 @@ export async function saveResearch(
   const { historyId: _ignored, historyNote: _note, ...stored } = result;
   void _ignored;
   void _note;
+  // A step's retry token expires in minutes and repeats the whole report: not stored.
+  for (const field of Object.values(STEP_ERROR_FIELD)) {
+    if (stored[field]) stored[field] = { ...stored[field], retryToken: undefined };
+  }
   const { data, error } = await supabase
     .from(TABLE)
     .insert({

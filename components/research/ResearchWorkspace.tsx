@@ -11,22 +11,26 @@ import { localeFor, type Language } from "@/lib/i18n";
 import {
   ResearchRequestError,
   retryAgent,
+  retryStep,
   startResearch,
   translateResearch,
   type ClientErrorCode,
 } from "@/lib/research/client";
 import { saveLocalHistory } from "@/lib/research/local-history";
 import { getMarketLabel } from "@/lib/research/options";
-import { mergeRetryResult } from "@/lib/research/merge-retry";
+import { mergeRetryResult, mergeStepResult } from "@/lib/research/merge-retry";
 import { readNotes } from "@/lib/research/notes";
 import { printReport } from "@/lib/research/print-report";
 import { shareReportCard } from "@/lib/research/share-card";
 import { track } from "@/lib/track";
+import { STEP_ERROR_FIELD } from "@/lib/research/types";
 import type {
+  AgentFailure,
   CompetitorResearchResult,
   ResearchErrorCode,
   ResearchMode,
   ResearchRequest,
+  ResearchStep,
   RetryAgent,
   SimulatedAgentError,
 } from "@/lib/research/types";
@@ -443,45 +447,59 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
     const token = result.agentErrors?.[agent]?.retryToken;
     if (!token) return;
 
-    const isCurrent = (current: ViewState): current is Extract<ViewState, { kind: "success" }> =>
-      current.kind === "success" && current.result.id === result.id;
-
     try {
       const retried = await retryAgent(agent, token, { mode, language: lang });
-      setView((current) =>
-        isCurrent(current)
-          ? { ...current, result: mergeRetryResult(current.result, retried) }
-          : current,
-      );
+      updateResult(result.id, (current) => mergeRetryResult(current, retried));
     } catch (err) {
-      const known = err instanceof ResearchRequestError ? err : null;
-      const code: ResearchErrorCode =
-        known?.code && known.code !== "CLIENT_TIMEOUT" && known.code !== "NETWORK_ERROR"
-          ? known.code
-          : "UPSTREAM_ERROR";
-      if (code === "AUTH_REQUIRED") markSignedOut();
-      setView((current) =>
-        isCurrent(current)
-          ? {
-              ...current,
-              result: {
-                ...current.result,
-                agentErrors: {
-                  ...current.result.agentErrors,
-                  [agent]: {
-                    code,
-                    message:
-                      known?.message ?? (lang === "en" ? "The retry failed." : "Tekrar deneme başarısız oldu."),
-                    retryAfterSeconds: known?.retryAfterSeconds,
-                    // Not used up: it still works after signing in again (until it expires).
-                    retryToken: code === "AUTH_REQUIRED" ? token : known?.retryToken,
-                  },
-                },
-              },
-            }
-          : current,
-      );
+      const failure = retryFailure(err, token);
+      updateResult(result.id, (current) => ({
+        ...current,
+        agentErrors: { ...current.agentErrors, [agent]: failure },
+      }));
     }
+  }
+
+  /** The same for ONE failed step (SWOT, interview questions or feasibility) of the report on screen. */
+  async function retryFailedStep(step: ResearchStep) {
+    if (view.kind !== "success") return;
+    const { result, mode } = view;
+    const field = STEP_ERROR_FIELD[step];
+    const token = result[field]?.retryToken;
+    if (!token) return;
+
+    try {
+      const retried = await retryStep(step, token, { mode, language: lang });
+      updateResult(result.id, (current) => mergeStepResult(current, retried));
+    } catch (err) {
+      const failure = retryFailure(err, token);
+      updateResult(result.id, (current) => ({ ...current, [field]: failure }));
+    }
+  }
+
+  /** Changes the report on screen, unless another one was opened meanwhile. */
+  function updateResult(id: string, change: (result: CompetitorResearchResult) => CompetitorResearchResult) {
+    setView((current) =>
+      current.kind === "success" && current.result.id === id
+        ? { ...current, result: change(current.result) }
+        : current,
+    );
+  }
+
+  /** The error shown after a failed retry. */
+  function retryFailure(err: unknown, token: string): AgentFailure {
+    const known = err instanceof ResearchRequestError ? err : null;
+    const code: ResearchErrorCode =
+      known?.code && known.code !== "CLIENT_TIMEOUT" && known.code !== "NETWORK_ERROR"
+        ? known.code
+        : "UPSTREAM_ERROR";
+    if (code === "AUTH_REQUIRED") markSignedOut();
+    return {
+      code,
+      message: known?.message ?? (lang === "en" ? "The retry failed." : "Tekrar deneme başarısız oldu."),
+      retryAfterSeconds: known?.retryAfterSeconds,
+      // Not used up: it still works after signing in again (until it expires).
+      retryToken: code === "AUTH_REQUIRED" ? token : known?.retryToken,
+    };
   }
 
   function cancelResearch() {
@@ -662,6 +680,7 @@ export function ResearchWorkspace({ intro, aside, showHistory, beforeHistory }: 
               result={translated ?? view.result}
               onNewResearch={focusIdeaField}
               onRetryAgent={retryFailedAgent}
+              onRetryStep={retryFailedStep}
             />
           </div>
         )}

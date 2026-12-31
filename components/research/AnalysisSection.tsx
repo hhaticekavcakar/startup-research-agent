@@ -13,6 +13,7 @@ import type {
   AnalysisInput,
   MatrixItem,
   MatrixLevel,
+  ResearchStep,
   SourceLink,
   SwotAnalysis,
   SwotItem,
@@ -364,6 +365,8 @@ interface AnalysisSectionProps {
   /** Absent in older saved results, when SWOT was off or when it failed. */
   analysis?: SwotAnalysis;
   failure?: AgentFailure;
+  /** Re-runs only this step on the same report. Omitted when a retry is not possible. */
+  onRetryStep?: (step: ResearchStep) => Promise<void>;
   /** Source URL → reference number shared with the source list. */
   refNumbers: ReadonlyMap<string, number>;
   /** Source anchor prefix when the report has its own list (default "kaynak"). */
@@ -372,7 +375,7 @@ interface AnalysisSectionProps {
   hideInputs?: boolean;
 }
 
-export function AnalysisSection({ analysis, failure, refNumbers, refPrefix = "kaynak", hideInputs }: AnalysisSectionProps) {
+export function AnalysisSection({ analysis, failure, refNumbers, refPrefix = "kaynak", hideInputs, onRetryStep }: AnalysisSectionProps) {
   const { lang, t } = useLang();
   if (!analysis && !failure) return null;
 
@@ -407,9 +410,10 @@ export function AnalysisSection({ analysis, failure, refNumbers, refPrefix = "ka
           <AgentFailureNotice
             title={t("SWOT analizi hazırlanamadı", "The SWOT analysis could not be prepared")}
             failure={failure}
+            onRetry={failure.retryToken && onRetryStep ? () => onRetryStep("analysis") : undefined}
             detail={t(
-              "Raporun geri kalanı bundan etkilenmedi. SWOT, yeni bir araştırmada yeniden hazırlanır.",
-              "The rest of the report is not affected. The SWOT is prepared again in a new research.",
+              "Raporun geri kalanı bundan etkilenmedi.",
+              "The rest of the report is not affected.",
             )}
           />
         </div>

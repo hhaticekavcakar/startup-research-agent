@@ -406,7 +406,7 @@ export interface AgentFailure {
   retryAfterSeconds?: number;
   /**
    * Present when the web search already succeeded and only the model step failed:
-   * lets the client re-run just that agent without searching (and paying) again.
+   * lets the client re-run just that agent or step without searching (and paying) again.
    * Signed by the server; the client must treat it as an opaque string.
    */
   retryToken?: string;
@@ -431,8 +431,30 @@ export interface RetryResponse {
   patent?: PatentResearchResult;
 }
 
-/** Which agent to fail on purpose (development only, `?simulateAgentError=`). */
-export type SimulatedAgentError = RetryAgent;
+/**
+ * The model-only steps that read the finished report: SWOT, interview questions
+ * and feasibility. A failed one can be run again on its own (no web search).
+ */
+export type ResearchStep = "analysis" | "interview" | "feasibility";
+
+/** Where a step's failure is stored in the result. */
+export const STEP_ERROR_FIELD = {
+  analysis: "analysisError",
+  interview: "interviewError",
+  feasibility: "feasibilityError",
+} as const satisfies Record<ResearchStep, keyof CompetitorResearchResult>;
+
+/** What a step adds to the report; `missing` is a `missingData` line when there were too few findings. */
+export type StepOutput = Pick<
+  CompetitorResearchResult,
+  "analysis" | "interviewQuestions" | "interviewMeta" | "feasibility"
+> & { missing?: string };
+
+/** Response of `POST /api/research?retry=<step>`: only that step's fresh output. */
+export type StepRetryResponse = StepOutput & { step: ResearchStep };
+
+/** Which agent or step to fail on purpose (development only, `?simulateAgentError=`). */
+export type SimulatedAgentError = RetryAgent | ResearchStep;
 
 /** Machine-readable error codes returned by the research API. */
 export type ResearchErrorCode =

@@ -17,6 +17,7 @@ import type {
   MarketFinding,
   MarketResearchResult,
   ResearchStatus,
+  ResearchStep,
   RetryAgent,
   SourceLink,
 } from "@/lib/research/types";
@@ -154,9 +155,11 @@ interface ResearchResultsProps {
   onNewResearch?: () => void;
   /** Re-runs one failed agent from its saved search results (no new search). */
   onRetryAgent?: (agent: RetryAgent) => Promise<void>;
+  /** Re-runs one failed step (SWOT, interview questions, feasibility) on this report. */
+  onRetryStep?: (step: ResearchStep) => Promise<void>;
 }
 
-export function ResearchResults({ result, onNewResearch, onRetryAgent }: ResearchResultsProps) {
+export function ResearchResults({ result, onNewResearch, onRetryAgent, onRetryStep }: ResearchResultsProps) {
   const { lang, t } = useLang();
   const [tab, setTab] = useState("overview");
   const status = STATUS_STYLES[result.status];
@@ -624,7 +627,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           id: "swot",
           label: t("SWOT ve risk", "SWOT & risk"),
           warn: Boolean(result.analysisError),
-          panel: <AnalysisSection analysis={result.analysis} failure={result.analysisError} refNumbers={refNumbers} />,
+          panel: <AnalysisSection analysis={result.analysis} failure={result.analysisError} refNumbers={refNumbers} onRetryStep={onRetryStep} />,
         }]
       : []),
     ...(result.feasibility || result.feasibilityError
@@ -632,7 +635,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           id: "feasibility",
           label: t("Fizibilite", "Feasibility"),
           warn: Boolean(result.feasibilityError),
-          panel: <FeasibilitySection report={result.feasibility} failure={result.feasibilityError} refNumbers={refNumbers} />,
+          panel: <FeasibilitySection report={result.feasibility} failure={result.feasibilityError} refNumbers={refNumbers} onRetryStep={onRetryStep} />,
         }]
       : []),
     ...(patent || patentFailure
@@ -650,7 +653,7 @@ export function ResearchResults({ result, onNewResearch, onRetryAgent }: Researc
           label: t("Görüşme soruları", "Interview questions"),
           count: result.interviewQuestions?.length,
           warn: Boolean(result.interviewError),
-          panel: <InterviewSection questions={result.interviewQuestions} failure={result.interviewError} refNumbers={refNumbers} />,
+          panel: <InterviewSection questions={result.interviewQuestions} failure={result.interviewError} refNumbers={refNumbers} onRetryStep={onRetryStep} />,
         }
       : { id: "interview", label: t("Görüşme soruları", "Interview questions"), tag: "Deep", panel: deepLocked },
     ...(sources.length > 0 || missingCount > 0

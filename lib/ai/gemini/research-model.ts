@@ -27,6 +27,8 @@ const MAX_OUTPUT_TOKENS = 4096;
  * is repeated: the web search is not, so retries cost no search credits.
  */
 export const RETRY_DELAYS_MS = [2_000, 5_000];
+/** Two more, longer waits for a 503 spike, only while the report still has time (`waitUntil`). */
+export const LONG_RETRY_DELAYS_MS = [10_000, 20_000];
 
 /** Waits of one call for the per-minute limit (the minute can still be full after a short one). */
 const MAX_QUOTA_WAITS = 3;
@@ -68,7 +70,8 @@ function requireText(response: GenerateContentResponse, step: string): string {
 
 /**
  * Calls Gemini; on a retryable error (5xx / network) waits and tries again,
- * up to RETRY_DELAYS_MS.length more times (2s, then 5s). The per-minute limit
+ * up to RETRY_DELAYS_MS.length more times (2s, then 5s), then after 10s and 20s
+ * if that wait still ends before `waitUntil`. The per-minute limit
  * (429) is waited for too, as long as the wait ends before `waitUntil`. A
  * used-up daily quota, a bad key and timeouts are never retried.
  */
@@ -99,10 +102,13 @@ async function generateWithRetry(
         continue;
       }
       const mapped = mapGeminiError(err);
-      const delay = RETRY_DELAYS_MS[attempt];
+      const longDelay = LONG_RETRY_DELAYS_MS[attempt - RETRY_DELAYS_MS.length];
+      const delay =
+        RETRY_DELAYS_MS[attempt] ??
+        (longDelay !== undefined && Date.now() + longDelay <= waitUntil ? longDelay : undefined);
       if (!mapped.retryable || delay === undefined) throw mapped;
       console.warn(
-        `[research] Gemini ${mapped.logNote ?? mapped.code}; retry ${attempt + 1}/${RETRY_DELAYS_MS.length} in ${delay}ms`,
+        `[research] Gemini ${mapped.logNote ?? mapped.code}; retry ${attempt + 1}/${RETRY_DELAYS_MS.length + LONG_RETRY_DELAYS_MS.length} in ${delay}ms`,
       );
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
@@ -120,7 +126,7 @@ export interface GeminiResearchModelOptions {
    */
   search?: WebSearchProvider;
   /**
-   * Time (ms) after which no call waits for the per-minute limit any more, so
+   * Time (ms) after which no call starts a wait for the per-minute limit or a long retry, so
    * that all calls of one report together stay within the server's time limit.
    * Without it, each call may wait MAX_QUOTA_WAIT_MS.
    */
