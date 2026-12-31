@@ -122,7 +122,7 @@ For accounts, run the files in `supabase/migrations/` in order in the Supabase S
 
 ## Checks
 
-The checks run offline and use no credits: about 280 checks in 16 files.
+The checks run offline and use no credits: about 280 checks in 16 files. GitHub runs them, the linter and the build on every pull request.
 
 ```bash
 npm run check
