@@ -5,7 +5,8 @@ import { pick } from "../i18n";
 import { addQuotes, quoteCompetitorPart, quoteGrant, quoteMarket, quotePatent } from "./agents/quotes";
 import { addMissing, noAnalysisMessage, noFeasibilityMessage, noInterviewMessage } from "./agents/shared";
 import { errorMessage, isResearchError } from "./server/errors";
-import { issueRetryToken } from "./server/retry-token";
+import { issueRetryToken, issueStepToken } from "./server/retry-token";
+import { STEP_ERROR_FIELD } from "./types";
 import type {
   AgentErrors,
   AgentFailure,
@@ -14,7 +15,9 @@ import type {
   MarketResearchResult,
   PatentResearchResult,
   ResearchRequest,
+  ResearchStep,
   RetryAgent,
+  StepOutput,
 } from "./types";
 
 /**
@@ -98,6 +101,91 @@ function competitorFailedResult(
 }
 
 /**
+ * Turns the error of a model-only step into the failure info the client may
+ * see. The signed `retryToken` lets the client run just this step again on the
+ * same report (no web search, no credits).
+ */
+export function toStepFailure(step: ResearchStep, err: unknown, report: CompetitorResearchResult): AgentFailure {
+  const { language } = report.request;
+  if (!isResearchError(err)) {
+    console.error(`Research step "${step}" failed:`, err);
+    return { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", language) };
+  }
+  const note = err.logNote ? ` note="${err.logNote}"` : "";
+  console.warn(`[research] step=${step} failed code=${err.code}${note}`);
+  const retryToken = issueStepToken(step, report);
+  return {
+    code: err.code,
+    message: errorMessage(err.code, language),
+    retryAfterSeconds: err.retryAfterSeconds,
+    ...(retryToken ? { retryToken } : {}),
+  };
+}
+
+/**
+ * Runs one model-only step on a finished report and returns what it adds.
+ * Empty when the provider does not have the step (e.g. a test double). Throws
+ * when the step fails.
+ */
+export async function runStep(
+  provider: ResearchProvider,
+  step: ResearchStep,
+  report: CompetitorResearchResult,
+): Promise<StepOutput> {
+  const language = report.request.language ?? "tr";
+  if (step === "analysis") {
+    if (typeof provider.runAnalysis !== "function") return {};
+    const analysis = await provider.runAnalysis(report);
+    return analysis ? { analysis } : { missing: noAnalysisMessage(language) };
+  }
+  if (step === "feasibility") {
+    if (typeof provider.runFeasibility !== "function") return {};
+    const feasibility = await provider.runFeasibility(report);
+    return feasibility ? { feasibility } : { missing: noFeasibilityMessage(language) };
+  }
+  if (typeof provider.runInterview !== "function") return {};
+  const startedAt = Date.now();
+  const outcome = await provider.runInterview(report);
+  if (!outcome) return { missing: noInterviewMessage(language) };
+  return {
+    interviewQuestions: outcome.questions,
+    interviewMeta: {
+      provider: provider.name,
+      tokenUsage: outcome.usage,
+      durationMs: Date.now() - startedAt,
+      cached: false,
+    },
+  };
+}
+
+/** Like `runStep`, but never throws: a failure is reported in the step's error field. */
+async function tryStep(
+  provider: ResearchProvider,
+  step: ResearchStep,
+  report: CompetitorResearchResult,
+): Promise<StepOutput & Partial<Pick<CompetitorResearchResult, (typeof STEP_ERROR_FIELD)[ResearchStep]>>> {
+  try {
+    return await runStep(provider, step, report);
+  } catch (err) {
+    return { [STEP_ERROR_FIELD[step]]: toStepFailure(step, err, report) };
+  }
+}
+
+/** Adds the output of finished steps to the report. */
+function withSteps(
+  report: CompetitorResearchResult,
+  outputs: Awaited<ReturnType<typeof tryStep>>[],
+): CompetitorResearchResult {
+  const missingData = [...report.missingData];
+  let next = report;
+  for (const { missing, ...fields } of outputs) {
+    if (missing) addMissing(missingData, missing);
+    next = { ...next, ...fields };
+  }
+  return { ...next, missingData };
+}
+
+/**
  * Adds the SWOT step to a finished result. Never throws: a failure is
  * reported in `analysisError` and the report itself stays as it is.
  */
@@ -105,31 +193,7 @@ export async function addAnalysis(
   provider: ResearchProvider,
   result: CompetitorResearchResult,
 ): Promise<CompetitorResearchResult> {
-  const request = result.request;
-  // A provider written before Week 5 (e.g. a test double) has no SWOT step.
-  if (typeof provider.runAnalysis !== "function") return result;
-  try {
-    const analysis = await provider.runAnalysis(result);
-    if (analysis) return { ...result, analysis };
-    const missingData = [...result.missingData];
-    addMissing(missingData, noAnalysisMessage(request.language ?? "tr"));
-    return { ...result, missingData };
-  } catch (err) {
-    let failure: AgentFailure;
-    if (isResearchError(err)) {
-      const note = err.logNote ? ` note="${err.logNote}"` : "";
-      console.warn(`[research] step=analysis failed code=${err.code}${note}`);
-      failure = {
-        code: err.code,
-        message: errorMessage(err.code, request.language),
-        retryAfterSeconds: err.retryAfterSeconds,
-      };
-    } else {
-      console.error("Research step \"analysis\" failed:", err);
-      failure = { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) };
-    }
-    return { ...result, analysisError: failure };
-  }
+  return withSteps(result, [await tryStep(provider, "analysis", result)]);
 }
 
 /** Deep Analysis adds verbatim source quotes and customer interview questions. */
@@ -160,88 +224,6 @@ export function withPartQuotes<T extends CompetitorResearchResult | MarketResear
   if (agent === "grant") return quoteGrant(part as GrantResearchResult, snippets) as T;
   if (agent === "patent") return quotePatent(part as PatentResearchResult, snippets) as T;
   return quoteCompetitorPart(part as CompetitorResearchResult, snippets) as T;
-}
-
-type InterviewStep = Pick<CompetitorResearchResult, "interviewQuestions" | "interviewError" | "interviewMeta"> & {
-  missing?: string;
-};
-
-/**
- * Deep only: customer interview questions. Never throws: a failure becomes
- * `interviewError` and the report stays as it is.
- */
-export async function runInterviewStep(
-  provider: ResearchProvider,
-  result: CompetitorResearchResult,
-): Promise<InterviewStep> {
-  const request = result.request;
-  if (typeof provider.runInterview !== "function") return {};
-  const startedAt = Date.now();
-  try {
-    const outcome = await provider.runInterview(result);
-    if (!outcome) return { missing: noInterviewMessage(request.language ?? "tr") };
-    return {
-      interviewQuestions: outcome.questions,
-      interviewMeta: {
-        provider: provider.name,
-        tokenUsage: outcome.usage,
-        durationMs: Date.now() - startedAt,
-        cached: false,
-      },
-    };
-  } catch (err) {
-    if (isResearchError(err)) {
-      const note = err.logNote ? ` note="${err.logNote}"` : "";
-      console.warn(`[research] step=interview failed code=${err.code}${note}`);
-      return {
-        interviewError: {
-          code: err.code,
-          message: errorMessage(err.code, request.language),
-          retryAfterSeconds: err.retryAfterSeconds,
-        },
-      };
-    }
-    console.error('Research step "interview" failed:', err);
-    return {
-      interviewError: { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) },
-    };
-  }
-}
-
-type FeasibilityStep = Pick<CompetitorResearchResult, "feasibility" | "feasibilityError"> & {
-  missing?: string;
-};
-
-/**
- * Deep only: feasibility report. Never throws: a failure becomes
- * `feasibilityError` and the report stays as it is.
- */
-export async function runFeasibilityStep(
-  provider: ResearchProvider,
-  result: CompetitorResearchResult,
-): Promise<FeasibilityStep> {
-  const request = result.request;
-  if (typeof provider.runFeasibility !== "function") return {};
-  try {
-    const feasibility = await provider.runFeasibility(result);
-    return feasibility ? { feasibility } : { missing: noFeasibilityMessage(request.language ?? "tr") };
-  } catch (err) {
-    if (isResearchError(err)) {
-      const note = err.logNote ? ` note="${err.logNote}"` : "";
-      console.warn(`[research] step=feasibility failed code=${err.code}${note}`);
-      return {
-        feasibilityError: {
-          code: err.code,
-          message: errorMessage(err.code, request.language),
-          retryAfterSeconds: err.retryAfterSeconds,
-        },
-      };
-    }
-    console.error('Research step "feasibility" failed:', err);
-    return {
-      feasibilityError: { code: "INTERNAL_ERROR", message: errorMessage("INTERNAL_ERROR", request.language) },
-    };
-  }
 }
 
 /** Runs an agent so that a synchronous throw also becomes a rejected promise. */
@@ -324,15 +306,9 @@ export async function runResearch(
   // and feasibility steps in parallel. All read the same finished report; none searches.
   const deep = isDeep(request);
   const quoted = deep ? withQuotes(provider, combined) : combined;
-  const [analyzed, interview, feasibility] = await Promise.all([
-    includeAnalysis ? addAnalysis(provider, quoted) : Promise.resolve(quoted),
-    deep ? runInterviewStep(provider, quoted) : Promise.resolve<InterviewStep>({}),
-    deep ? runFeasibilityStep(provider, quoted) : Promise.resolve<FeasibilityStep>({}),
-  ]);
-  const { missing: noQuestions, ...interviewFields } = interview;
-  const { missing: noFeasibility, ...feasibilityFields } = feasibility;
-  const missingData = [...analyzed.missingData];
-  if (noQuestions) addMissing(missingData, noQuestions);
-  if (noFeasibility) addMissing(missingData, noFeasibility);
-  return { ...analyzed, ...interviewFields, ...feasibilityFields, missingData };
+  const steps: ResearchStep[] = [
+    ...(includeAnalysis ? (["analysis"] as const) : []),
+    ...(deep ? (["interview", "feasibility"] as const) : []),
+  ];
+  return withSteps(quoted, await Promise.all(steps.map((step) => tryStep(provider, step, quoted))));
 }

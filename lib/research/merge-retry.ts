@@ -1,4 +1,5 @@
-import type { CompetitorResearchResult, RetryResponse } from "./types";
+import { STEP_ERROR_FIELD } from "./types";
+import type { CompetitorResearchResult, RetryResponse, StepRetryResponse } from "./types";
 
 /**
  * Puts the fresh result of a retried agent into the result already on screen.
@@ -51,4 +52,18 @@ export function mergeRetryResult(
   return Object.keys(remaining).length > 0
     ? { ...withoutErrors, agentErrors: remaining }
     : withoutErrors;
+}
+
+/**
+ * Puts the fresh output of a retried step (SWOT, interview questions or
+ * feasibility) into the result on screen and clears that step's error.
+ */
+export function mergeStepResult(
+  current: CompetitorResearchResult,
+  { step, missing, ...output }: StepRetryResponse,
+): CompetitorResearchResult {
+  const next: CompetitorResearchResult = { ...current, ...output };
+  delete next[STEP_ERROR_FIELD[step]];
+  if (missing && !next.missingData.includes(missing)) next.missingData = [...next.missingData, missing];
+  return next;
 }

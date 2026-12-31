@@ -514,8 +514,8 @@ export function ResearchForm({ onLanding = false, isSubmitting, serverFieldError
               <label className="flex items-center gap-2">
                 <span className="shrink-0">
                   {t(
-                    "Geliştirici: yalnızca bir ajanı başarısız say",
-                    "Developer: fail only one agent",
+                    "Geliştirici: yalnızca bir ajanı veya adımı başarısız say",
+                    "Developer: fail only one agent or step",
                   )}
                 </span>
                 <select
@@ -529,6 +529,9 @@ export function ResearchForm({ onLanding = false, isSubmitting, serverFieldError
                   <option value="competitor">{t("Rakip ajanı", "Competitor agent")}</option>
                   <option value="grant">{t("Hibe ajanı", "Grant agent")}</option>
                   <option value="patent">{t("Patent ajanı (Deep)", "Patent agent (Deep)")}</option>
+                  <option value="analysis">{t("SWOT adımı", "SWOT step")}</option>
+                  <option value="interview">{t("Görüşme soruları (Deep)", "Interview questions (Deep)")}</option>
+                  <option value="feasibility">{t("Fizibilite (Deep)", "Feasibility (Deep)")}</option>
                 </select>
               </label>
             </div>

@@ -5,9 +5,11 @@ import type {
   ResearchErrorCode,
   ResearchMode,
   ResearchRequest,
+  ResearchStep,
   RetryAgent,
   RetryResponse,
   SimulatedAgentError,
+  StepRetryResponse,
 } from "./types";
 
 /**
@@ -182,24 +184,36 @@ export async function translateResearch(
   return (await response.json()) as CompetitorResearchResult;
 }
 
+interface RetryOptions {
+  mode: ResearchMode;
+  language?: Language;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
 /**
  * Re-runs ONE failed agent with the search results of its failed attempt, using
  * the signed `retryToken` from `agentErrors`. No new web search happens, so no
  * search credits are used. Throws ResearchRequestError (with a fresh `retryToken`
  * when another retry is possible).
  */
-export async function retryAgent(
-  agent: RetryAgent,
-  retryToken: string,
-  options: { mode: ResearchMode; language?: Language; signal?: AbortSignal; timeoutMs?: number },
-): Promise<RetryResponse> {
+export function retryAgent(agent: RetryAgent, retryToken: string, options: RetryOptions): Promise<RetryResponse> {
+  return postRetry<RetryResponse>(agent, retryToken, options);
+}
+
+/** Like `retryAgent`, for a failed SWOT, interview or feasibility step (token from that step's error). */
+export function retryStep(step: ResearchStep, retryToken: string, options: RetryOptions): Promise<StepRetryResponse> {
+  return postRetry<StepRetryResponse>(step, retryToken, options);
+}
+
+async function postRetry<T>(target: RetryAgent | ResearchStep, retryToken: string, options: RetryOptions): Promise<T> {
   const lang = options.language ?? "tr";
   const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? RESEARCH_CLIENT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
 
   let response: Response;
   try {
-    const params = new URLSearchParams({ mode: options.mode, retry: agent, lang });
+    const params = new URLSearchParams({ mode: options.mode, retry: target, lang });
     response = await fetch(`/api/research?${params}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -235,5 +249,5 @@ export async function retryAgent(
     );
   }
 
-  return (await response.json()) as RetryResponse;
+  return (await response.json()) as T;
 }

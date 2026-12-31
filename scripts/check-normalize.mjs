@@ -260,10 +260,12 @@ process.env.GEMINI_API_KEY = "offline-test-key";
 const { ApiError } = await import("@google/genai");
 const { getGeminiClient } = await import("../lib/ai/gemini/client.ts");
 const { quotaWaitMs } = await import("../lib/ai/gemini/errors.ts");
-const { createGeminiResearchModel, RETRY_DELAYS_MS } = await import("../lib/ai/gemini/research-model.ts");
+const { createGeminiResearchModel, RETRY_DELAYS_MS, LONG_RETRY_DELAYS_MS } = await import("../lib/ai/gemini/research-model.ts");
 
 const realDelays = [...RETRY_DELAYS_MS];
+const realLongDelays = [...LONG_RETRY_DELAYS_MS];
 RETRY_DELAYS_MS.splice(0, RETRY_DELAYS_MS.length, ...realDelays.map(() => 5)); // keep the test fast
+LONG_RETRY_DELAYS_MS.splice(0, LONG_RETRY_DELAYS_MS.length, ...realLongDelays.map(() => 50));
 const fakeModels = getGeminiClient().models;
 const okResponse = { text: '{"ok":true}', candidates: [{ finishReason: "STOP" }] };
 function fakeGemini(failures) {
@@ -286,14 +288,24 @@ await checkAsync("retry: 503 twice then success → result after 3 calls", async
   assert(json.ok === true && calls() === 3, `calls=${calls()}`);
 });
 
-await checkAsync("retry: 503 every time → UPSTREAM_ERROR after 1 + 2 retries", async () => {
-  const calls = fakeGemini([overloaded, overloaded, overloaded, overloaded]);
+await checkAsync("retry: 503 every time → UPSTREAM_ERROR after 1 + 2 + 2 long retries", async () => {
+  const calls = fakeGemini(Array(8).fill(overloaded));
   try {
     await createGeminiResearchModel().structuredJson("x", {});
     throw new Error("should have failed");
   } catch (err) {
-    assert(err.code === "UPSTREAM_ERROR" && calls() === 3, `code=${err.code} calls=${calls()}`);
+    assert(err.code === "UPSTREAM_ERROR" && calls() === 5, `code=${err.code} calls=${calls()}`);
   }
+});
+
+await checkAsync("retry: no long retry once the report's time is up; a longer spike is survived while there is time", async () => {
+  let calls = fakeGemini(Array(8).fill(overloaded));
+  let code;
+  try { await createGeminiResearchModel({ waitUntil: Date.now() + 20 }).structuredJson("x", {}); } catch (err) { code = err.code; }
+  assert(code === "UPSTREAM_ERROR" && calls() === 3, `time is up: code=${code} calls=${calls()}`);
+  calls = fakeGemini(Array(4).fill(overloaded));
+  const { json } = await createGeminiResearchModel().structuredJson("x", {});
+  assert(json.ok === true && calls() === 5, `fifth call works: calls=${calls()}`);
 });
 
 await checkAsync("retry: quota (429) and bad key (400) are never retried", async () => {
@@ -348,7 +360,8 @@ await checkAsync("both searches reach the model, not only the first one", async 
 
 console.warn = originalWarn;
 RETRY_DELAYS_MS.splice(0, RETRY_DELAYS_MS.length, ...realDelays);
-assert(RETRY_DELAYS_MS.join() === "2000,5000", "real delays restored");
+LONG_RETRY_DELAYS_MS.splice(0, LONG_RETRY_DELAYS_MS.length, ...realLongDelays);
+assert(RETRY_DELAYS_MS.join() === "2000,5000" && LONG_RETRY_DELAYS_MS.join() === "10000,20000", "real delays restored");
 
 check("source that never names the product → sourceMismatch + missingData note; matching ones are untouched", () => {
   const src = [
