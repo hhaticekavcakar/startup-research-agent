@@ -24,6 +24,7 @@ import {
   resolveSources,
   sourcesMentionName,
 } from "../shared";
+import { priceInSources } from "./price";
 
 // Kept here so existing imports of these constants keep working.
 export { AI_DISCLAIMER, NO_SOURCES_MESSAGE };
@@ -141,11 +142,37 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
       .filter((f) => f !== "")
       .slice(0, MAX_FEATURES);
 
-    const pricing = normalizePricing(item.pricing, lang);
-    const sources = resolveSources(item.sourceIds, sourcesById);
+    let pricing = normalizePricing(item.pricing, lang);
+    let sources = resolveSources(item.sourceIds, sourcesById);
     const snippetByUrl = new Map(
       input.sources.filter((s) => s.snippet).map((s) => [s.url, s.snippet as string]),
     );
+
+    // A price must be written in a source. Without any excerpt there is nothing to compare with.
+    let priceDropped = false;
+    if (pricing && snippetByUrl.size > 0) {
+      const { details } = pricing;
+      const cited = input.sources.filter((s) => sources.some((link) => link.url === s.url));
+      if (!priceInSources(details, cited)) {
+        // The model may have read it in a source it did not cite: then cite that one too.
+        const other = input.sources.find(
+          (s) => !cited.includes(s) && sourcesMentionName(name, [s]) && priceInSources(details, [s]),
+        );
+        if (other) {
+          sources = [...sources, ...resolveSources([other.id], sourcesById)];
+        } else {
+          priceDropped = true;
+          pricing =
+            pricing.model === "unknown"
+              ? null
+              : {
+                  model: pricing.model,
+                  details: pick(lang, "Tutar kaynakta doğrulanamadı", "Amount not confirmed in the source"),
+                };
+        }
+      }
+    }
+
     const sourceMismatch =
       sources.length > 0 &&
       !sourcesMentionName(
@@ -173,6 +200,17 @@ export function normalizeCompetitorResult(input: NormalizeInput): CompetitorRese
           lang,
           `${name} için atıf yapılan kaynaklarda ürün adı geçmiyor; kaynağı kontrol edin`,
           `The cited sources for ${name} never mention the product name; check the source`,
+        ),
+      );
+    }
+
+    if (priceDropped) {
+      addMissing(
+        missingData,
+        pick(
+          lang,
+          `${name} için bulunan fiyat kaynakta geçmiyor; raporda gösterilmedi`,
+          `The price found for ${name} is not in its sources, so it is not shown`,
         ),
       );
     }
