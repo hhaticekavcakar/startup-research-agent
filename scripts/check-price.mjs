@@ -77,7 +77,8 @@ check("report: an unconfirmed price is not shown, and the report says so", () =>
   const pricing = { model: "subscription", details: "$79 per month" };
   const tr = run(pricing, [src("Acme costs $19 per month")]);
   assert(tr.competitors.length === 1 && tr.competitors[0].pricing.model === "subscription", "competitor and model stay");
-  assert(!JSON.stringify(tr).includes("79"), "wrong amount is gone");
+  // Not the whole report: its random id and its time can contain "79" by chance.
+  assert(!JSON.stringify([tr.competitors, tr.missingData]).includes("79"), "wrong amount is gone");
   assert(tr.missingData.filter((m) => m.startsWith("Acme")).length === 1, "exactly one note");
   const en = run(pricing, [src("Acme costs $19 per month")], { language: "en" });
   assert(en.competitors[0].pricing.details === "Amount not confirmed in the source", "English text");
